@@ -2,3 +2,9 @@
 Thumbs.db
 node_modules/
 *.log
+.godot/
+
+# exécutable exporté
+*.x86_64
+# raccourci propre à cette machine (chemin absolu)
+*.desktop
