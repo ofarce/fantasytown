@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquettes de HUD</title>
+<!-- index.html?p=1..5, 3b, 5b ; &bg=0 : fond magenta pour mesurer la surface couverte -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Grenze+Gotisch:wght@600;700;800&family=Germania+One&family=Baloo+2:wght@600;700;800&family=Londrina+Solid:wght@400;900&family=Kalam:wght@400;700&family=Alegreya:wght@500;700;800&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:900px;overflow:hidden}
+#s{position:relative;width:1600px;height:900px;overflow:hidden;background:url(img/bg.jpg) 0 0/1600px 900px;font:800 16px/1.2 Nunito,sans-serif}
+#s.flat{background:#f0f}
+.a{position:absolute}.f{display:flex;align-items:center}.c{flex-direction:column;align-items:stretch}.sp{flex:1}
+.i{display:inline-block;flex:none}.i svg{display:block;width:100%;height:100%}
+img{display:block;object-fit:contain}
+.mini{height:10px;border-radius:6px;overflow:hidden}.mini b{display:block;height:100%}
+
+/* 1 — Enseignes */
+.p1{--w:#5b3a22;--d:#3a2314;--p:#f4e4c1;--g:#f5b82e;--r:#c23a24;color:var(--d)}
+.p1 .sign{background:repeating-linear-gradient(178deg,#7a5232 0 9px,#6f492b 9px 11px,#784f30 11px 20px,#694427 20px 21px);border:3px solid var(--d);border-radius:12px;box-shadow:0 5px 0 #24140a88,inset 0 2px 0 #a4764c;color:#fff1d0;height:58px;padding:0 18px;gap:20px;top:22px}
+.p1 .chain{width:6px;height:26px;top:0;background:repeating-linear-gradient(#2a180c 0 5px,#b98b4d 5px 9px);border-radius:3px}
+.p1 .r{gap:7px;font-size:22px;font-weight:900;text-shadow:0 2px 0 #24140a}.p1 .r small{font-size:15px;color:#ffb49c;font-weight:800;margin-left:1px}
+.p1 .sp1{width:38px;height:38px;border-radius:9px;border:2px solid var(--d);background:#e8d2a4;display:grid;place-items:center;color:var(--d);font-size:17px}.p1 .on{background:var(--g)!important}
+.p1 .seal{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8604a,#b02c18 60%,#8a1e0e);border:3px solid #6d1508;box-shadow:0 4px 0 #0006;display:grid;place-items:center;font:900 27px Nunito;color:#ffe9d6}
+.p1 .slip{background:var(--p);border:3px solid var(--d);border-left:0;border-radius:0 10px 10px 0;padding:7px 16px 8px 40px;box-shadow:0 4px 0 #0005;font-size:17px}.p1 .slip i{display:block;font-size:15px;font-weight:700;color:#7a5630}
+.p1 .lad{width:50px;height:50px;border-radius:12px;background:#a98458;border:3px solid var(--d);display:grid;place-items:center;position:relative;box-shadow:0 3px 0 #0006}.p1 .lad img{width:38px;height:36px}
+.p1 .lad u{position:absolute;left:-13px;bottom:-5px;background:var(--p);border:2px solid var(--d);border-radius:8px;min-width:25px;text-align:center;font-size:14px;text-decoration:none}
+.p1 .par{background:linear-gradient(#f8ebcd,#ecd8ad);border:3px solid var(--d);border-radius:14px;box-shadow:0 5px 0 #0005}
+.p1 h2{font:700 33px/1 "Grenze Gotisch"}
+.p1 .btn{white-space:nowrap;background:linear-gradient(#ffcf55,#eda91c);border:3px solid var(--d);border-radius:10px;text-align:center;padding:7px 6px;font-size:17px}
+.p1 .card{width:80px;text-align:center;font-size:15px}.p1 .card img,.p1 .card .i{width:76px;height:56px;margin:0 auto}.p1 .card s{text-decoration:none;color:#8a5a00;font-size:16px;display:block}
+.p1 .tab{height:42px;padding:0 13px;border:3px solid var(--d);border-bottom:0;border-radius:11px 11px 0 0;background:var(--w);color:#fff1d0;gap:6px;font-size:16px}.p1 .tab img{width:30px;height:26px}
+
+/* 2 — Établi */
+.p2{color:#f3e3bd;--b:#d8a54a;font-family:Nunito}
+.p2 .con{left:0;right:0;bottom:0;height:206px;background:repeating-linear-gradient(90deg,#0000 0 258px,#1b0f0866 258px 261px),repeating-linear-gradient(1deg,#4b2c1b 0 13px,#442717 13px 15px,#4f2f1d 15px 30px);border-top:5px solid var(--b);box-shadow:0 -3px 0 #2a160b,0 -14px 24px #0007}
+.p2 .lip{left:268px;width:948px;bottom:203px;height:48px;background:linear-gradient(#5c3822,#4b2c1b);border:4px solid var(--b);border-bottom:0;border-radius:18px 18px 0 0;padding:0 18px;gap:17px;font-size:20px;box-shadow:0 -3px 0 #2a160b}
+.p2 .lip small{color:#ffae8f;font-size:15px;margin-left:3px}.p2 .lip .f{gap:7px}
+.p2 .map{left:14px;bottom:12px;width:244px;height:244px;border-radius:50%;border:9px solid var(--b);box-shadow:0 0 0 4px #2a160b,inset 0 0 22px #000a;background:url(img/wide.jpg) -103px -14px/432px auto}
+.p2 .map:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 26px #000c}
+.p2 .pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:#cf3a22;border:3px solid #fff0cf;display:grid;place-items:center;z-index:2}.p2 .pin b{transform:rotate(45deg);font-size:18px;color:#fff}
+.p2 .sw{border:3px solid var(--b);background:#2d190e;border-radius:20px;padding:3px 13px;font:400 18px "Germania One";z-index:3}
+.p2 .well{background:#24130b;border-radius:12px;box-shadow:inset 0 4px 10px #000c,0 1px 0 #8b5f3a}
+.p2 .cell{width:100px;height:76px;border-radius:9px;background:linear-gradient(#6a4429,#54331e);box-shadow:inset 0 1px 0 #9d6f47,0 2px 0 #0008;position:relative;text-align:center;font-size:15px}
+.p2 .cell img,.p2 .cell .i{width:62px;height:44px;margin:3px auto 0}.p2 .cell s{position:absolute;right:5px;top:3px;text-decoration:none;color:#ffd469;font-size:15px;text-shadow:0 1px 2px #000,0 0 3px #000}
+.p2 .cat{width:56px;height:38px;border-radius:8px;display:grid;place-items:center}.p2 .cat img{width:42px;height:32px;opacity:.75}.p2 .cat.on{background:var(--b)}.p2 .cat.on img{opacity:1}
+.p2 h2{font:400 29px/1 "Germania One";color:#ffd98a}
+.p2 .dial{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;position:relative}.p2 .dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#2d190e}.p2 .dial b{position:relative;font-size:17px}
+.p2 .btn{background:linear-gradient(#f0c264,#c98f2e);color:#2a160b;border-radius:9px;padding:8px;text-align:center;font-size:17px;box-shadow:0 3px 0 #6e4810}
+.p2 .spd b{width:40px;height:36px;display:grid;place-items:center;border-radius:7px;background:#54331e;font-size:17px}.p2 .spd b.on{background:var(--b);color:#2a160b}
+
+/* 3 — Doigt et œil */
+#s.p3{font-family:"Baloo 2";font-weight:700;color:#fff;--k:#1d1a33}
+.p3 .t{text-shadow:0 0 5px var(--k),0 2px 0 var(--k),2px 0 0 var(--k),-2px 0 0 var(--k),0 -2px 0 var(--k)}
+.p3 .disc{border-radius:50%;background:var(--k);border:4px solid #fff;display:grid;place-items:center;box-shadow:0 4px 12px #0007}
+.p3 .pill{background:var(--k);border-radius:22px;padding:2px 14px;font-size:18px;line-height:30px;white-space:nowrap}
+.p3 .act{width:70px;height:70px;font-size:32px;line-height:1}
+.p3 .q{background:#fff;color:var(--k);border-radius:18px;padding:6px 16px;font-size:18px;line-height:1.15;white-space:nowrap;box-shadow:0 4px 12px #0006}.p3 .q:after{content:"";position:absolute;left:26px;bottom:-11px;border:12px solid #0000;border-top-color:#fff;border-bottom:0}
+
+/* 4 — Coupe */
+.p4{font-family:Nunito;color:#fbe9d0;--n:#241a3a;--o:#ff9d3c}
+.p4 .soil{right:0;top:0;bottom:0;width:336px;background:#1b1329;border-left:6px solid #7b5636;box-shadow:-10px 0 24px #0008}
+.p4 .fl{position:relative;height:71px;margin:0 8px 5px 44px;border-radius:26px 14px 20px 12px;overflow:hidden;box-shadow:inset 0 5px 12px #000b,inset 0 -3px 0 #fff2}
+.p4 .fl b{position:absolute;left:12px;top:6px;font:400 21px/1 "Londrina Solid";letter-spacing:.3px;text-shadow:0 2px 3px #000,0 0 4px #000;z-index:2}
+.p4 .fl em{position:absolute;left:12px;bottom:6px;font-style:normal;font-size:15px;color:#ffe2a6;text-shadow:0 1px 3px #000,0 0 3px #000;z-index:2}
+.p4 .fl img{position:absolute;bottom:1px;height:50px}
+.p4 .nb{position:absolute;left:8px;width:30px;text-align:center;font:400 25px/30px "Londrina Solid";color:#ffd9a6;background:#1b1329;top:20px;z-index:1}
+.p4 .pan{background:#241a3aee;border-radius:16px;border:3px solid #7b5636;box-shadow:0 5px 14px #0007}
+.p4 h2{font:400 32px/1 "Londrina Solid";color:#fff3dc;letter-spacing:.4px}
+.p4 .btn{background:var(--o);color:#2a1204;border-radius:10px;padding:7px 10px;text-align:center;font-size:16px;font-weight:900}
+.p4 .tool{width:60px;height:56px;border-radius:12px;display:grid;place-items:center}.p4 .tool img,.p4 .tool .i{width:50px;height:42px}.p4 .tool.on{background:var(--o)}
+.p4 .it{width:104px;text-align:center;font-size:15px;padding:3px 0}.p4 .it img{width:76px;height:54px;margin:auto}.p4 .it s{text-decoration:none;color:#ffc76b}
+
+/* 5 — Grand livre */
+#s.p5{font-family:Alegreya,serif;font-weight:700;color:#33241c;--red:#b3261a;--blue:#2c4a7c}
+.p5 .cov{left:0;top:26px;width:452px;height:848px;background:linear-gradient(90deg,#4d1712,#7d2a20 30px,#6a2019);border-radius:0 16px 16px 0;box-shadow:8px 8px 22px #0009}
+.p5 .pg{left:0;top:40px;width:438px;height:820px;background:linear-gradient(90deg,#b99f72 0,#efe2c2 46px,#f8efd8 160px,#f5ead0);border-radius:0 8px 8px 0;padding:22px 26px 0 40px;box-shadow:3px 0 0 #dccba2,6px 0 0 #f3e7c9}
+.p5 .rub{height:50px;padding:0 16px 0 30px;color:#fff5df;border-radius:0 6px 6px 0;font-size:20px;gap:9px;box-shadow:4px 4px 8px #0007;left:438px}
+.p5 .k{font-family:Kalam,cursive;font-weight:700}
+.p5 h2{font:800 35px/1 Alegreya}
+.p5 .ent{width:120px;text-align:center;font-size:17px;line-height:1.1}.p5 .ent img{width:104px;height:78px;margin:auto;filter:sepia(.25)}.p5 .ent s{text-decoration:none;color:var(--blue);font:700 19px Kalam;display:block}
+.p5 .row{height:42px;border-bottom:1px solid #8fa9c9;font-size:19px}.p5 .row span:last-child{font:700 20px Kalam}
+.p5 .tic{background:#fffaf0;box-shadow:0 4px 12px #0007;border-radius:4px}
+.p5 .btn{border:3px solid var(--red);color:var(--red);border-radius:7px;text-align:center;font-size:20px;padding:4px 10px;transform:rotate(-1deg);font-weight:800}
+</style></head><body><div id="s"></div>
+<script src="icons.js"></script>
+<script>
+const q=new URLSearchParams(location.search),p=q.get('p')||'1',S=document.getElementById('s');
+if(q.get('bg')==='0')S.classList.add('flat');
+const DARK={2:'#f3dfb8',3:'#fff',4:'#f3dfb8'}[p[0]];
+const ic=(k,w=28,h=w,raw=0)=>`<span class="i" style="width:${w}px;height:${h}px">${DARK&&!raw?IC[k].replaceAll('#3a2314',DARK):IC[k]}</span>`;
+const im=(n,st='')=>`<img src="img/${n}.png" style="${st}" alt="">`;
+const at=(x,y,html,cls='',st='')=>`<div class="a ${cls}" style="left:${x}px;top:${y}px;${st}">${html}</div>`;
+const VILLE=[['taverne','Taverne',50],['auberge','Auberge',80],['fripier','Fripier',70],['comptoir','Comptoir',30],['guilde','Guilde',100],['arene','Bagarres',120],['camp','Camp',140],['ecurie','Écurie',110],['buvette','Buvette',70],['balayeur','Balayeur',60]];
+const CATS=[['taverne','Ville'],['ferme','Vivres'],['forgeron','Artisanat'],['echoppe','Mystique'],['crypte','Donjon'],['tour','Défense'],['fleurs','Décor']];
+const FL=[['slime','Le Marais des slimes'],['rat','Le Royaume des rats'],['chauve','Le Repaire des chauves-souris'],['squelette','La Nécropole'],['ogre','Le Réfectoire des ogres'],['demon','La Fournaise des démons'],['poisson','Le Lac noir'],['golem','La Forge des golems'],['grimoire','La Bibliothèque interdite'],['dragonnet',"L'Antre du dragon"]];
+const bar=(k,col,bg,st='')=>`<div class="mini" style="background:${bg};${st}"><b style="width:${k}%;background:${col}"></b></div>`;
+const V={};
+
+V['1']=()=>{
+ const r=(k,v,s='')=>`<div class="f r">${ic(k,32)}<span>${v}${s?` <small>${s}</small>`:''}</span></div>`;
+ const ch=(...xs)=>xs.map(x=>at(x,0,'','chain')).join('');
+ return ch(50,450,590,1010,1090,1540)+
+ at(24,22,r('gold','2395','−343')+r('beer','989')+r('food','102','−67')+r('stone','6'),'sign f')+
+ at(566,22,`<div class="f" style="gap:8px;font-size:17px">${ic('sun',32)}Grand beau</div><div class="f" style="gap:7px">${ic('threat',30)}<div style="width:120px">${bar(17,'#f0702c','#2d190e','height:15px;border:2px solid #24140a')}</div></div><div class="f" style="gap:5px"><span class="sp1">II</span><span class="sp1 on">x1</span><span class="sp1">x2</span><span class="sp1">x3</span></div>`,'sign f')+
+ `<div class="a sign f" style="right:24px;top:22px">${r('rep','20')+r('tale','0')+r('rare','0')+r('vil','30')+r('adv','67')}</div>`+
+ at(48,114,`ont marché dans la saleté<i>« Mes bottes ! Mes SEULES bottes ! »</i>`,'slip')+at(18,112,'5','seal')+at(18,180,'1','seal')+
+ `<div class="a f c" style="right:22px;top:104px;gap:5px">${FL.map((f,i)=>`<div class="lad${i==9?' on':''}">${im('m_'+f[0])}<u>${i+1}</u></div>`).join('')}</div>`+
+ `<div class="a par" style="right:94px;top:536px;width:344px;padding:12px 16px 14px"><h2>L'Antre du dragon</h2><div style="font-size:16px;margin:6px 0 10px;color:#7a5630">2 monstres sur 3 · niv. 25 et 25<br>0 héros sur 28 · réussite –</div><div class="f" style="gap:8px"><div class="btn" style="flex:1.25">+ Monstre 800</div><div class="btn" style="flex:1;background:#e8d2a4">Entraîner 625</div></div></div>`+
+ at(20,690,`<div class="f" style="gap:10px"><h2 style="flex:1">Forge</h2><span style="background:#c23a24;color:#fff;border-radius:8px;padding:3px 10px;font-size:15px">rayon vide</span></div>
+ <div style="font-size:16px;margin:7px 0 8px;line-height:1.35">Ginette travaille · moral 81 %<br>Lingots <b style="color:#c23a24">0 / 12</b> · Épées <b style="color:#c23a24">0 / 6</b></div>${bar(100,'#5c9e3c','#c9b48b','border:2px solid #3a2314;height:13px;margin-bottom:10px')}<div class="btn">Agrandir au niveau 2 · 100 or</div>`,'par','width:316px;height:194px;padding:13px 16px')+
+ at(498,732,CATS.map((c,i)=>`<div class="tab f${i?'':' on'}" style="${i?'':'color:#3a2314'}">${im('b_'+c[0])}${c[1]}</div>`).join(''),'f','gap:4px')+
+ at(356,771,`<div class="f" style="gap:0;border-right:3px solid #3a231455;margin-right:8px;padding-right:6px">${[['route','Route','gratuit'],['demolir','Démolir','rendu'],['recherche','Recherche','T']].map(t=>`<div class="card">${ic(t[0],64,56)}${t[1]}<s>${t[2]}</s></div>`).join('')}</div>`+VILLE.map(b=>`<div class="card">${im('b_'+b[0])}${b[1]}<s>${b[2]}</s></div>`).join(''),'par f','padding:8px 10px;height:113px');
+};
+
+V['2']=()=>{
+ const r=(k,v,s='')=>`<div class="f">${ic(k,28)}<span>${v}${s?`<small>${s}</small>`:''}</span></div>`;
+ const dial=(v,k,t)=>`<div style="text-align:center;font-size:15px"><div class="dial" style="margin:auto;background:conic-gradient(${k>50?'#8fc74f':'#e2553a'} ${Math.max(k,2)}%,#6a4429 0)"><b>${v}</b></div>${t}</div>`;
+ return `<div class="a con"></div><div class="a lip f">${r('gold','2395','−343')+r('beer','989')+r('food','102','−67')+r('stone','6')}<span class="sp"></span>${r('rep','20')+r('tale','0')+r('rare','0')+r('vil','30')+r('adv','67')}</div>
+ <div class="a map"><div class="a pin" style="left:55px;top:51px"><b>5</b></div><div class="a pin" style="left:103px;top:80px"><b>1</b></div><div class="a" style="left:52px;top:78px;width:122px;height:69px;border:3px solid #fff;border-radius:4px"></div></div>
+ <div class="a f" style="left:30px;bottom:8px;gap:4px;z-index:4"><span class="sw" style="background:#d8a54a;color:#2a160b">La ville</span><span class="sw">Le donjon</span></div>`+
+ at(282,706,CATS.map((c,i)=>`<div class="cat${i?'':' on'}">${im('b_'+c[0])}</div>`).join('')+`<span style="font:400 22px 'Germania One';margin-left:12px;color:#ffd98a">Ville</span>`,'f','gap:5px')+
+ at(282,750,`<div style="display:grid;grid-template-columns:repeat(5,100px);gap:6px;padding:0">${VILLE.slice(0,5).map(b=>`<div class="cell" style="height:66px">${im('b_'+b[0],'height:40px')}${b[1]}<s>${b[2]}</s></div>`).join('')+VILLE.slice(5).map(b=>`<div class="cell" style="height:66px">${im('b_'+b[0],'height:40px')}${b[1]}<s>${b[2]}</s></div>`).join('')}</div>`,'well','width:530px;padding:2px')+
+ at(826,706,`<div style="display:grid;grid-template-columns:76px 76px;gap:8px">${[['route','Route'],['demolir','Démolir'],['recherche','Arbre'],['garde','Garde']].map(t=>`<div class="cell" style="width:76px;height:87px;padding-top:6px">${ic(t[0],56,48)}<br>${t[1]}</div>`).join('')}</div>`)+
+ at(1000,706,`<div style="font:400 20px 'Germania One';color:#ffd98a">Temps</div><div class="f spd" style="gap:5px;margin:5px 0 11px"><b>II</b><b class="on">x1</b><b>x2</b><b>x3</b></div><div class="f" style="gap:8px;font-size:17px">${ic('sun',32)}Grand beau</div><div class="f" style="gap:8px;margin-top:10px;font-size:15px">${ic('threat',30)}<div style="flex:1">Menace 17 %${bar(17,'#f0702c','#1a0d06','margin-top:4px')}</div></div>`,'','width:190px')+
+ at(1212,656,`<div class="f" style="gap:12px">${im('b_forgeron','width:112px;height:88px;margin-top:-6px')}<div><h2>Forge</h2><div style="font-size:16px;margin-top:5px;line-height:1.3">Ginette travaille<br><span style="color:#ff9c80">Manque de lingots</span></div></div></div><div class="f" style="justify-content:space-between;margin:8px 4px 10px">${dial('0/12',0,'Lingots')+dial('0/6',0,'Épées')+dial('81',81,'Moral')+dial('160',100,'Solidité')}</div><div class="btn">Agrandir au niveau 2 · 100 or</div>`,'','width:388px;height:244px;padding:12px 18px;background:linear-gradient(#5c3822,#3d2315);border:5px solid #d8a54a;border-bottom:0;border-right:0;border-radius:20px 0 0 0;box-shadow:-3px -3px 0 #2a160b')+
+ at(556,18,`La forge manque d'épées : le stock de lingots est à zéro.`,'','background:#2d190eee;border:3px solid #d8a54a;border-radius:10px;padding:8px 20px;font-size:18px');
+};
+
+const p3base=()=>{
+ const r=(k,v,s='',z=26)=>`<div class="f t" style="gap:7px;font-size:${z}px">${ic(k,z+6)}<span>${v}${s?` <span style="color:#ffb3a0;font-size:18px">${s}</span>`:''}</span></div>`;
+ return at(22,14,r('gold','2395','−343',40)+`<div class="f" style="gap:20px;margin-top:2px">${r('beer','989','',23)+r('food','102','−67',23)}</div>`)+
+ `<div class="a f" style="right:24px;top:16px;gap:20px">${r('rep','20')+r('adv','67')+ic('sun',38)}<div class="disc" style="width:60px;height:60px;border:0;background:conic-gradient(#ff7a3c 17%,#1d1a33 0)"><div class="disc" style="width:46px;height:46px;border:0;box-shadow:none;font-size:20px">x1</div></div></div>`;
+};
+V['3']=()=>{
+ const cx=890,cy=640,R=142;
+ const A=(deg,html,lab,left)=>{const a=deg*Math.PI/180,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);return at(x-35,y-35,html,'disc act')+(left?`<div class="a pill" style="right:${1600-x+43}px;top:${y-17}px">${lab}</div>`:at(x+43,y-17,lab,'pill'))};
+ const seg=(r,c,k,w)=>`<circle cx="160" cy="160" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="${k} 100" transform="rotate(-90 160 160)"/>`;
+ return p3base()+
+ `<svg class="a" style="left:0;top:0" width="1600" height="900"><g fill="none" stroke-linecap="round"><path d="M1040 745 Q1115 800 1190 790" stroke="#1d1a33" stroke-width="12"/><path d="M1040 745 Q1115 800 1190 790" stroke="#8fe36a" stroke-width="6" stroke-dasharray="2 14"/><path d="M1180 795 Q1010 860 905 720" stroke="#1d1a33" stroke-width="12"/><path d="M1180 795 Q1010 860 905 720" stroke="#ff6a4d" stroke-width="6" stroke-dasharray="2 14"/></g></svg>`+
+ `<svg class="a" style="left:${cx-160}px;top:${cy-160}px" width="320" height="320">${seg(106,'#1d1a33',100,14)+seg(106,'#8fe36a',81,7)}</svg>`+
+ A(180,'▲','Agrandir · 100',1)+A(222,im('h_apprenti','height:52px'),'Ginette · moral 81 %',1)+A(318,im('b_fonderie','width:58px;height:46px'),'Chaîne : 0 / 12 lingots')+A(0,ic('demolir',44,40),'Démolir')+
+ at(cx-62,cy-112,'Forge','t','width:124px;text-align:center;font-size:34px;font-weight:800;line-height:1')+
+ at(1010,828,'0 lingot livré','pill','background:#ff6a4d;color:#2a0d05')+
+ at(398,196,'« Mes SEULES bottes ! » <b style="color:#d4432c">× 5</b>','q')+
+ at(22,802,im('b_taverne','width:64px;height:54px'),'disc','width:80px;height:80px;background:#fff')+at(30,866,'B','pill','left:74px;top:858px;padding:0 10px;line-height:24px;font-size:17px')+
+ at(122,802,ic('recherche',52,46,1),'disc','width:80px;height:80px;background:#fff')+at(0,0,'T','pill','left:174px;top:858px;padding:0 10px;line-height:24px;font-size:17px')+
+ `<div class="a disc" style="right:24px;bottom:18px;width:92px;height:92px;background:#3a2358">${im('m_dragonnet','width:66px;height:60px')}</div><div class="a pill" style="right:82px;bottom:10px">Donjon · 20 / 30</div>`;
+};
+V['3b']=()=>{
+ const cx=800,cy=470;let h='';
+ CATS.forEach((c,i)=>{const a=(-90+i*360/7)*Math.PI/180,x=cx+118*Math.cos(a),y=cy+118*Math.sin(a);h+=at(x-38,y-38,im('b_'+c[0],'width:58px;height:46px'),'disc',`width:76px;height:76px;${i==0?'background:#ffc93c':'background:#3a3560;border-color:#c9c4ea'}`)});
+ VILLE.forEach((b,i)=>{const a=(-162+i*36)*Math.PI/180,x=cx+300*Math.cos(a),y=cy+268*Math.sin(a);h+=at(x-50,y-50,im('b_'+b[0],'width:82px;height:64px'),'disc',`width:100px;height:100px;background:#fff;${i==3?'border-color:#ffc93c;box-shadow:0 0 0 5px #ffc93c':''}`)+at(x-75,y+40,`<span class="pill">${b[1]} <span style="color:#ffd469">${b[2]}</span></span>`,'','width:150px;text-align:center')});
+ return p3base()+`<div class="a" style="inset:0;background:radial-gradient(circle at 800px 470px,#1d1a33aa 0 180px,#1d1a3355 400px,#0000 520px)"></div>`+h+at(cx-56,cy-30,'Ville','t','width:112px;text-align:center;font-size:36px;font-weight:800');
+};
+
+V['4']=()=>{
+ const r=(k,v,s='')=>`<div class="f" style="gap:6px;font-size:20px">${ic(k,28)}<span>${v}${s?` <small style="color:#ff9c80;font-size:15px">${s}</small>`:''}</span></div>`;
+ const bg=['#3f5a2a','#5a4632','#46375c','#3c4452','#6b4424','#6b2030','#1c4a5c','#4c4a44','#4b2352','#7a2c14'];
+ const fl=FL.map((f,i)=>`<div style="position:relative"><span class="nb">${i+1}</span><div class="fl" style="background:radial-gradient(ellipse at 78% 110%,#ffb85a66,#0000 60%),${bg[i]};${i==9?'height:112px;outline:3px solid #ff9d3c':''}">
+  <b>${f[1]}</b>${i==9?`<em style="bottom:47px">2 monstres sur 3</em><div class="f" style="position:absolute;left:10px;bottom:8px;gap:7px;z-index:3"><div class="btn">+ Monstre 800</div><div class="btn" style="background:#fbe9d0">Entraîner 625</div></div>`:`<em>2 / 3</em>`}
+  ${im('m_'+f[0],`right:${i==9?6:14}px;height:${i==9?46:i==2?42:52}px;${i==9?'bottom:48px;':''}`)}${i==9?'':im('m_'+f[0],`right:80px;height:${i==2?34:43}px;transform:scaleX(-1)`)}${[1,3,6].includes(i)?im(['h_guerrier','h_clerc','h_ranger'][[1,3,6].indexOf(i)],'right:150px;height:46px'):''}</div></div>`).join('');
+ return `<div class="a soil"><div class="a" style="left:0;right:0;top:0;height:74px;background:linear-gradient(#7fc3ea,#cfe9c9 62%,#5f9a3a 63%,#6b4a2c 86%)"></div>${[['taverne',52],['auberge',122],['echoppe',192],['temple',258]].map(b=>at(b[1],2,im('b_'+b[0],'width:62px;height:52px'))).join('')}
+  <div class="a" style="left:20px;top:56px;width:8px;bottom:40px;background:repeating-linear-gradient(#8a6038 0 4px,#1b1329 4px 12px)"></div><div class="a" style="left:0;right:0;top:82px">${fl}</div></div>`+
+ at(14,12,r('gold','2395','−343')+r('beer','989')+r('food','102','−67')+r('stone','6')+`<i style="width:2px;height:28px;background:#7b5636"></i>`+r('rep','20')+r('tale','0')+r('rare','0')+r('vil','30')+r('adv','67'),'pan f','gap:17px;padding:8px 16px')+
+ `<div class="a pan f" style="right:350px;top:12px;gap:10px;padding:6px 12px">${ic('sun',30)}${ic('threat',28)}<div style="width:70px">${bar(17,'#ff7a3c','#0d0818')}</div><span style="background:#ff9d3c;color:#2a1204;border-radius:8px;padding:5px 11px">x1</span></div>`+
+ at(14,82,[['route'],['demolir'],['recherche']].map(t=>`<div class="tool">${ic(t[0],50,42)}</div>`).join('')+`<i style="height:2px;background:#7b5636;margin:3px 8px"></i>`+CATS.map((c,i)=>`<div class="tool${i?'':' on'}">${im('b_'+c[0])}</div>`).join(''),'pan f c','padding:6px;gap:2px')+
+ at(98,82,`<h2 style="padding:2px 8px 4px">Ville</h2><div style="display:grid;grid-template-columns:104px 104px;gap:2px">${VILLE.map(b=>`<div class="it">${im('b_'+b[0])}${b[1]} <s>${b[2]}</s></div>`).join('')}</div>`,'pan','padding:8px')+
+ at(98,716,`<div class="f" style="gap:16px">${im('b_forgeron','width:130px;height:104px')}<div style="flex:1"><div class="f" style="gap:12px"><h2>Forge</h2><span style="font-size:16px;color:#ffc76b">niveau 1 sur 5</span></div><div style="font-size:17px;line-height:1.4;margin-top:6px">Ginette travaille · moral 81 %<br><span style="color:#ff9c80">Lingots 0 / 12 · Épées 0 / 6</span></div></div><div class="btn" style="padding:13px 18px;font-size:18px">Agrandir<br>100 or</div></div>`,'pan','width:620px;padding:14px 18px')+
+ at(740,738,`<div class="f" style="gap:12px;font-size:17px"><b style="background:#e2553a;border-radius:10px;padding:5px 12px;font-size:21px">5</b>ont marché dans la saleté</div><div class="f" style="gap:12px;font-size:17px;margin-top:8px"><b style="background:#e2553a;border-radius:10px;padding:5px 12px;font-size:21px">1</b>a trouvé un rayon vide</div>`,'pan','padding:14px 18px');
+};
+
+const p5shell=(sel,body)=>{
+ const rb=[['Bâtir','#2f6b4a','B'],['Comptes','#8a6414','C'],['Doléances','#a5301f','6'],['Donjon','#4a3276','10'],['Recherche','#2c4a7c','T']];
+ return rb.map((r,i)=>`<div class="a rub f" style="top:${96+i*64}px;background:${r[1]};${i==sel?'padding-left:44px;font-size:22px;height:56px':''}">${r[0]} <span class="k" style="font-size:19px;opacity:.9">${r[2]}</span></div>`).join('')+
+ `<div class="a cov" style="z-index:${0}"></div><div class="a pg">${body}</div>`+
+ `<div class="a tic f" style="right:22px;top:18px;gap:16px;padding:8px 16px;font-size:20px;transform:rotate(.6deg)">${ic('sun',32)}Grand beau<span class="f" style="gap:7px">${ic('threat',28)}17 %</span><span class="f" style="gap:12px"><span style="opacity:.5">II</span><span style="border:3px solid #b3261a;color:#b3261a;border-radius:50%;width:42px;height:42px;display:grid;place-items:center">x1</span><span style="opacity:.5">x2</span><span style="opacity:.5">x3</span></span></div>`;
+};
+const forge5=at(476,672,`<svg class="a" style="left:22px;top:-20px" width="26" height="62" viewBox="0 0 26 62"><path d="M7 14v34a6 6 0 0012 0V10a8 8 0 00-16 0v38" fill="none" stroke="#7c8794" stroke-width="3.5"/></svg><div class="f" style="gap:14px;padding-left:34px"><div style="flex:1"><h2 style="font-size:31px">Forge</h2><div style="font-size:19px;line-height:1.35;margin-top:4px">Ginette travaille, moral 81 %<br>Lingots <span class="k" style="color:#b3261a">0 / 12</span> · Épées <span class="k" style="color:#b3261a">0 / 6</span></div></div>${im('b_forgeron','width:128px;height:100px')}</div><div class="btn" style="margin:12px 4px 0 34px">Agrandir au niveau 2 · 100 or</div>`,'tic','width:470px;padding:16px 18px 18px;transform:rotate(-.8deg)');
+const caisse=`<div class="f" style="align-items:flex-end;border-bottom:3px double #33241c;padding-bottom:8px"><div style="flex:1;font-size:19px">En caisse<div class="k" style="font-size:44px;line-height:1">2395 <span style="font-size:22px;color:#b3261a">−343</span></div></div><div class="k" style="font-size:20px;line-height:1.45;text-align:right">989 bières<br>102 repas</div></div>`;
+V['5']=()=>p5shell(0,caisse+`<div class="f" style="margin:14px 0 8px;gap:12px"><h2 style="flex:1">La ville</h2>${CATS.slice(1).map(c=>im('b_'+c[0],'width:34px;height:30px;opacity:.65;margin-left:-6px')).join('')}</div><div style="display:grid;grid-template-columns:repeat(3,120px);gap:8px 6px">${VILLE.map(b=>`<div class="ent">${im('b_'+b[0])}${b[1]}<s>${b[2]} or</s></div>`).join('')}${[['route','Route','gratuit'],['demolir','Démolir','remboursé']].map(b=>`<div class="ent"><span class="i" style="width:78px;height:62px;margin:8px 0">${IC[b[0]]}</span><br>${b[1]}<s>${b[2]}</s></div>`).join('')}</div>`)+forge5;
+V['5b']=()=>{
+ const row=(a,b,c='#2c4a7c')=>`<div class="row f"><span style="flex:1">${a}</span><span style="color:${c}">${b}</span></div>`;
+ return p5shell(1,caisse+`<h2 style="margin:16px 0 6px">Dernière paie</h2>`+row('Bière en terrasse','+ 126')+row('Chambres','+ 60')+row('Ateliers','+ 84')+row('Écurie','+ 48')+row('Employés','− 182','#b3261a')+row('Gardes','− 16','#b3261a')+row('Monstres','− 145','#b3261a')+row('Impôt du Baron','− 28','#b3261a')+`<div class="f" style="border-top:3px double #33241c;margin-top:8px;padding-top:6px;font-size:23px"><span style="flex:1">Reste</span><span class="k" style="font-size:28px;color:#b3261a">− 53</span></div>
+ <div class="k" style="margin:20px 0 0;color:#b3261a;font-size:21px;line-height:1.35;transform:rotate(-1.5deg)">Au-delà de 1000 or, le Baron se sert.<br>Dépenser, vite.</div>
+ <div style="margin-top:22px;border-top:2px solid #33241c;padding-top:10px;font-size:19px;line-height:1.55"><span class="k">20</span> de réputation · <span class="k">67</span> héros · <span class="k">30</span> habitants<br><span class="k">0</span> récit · <span class="k">6</span> pierres</div>`)+forge5;
+};
+S.className+=' p'+p[0];S.innerHTML=V[p]();
+</script></body></html>

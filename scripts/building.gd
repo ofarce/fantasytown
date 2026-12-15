@@ -12,7 +12,6 @@ var t := 0.0
 var g: Node3D
 var bar: Lbl
 var stk: Lbl
-var guard_slots := 0
 var guards_hired := 0
 var inp := 0
 var out := 0
@@ -22,18 +21,22 @@ var prod := 0.0
 var working := false
 var needs := false
 var worker = null
-var res: Array = []
+## balais enchantés en plus du premier (cabane du balayeur, un par niveau au-delà du premier)
+var brooms: Array = []
 var horses: Array = []
 var connected := false
 var cells: Array = []
 var _pile := -1
 var is_v := false
-var lvl := 1
 ## aventuriers attablés / logés / en route (taverne, auberge)
 var guests: Array = []
 ## guilde : [aventurier, temps d'attente]
 var queue: Array = []
 var fights := 0
+## niveau du donjon auquel ce bâtiment donne accès (-1 : aucun)
+var floor_i := -1
+## minuterie des effets d'un accès au donjon (rat attiré par le fromage)
+var acc_t := 0.0
 var formed := 0
 ## or payé à la construction (remboursé à la démolition)
 var paid := 0
@@ -42,6 +45,24 @@ var flag_cloth: MeshInstance3D = null
 var flag_state := ""
 var sel_ring: MeshInstance3D
 var food_t := 0.0
+## poste quitté (démission) : secondes avant l'arrivée d'un remplaçant
+var hire_t := 0.0
+## ferme : niveau d'agrandissement (1 à D.FARM_MAX_LV)
+var lv := 1
+## file d'attente dans la rue : {ms (héros), party (compagnie ou null), t (attente)} ; une compagnie attend en bloc
+var line: Array = []
+var _slots: Array = []
+var _slot_ver := -1
+var _shut_t := 0.0
+## statue : race et nom du Héros de Renom représenté
+var race := ""
+var statue_of := ""
+## chantier : 0 → 1 pendant la construction (le bâtiment n'ouvre qu'à 1, voir Site.build)
+var build_k := 1.0
+## façade tournée vers une route (une fois pour toutes)
+var faced := false
+## terre battue sous le bâtiment
+var pad: MeshInstance3D = null
 
 var pos: Vector3:
 	get: return g.position
@@ -56,17 +77,18 @@ func _init(bid: String, x: float, z: float) -> void:
 	hp = max_hp
 	half = D.half_of(id)
 	t = U.rnd(0, 3)
+	if id == "statue":
+		race = G.city.renown.race
+		statue_of = G.city.renown.name
 	g = BMesh.make(id)
-	Style.light_building(g, float(D.HALF.get(id, 2)))
+	Style.dress_building(g, float(D.HALF.get(id, 2)))
 	g.position = Vector3(x, 0, z)
 	G.world.add_child(g)
 	bar = Lbl.hp_bar(g, 7.6 if id == "tour" else 5.2, true)
 	bar.show = false
-	g.scale = Vector3(1, 0.02, 1)
-	var gg := g
-	G.anim(0.55, func(k: float): gg.scale = Vector3(1, maxf(0.02, U.ease_back(k)), 1), Callable(), gg)
+	Site.vary(self)
+	pad = Site.pad(g.position, half)
 	Fx.puff(Vector3(x, 0, z), "", 0xe8d8b8, 12)
-	inp = 3 if (id == "forgeron" or id == "archerie") else (2 if id == "temple" else 0)
 	needs = D.needs_worker(id)
 	connected = G.linked(g.position, half)
 	if id == "porte":
@@ -86,15 +108,37 @@ func _init(bid: String, x: float, z: float) -> void:
 	for k in cells:
 		Nav.set_occ(k, self)
 	door_pos = G.road_door(g.position, half)
+	face_road(false)
+	floor_i = D.floor_of(id)
 	if needs:
 		_make_flag()
 	sel_ring = Gfx.ring(0xffd447)
 	sel_ring.scale = Vector3(half * 1.25, 0.15, half * 1.25)
 	g.add_child(sel_ring)
 	sel_ring.visible = false
-	if not D.WALLISH.has(id):
-		stk = Lbl.stock(g, 7.0 if id == "tour" else (2.2 if id == "arene" else 4.6))
+	if not D.WALLISH.has(id) and not D.DECOR.has(id):
+		stk = Lbl.stock(g, 7.0 if id == "tour" else (2.2 if id == "arene" or id == "camp" else 4.6))
 		draw_stock()
+	Site.build(self)
+
+## Tourne la façade (+z du modèle) vers la route voisine ; `turn` : pivot animé (route posée après coup).
+func face_road(turn: bool) -> void:
+	if faced or Site.FIXED.has(id):
+		return
+	var a = G.face_angle(g.position, half)
+	if a == null:
+		return
+	faced = true
+	if not turn:
+		g.rotation.y = a
+		return
+	var gg := g
+	var r0 := g.rotation.y
+	var d := wrapf(a - r0, -PI, PI)
+	var y0 := g.position.y
+	G.anim(0.45, func(k: float):
+		gg.rotation.y = r0 + d * U.ease_back(k)
+		gg.position.y = y0 + sin(k * PI) * 0.35, Callable(), gg)
 
 ## Petit drapeau d'activité : vert = employé au travail, orange = employé absent, rouge = pas d'employé.
 func _make_flag() -> void:
@@ -126,29 +170,51 @@ func _update_flag() -> void:
 	(g.get_meta("wflag").get_meta("pivot") as Node3D).rotation.y = sin(t * 3.2) * 0.3
 
 func room() -> int:
-	return D.ROOM.get(id, 999)
+	if floor_i > 0:
+		return roundi(D.ROOM.get(id, 999) * D.acc(id, "room", 1.0)) * (1 << mini(G.research_rank("agrandir"), 20))
+	return lv_cap(D.ROOM.get(id, 999))
+
+## Capacité de base augmentée de 50 % par niveau (bâtiments recevant du public).
+func lv_cap(n: int) -> int:
+	if not D.PUBLIC.has(id):
+		return n
+	return int(round(n * (1.0 + D.PUBLIC_LV_CAP * (lv - 1))))
+
+## Clients servis à la fois au comptoir.
+func counter() -> int:
+	return lv_cap(D.COUNTER.get(id, 0))
+
+## Places de l'écurie.
+func stable_slots() -> int:
+	return lv_cap(D.STABLE_SLOTS)
+
+## Niveau suivant : 0 si impossible (pas de niveau pour ce bâtiment, ou niveau maximal).
+func up_cost() -> int:
+	if id == "ferme":
+		return farm_up_cost()
+	if id == "balayeur":
+		return int(d.cost) * lv if lv < D.BROOM_MAX_LV else 0
+	if not D.PUBLIC.has(id) or lv >= D.PUBLIC_MAX_LV:
+		return 0
+	return int(d.cost) * lv
+
+## Capacité actuelle, en clair (fiche, texte flottant).
+func cap_text() -> String:
+	if D.COUNTER.has(id):
+		return "%d clients servis à la fois" % counter()
+	if id == "ecurie":
+		return "%d stalles" % stable_slots()
+	if id == "balayeur":
+		return "%d balai%s enchanté%s" % [lv, "s" if lv > 1 else "", "s" if lv > 1 else ""]
+	return "%d places" % room()
+
+func max_lv() -> int:
+	if id == "balayeur":
+		return D.BROOM_MAX_LV
+	return D.FARM_MAX_LV if id == "ferme" else (D.PUBLIC_MAX_LV if D.PUBLIC.has(id) else 1)
 
 func has_room(n: int = 1) -> bool:
 	return guests.size() + n <= room()
-
-func res_cap() -> int:
-	return D.HOUSE_CAP + 2 * (lvl - 1)
-
-func upgrade_cost() -> int:
-	return 40 * lvl
-
-func can_upgrade() -> bool:
-	return id == "maison" and lvl < D.HOUSE_MAX_LVL
-
-func upgrade() -> void:
-	if not can_upgrade() or not G.spend(upgrade_cost()):
-		return
-	lvl += 1
-	BMesh.house_level(g, lvl)
-	Fx.puff(pos, "Niveau %d !" % lvl, 0xe8d8b8, 10)
-	Fx.sfx("build")
-	draw_stock()
-	G.assign_homes()
 
 func focus(on: bool) -> void:
 	sel_ring.visible = on
@@ -157,21 +223,52 @@ func focus(on: bool) -> void:
 		bar.set_hp(hp / max_hp)
 
 func status_text() -> String:
+	if build_k < 1.0:
+		return "En chantier…"
+	if D.DECOR.has(id):
+		return "À la gloire de %s" % statue_of if id == "statue" else "Embellit le quartier"
 	if not connected:
 		return "Non relié à la route"
 	if not needs:
 		return "En service"
 	if worker == null:
-		return "Sans employé"
+		return "Employé parti, remplaçant dans %d s" % ceili(hire_t) if hire_t > 0 else "Sans employé"
 	if is_open():
 		return "%s travaille" % worker.first
 	return "%s : %s" % [worker.first, worker.status_text().to_lower()]
 
 func is_open() -> bool:
-	return connected and (not needs or (worker != null and worker.job == self and worker.state == "work"))
+	return build_k >= 1.0 and connected and not Meteo.shut(self) and (not needs or (worker != null and worker.job == self and (worker.state == "work" or worker.state == "sweep") and (not G.strike or worker.magic)))
+
+## Cadence de production : celle de l'employé (moral en berne : plus lent).
+func pace() -> float:
+	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self)
 
 func cap(k: String) -> int:
 	return D.STOCK[id].get(k, 0) if D.STOCK.has(id) else 0
+
+## Stock détaillé pour la fiche : [libellé, quantité, capacité (0 = réserve globale), rôle].
+const STOCK_NAMES := {
+	"inp": {"brasserie": "Orge", "fonderie": "Minerai", "forgeron": "Lingots", "archerie": "Planches", "temple": "Cierges", "scierie": "Bûches", "alambic": "Mandragores", "echoppe": "Essence", "ciergerie": "Cire"},
+	"out": {"champ": "Orge", "mine": "Minerai", "fonderie": "Lingots", "bucheron": "Bûches", "carriere": "Pierres",
+		"scierie": "Planches", "mandragore": "Mandragores", "alambic": "Essence", "rucher": "Cire", "ciergerie": "Cierges",
+		"forgeron": "Armes", "archerie": "Arcs", "echoppe": "Baguettes", "temple": "Bâtons étranges"},
+}
+
+const STOCK_RES := {"Orge": "orge", "Minerai": "ore", "Lingots": "ing", "Bûches": "wood", "Planches": "plank", "Pierres": "stone",
+	"Mandragores": "mandra", "Essence": "ess", "Cire": "wax", "Cierges": "candle"}
+
+func stock_lines() -> Array:
+	var out_l := []
+	if STOCK_NAMES.inp.has(id):
+		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "à transformer"])
+	if STOCK_NAMES.out.has(id):
+		out_l.append([STOCK_NAMES.out[id], out, cap("out"), "à vendre" if D.SHOPS.has(id) else "prêt à livrer"])
+	if id == "ferme":
+		out_l.append(["Nourriture", G.food, 0, "réserve de la ville"])
+	if id == "brasserie":
+		out_l.append(["Bière locale", G.beer, 0, "réserve de la ville"])
+	return out_l
 
 func draw_stock() -> void:
 	if stk == null:
@@ -179,24 +276,20 @@ func draw_stock() -> void:
 	var rows := []
 	if not connected:
 		rows.append(["Non relié à la route", "no"])
-	if id == "ecurie": rows.append(["Chevaux %d/4" % horses.size(), "ok"])
-	if id == "maison": rows.append(["Habitants %d/%d%s" % [res.size(), res_cap(), (" · niv. %d" % lvl) if lvl > 1 else ""], "ok"])
+	if id == "ecurie": rows.append(["Chevaux %d/%d" % [horses.size(), stable_slots()], "ok"])
 	if id == "taverne": rows.append(["Attablés %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
+	if id == "camp": rows.append(["Élèves %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "auberge": rows.append(["Clients %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
+	if line.size(): rows.append(["File d'attente : %d" % line_count(), "away"])
+	if id == "balayeur": rows.append(["Saletés en ville : %d" % G.city.dirt.size(), "ok"])
+	if id == "buvette": rows.append(["En pause %d/%d" % [guests.size(), D.BREAK_ROOM], "away" if guests.size() >= D.BREAK_ROOM else "ok"])
+	if needs and worker != null and not worker.magic and worker.morale < D.MORALE_SLOW: rows.append(["Moral de %s : %d %%" % [worker.first, roundi(worker.morale)], "no" if worker.morale < D.MORALE_RUDE else "away"])
+	if floor_i > 0: rows.append(["Niveau %d · %d/%d héros" % [floor_i + 1, guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "guilde" and queue.size(): rows.append(["Cherchent un groupe : %d" % queue.size(), "ok"])
 	if id == "arene" and fights: rows.append(["Bagarres : %d" % fights, "ok"])
-	if id == "champ": rows.append(["Orge %d/%d" % [out, cap("out")], "", "orge"])
-	if id == "brasserie": rows.append(["Orge %d/%d" % [inp, cap("inp")], "", "orge"])
-	if id == "poste" and (guards_hired or guard_slots):
-		rows.append(["Gardes %d%s" % [guards_hired, (" · %d à pourvoir" % guard_slots) if guard_slots else ""], "away" if guard_slots else "ok"])
-	if id == "bucheron": rows.append(["Bois %d/%d" % [out, cap("out")], "", "wood"])
-	if id == "carriere": rows.append(["Pierre %d/%d" % [out, cap("out")], "", "stone"])
-	if id == "archerie" or id == "temple": rows.append(["Bois %d/%d" % [inp, cap("inp")], "", "wood"])
-	if id == "mine": rows.append(["Minerai %d/%d" % [out, cap("out")], "", "ore"])
-	if id == "fonderie":
-		rows.append(["Minerai %d/%d" % [inp, cap("inp")], "", "ore"])
-		rows.append(["Lingots %d/%d" % [out, cap("out")], "", "ing"])
-	if id == "forgeron": rows.append(["Lingots %d/%d" % [inp, cap("inp")], "", "ing"])
+	if id == "poste" and guards_hired: rows.append(["Gardes %d/4" % guards_hired, "ok"])
+	if STOCK_NAMES.inp.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.inp[id], inp, cap("inp")], "", STOCK_RES[STOCK_NAMES.inp[id]]])
+	if STOCK_NAMES.out.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.out[id], out, cap("out")], "ok" if D.SHOPS.has(id) else "", STOCK_RES.get(STOCK_NAMES.out[id], "")])
 	stk.set_rows(rows)
 	stk.show = rows.size() > 0
 	if _pile == out:
@@ -216,6 +309,17 @@ func draw_stock() -> void:
 			Gfx.part(pile, G.ore_mesh(), 0x4a4650, (i % 3 - 1) * 0.28, 0.15 + (i / 3) * 0.22, ((i * 7) % 3 - 1) * 0.15, nc)
 		elif id == "champ":
 			Gfx.part(pile, Gfx.cyl(0.14, 0.16, 0.6, 8), 0xf0cc50, (i % 3 - 1) * 0.32, 0.3, (i / 3) * -0.32, nc)
+		elif id == "scierie":
+			Gfx.part(pile, Gfx.box(0.9, 0.07, 0.2), 0xd8a860 if i % 2 else 0xc89850, 0, 0.05 + (i / 3) * 0.09, (i % 3 - 1) * 0.23, nc)
+		elif id == "mandragore":
+			Gfx.part(pile, Gfx.sph(0.14, 8), 0xc89a6a, (i % 3 - 1) * 0.32, 0.14 + (i / 6) * 0.24, ((i / 3) % 2) * 0.3 - 0.15, nc)
+			Gfx.part(pile, Gfx.cone(0.1, 0.22, 5), 0x4f9a3a, (i % 3 - 1) * 0.32, 0.34 + (i / 6) * 0.24, ((i / 3) % 2) * 0.3 - 0.15, nc)
+		elif id == "alambic":
+			Gfx.part(pile, Gfx.cyl(0.04, 0.1, 0.28, 8), 0, (i % 5 - 2) * 0.24, 0.14, (i / 5) * -0.26, {"mat": Gfx.glow(Color(1.1, 0.6, 2.0)), "cast": false})
+		elif id == "rucher":
+			Gfx.part(pile, Gfx.cyl(0.15, 0.15, 0.12, 6), 0xf2c040 if i % 2 else 0xe0a828, (i % 3 - 1) * 0.34, 0.07 + (i / 3) * 0.13, 0, nc)
+		elif id == "ciergerie":
+			Gfx.part(pile, Gfx.cyl(0.05, 0.06, 0.36, 8), 0xf6ecd0, (i % 5 - 2) * 0.17, 0.18, (i / 5) * -0.2, nc)
 		else:
 			Gfx.part(pile, Gfx.box(0.36, 0.12, 0.16), 0xd8dce6, (i % 2) * 0.4 - 0.2, 0.06 + (i / 4) * 0.13, ((i / 2) % 2) * 0.2 - 0.1, {"cast": false, "em": 0x8aa0ff, "emi": 0.2})
 
@@ -229,7 +333,22 @@ func door() -> Vector3:
 func seat(i: int) -> Dictionary:
 	var ss: Array = g.get_meta("seats")
 	var s: Array = ss[i % ss.size()]
-	return {"p": g.to_global(Vector3(s[0], 0, s[1])), "look": g.to_global(Vector3(s[2], 0, s[3]))}
+	# places en plus (niveaux) : debout, un pas derrière la place d'origine
+	var back := Vector2(s[0] - s[2], s[1] - s[3]).normalized() * 0.75 * (i / ss.size())
+	return {"p": g.to_global(Vector3(s[0] + back.x, 0, s[1] + back.y)), "look": g.to_global(Vector3(s[2], 0, s[3]))}
+
+## Camp d'entraînement : le mannequin du poste i encaisse un coup.
+## Fait vaciller un mannequin du camp ; renvoie sa position (point d'impact) ou null.
+func whack(i: int):
+	if not g.has_meta("dummies"):
+		return null
+	var ds: Array = g.get_meta("dummies")
+	var dm: Node3D = ds[i % ds.size()]
+	if not is_instance_valid(dm):
+		return null
+	var side := 1.0 if randf() < 0.5 else -1.0
+	G.anim(0.5, func(k: float): dm.rotation.z = side * 0.35 * sin(k * PI * 2) * (1 - k), func(): dm.rotation.z = 0, dm)
+	return dm.global_position + Vector3(0, 1.15, 0)
 
 func free_seat() -> int:
 	var used := guests.map(func(a): return a.seat)
@@ -238,8 +357,178 @@ func free_seat() -> int:
 			return i
 	return 0
 
+## ----------------------------------------------------------- file d'attente
+func line_count() -> int:
+	var n := 0
+	for e in line:
+		n += e.ms.size()
+	return n
+
+## Clients actuellement au comptoir (ou qui s'y rendent, leur tour venu).
+func busy() -> int:
+	return G.advs.filter(func(a): return a.tb == self and a.turn and (a.state == "inside" or a.state == "walk") and a.action == "service").size()
+
+func join_line(a) -> void:
+	for e in line:
+		if e.ms.has(a):
+			return
+	var whole: bool = D.ROOM.has(id) and a.party != null
+	line.append({"ms": a.party.ms if whole else [a], "party": a.party if whole else null, "t": 0.0})
+	_place_line()
+	draw_stock()
+
+## Places dans la rue : la file part de la porte, longe la façade puis suit la route.
+func line_slots() -> Array:
+	if _slot_ver == Nav.NAVVER:
+		return _slots
+	_slot_ver = Nav.NAVVER
+	_slots = []
+	var c := G.cell_of(door())
+	var d := pos - c
+	var toward := Vector3(signf(d.x), 0, 0) if absf(d.x) > half else Vector3(0, 0, signf(d.z))
+	var best := []
+	for s in [1, -1]:
+		var dir: Vector3 = Vector3(absf(toward.z), 0, absf(toward.x)) * s
+		var seen := {G.rkey(c): true}
+		var cur := c
+		var out_s := []
+		while out_s.size() < D.LINE_MAX:
+			var nx = null
+			for dd in [dir, Vector3(dir.z, 0, dir.x), Vector3(-dir.z, 0, -dir.x)]:
+				var q: Vector3 = cur + dd * 2
+				if G.ROADS.has(G.rkey(q)) and not seen.has(G.rkey(q)):
+					nx = q
+					dir = dd
+					break
+			if nx == null:
+				break
+			cur = nx
+			seen[G.rkey(cur)] = true
+			var off := toward if absf(dir.dot(toward)) < 0.1 else Vector3(absf(dir.z), 0, absf(dir.x))
+			for k in [-0.5, 0.5]:
+				out_s.append(cur + dir * k + off * 0.55)
+		if out_s.size() > best.size():
+			best = out_s
+	_slots = best if best.size() else [c]
+	return _slots
+
+func _place_line() -> void:
+	var sl := line_slots()
+	var i := 0
+	for e in line:
+		for m in e.ms:
+			var q: Vector3 = sl[mini(i, sl.size() - 1)]
+			if m.slot != q:
+				m.slot = q
+				m.g.set_meta("nav", {})  # nouveau chemin : sinon il couperait les virages par l'herbe
+			i += 1
+
+## Dans la file, on regarde le dos de celui de devant ; le premier regarde la porte.
+func line_look(a) -> Vector3:
+	var prev := door()
+	for e in line:
+		for m in e.ms:
+			if m == a:
+				return prev
+			prev = m.slot
+	return prev
+
+func _line_ok(e: Dictionary) -> bool:
+	if e.party != null:
+		return G.parties.has(e.party) and e.party.act == "queue" and e.party.b == self
+	var a = e.ms[0]
+	return G.advs.has(a) and a.tb == self and _in_line(a)
+
+func _in_line(a) -> bool:
+	return a.action == "queue" and a.brawl == null and (a.state == "walk" or a.state == "queue")
+
+func _step_line(dt: float) -> void:
+	if line.is_empty():
+		_shut_t = 0.0
+		return
+	var n := line_count()
+	line = line.filter(_line_ok)
+	_shut_t = 0.0 if is_open() else _shut_t + dt
+	if _shut_t > 4:
+		for e in line.duplicate():
+			e.ms[0].say("Fermé ?! On faisait la queue pour rien !", 3, "sad")
+			_quit(e, "ferme")
+		return
+	var bard: bool = G.city.bard_near(door()) or Meteo.calm()
+	for e in line.duplicate():
+		e.t += dt * (0.4 if bard else Meteo.line_k())
+		if e.t > D.LINE_CALM and not bard:
+			for m in e.ms:
+				m.mood(-0.4 * dt, "file")
+			if not e.has("yell"):
+				e.yell = true
+				_quarrel(e.ms[0])
+		var m0 = e.ms[0]
+		if m0.bt <= 0 and randf() < dt * 0.05:
+			m0.say(U.pick(["♪ … et le slime n'avait plus de chapeau ♪", "Elle est bien, sa chanson.", "Encore ! … Enfin, la file avance ?"] if bard else ["Ça avance, oui ?", "J'étais là avant !", "On m'attend, dans cette grotte.", "Qui a pété ?", "Il a pris DEUX places, lui."]), 2.5, "win" if bard else "")
+		if e.t > D.LINE_PATIENCE:
+			m0.say(U.pick(["J'en ai assez d'attendre !", "Je vieillis à vue d'œil, ici !", "Je reviendrai quand ce sera vide. Donc jamais."]), 3, "sad")
+			for m in e.ms:
+				m.mood(-4, "file")
+			_quit(e, "file")
+	_serve()
+	if n != line_count():
+		draw_stock()
+	_place_line()
+
+## Un client agacé engueule l'employé du comptoir, qui encaisse.
+func _quarrel(a) -> void:
+	if worker == null or worker.magic or not needs or randf() > 0.5:
+		return
+	a.say(U.pick(["Plus vite, là-dedans !", "C'est pour aujourd'hui ?!", "Vous dormez, au comptoir ?", "Je connais le patron, vous savez !"]), 2.5, "sad")
+	Lbl.float_text(pos + Vector3(0, 3.4, 0.6), U.pick(["Je n'ai que deux mains !", "Chacun son tour !", "Patience, l'ami !", "On se calme !"]), "w")
+	worker.mood(-3, "querelle")
+	worker.gripe("querelle")
+
+func _quit(e: Dictionary, why: String) -> void:
+	line.erase(e)
+	if why == "file" and worker != null and needs:
+		worker.mood(-2, "querelle")
+	for m in e.ms.duplicate():
+		m.gripe(why, self)
+		m.line_cd = 40.0
+	if e.party != null:
+		e.party.quit_line()
+	else:
+		e.ms[0].decide()
+
+## Fait entrer ceux dont c'est le tour. Un petit groupe peut doubler une grande compagnie,
+## mais plus au bout de 12 s d'attente : les places lui sont alors réservées.
+func _serve() -> void:
+	if not is_open():
+		return
+	if D.COUNTER.has(id):
+		var free: int = counter() - busy()
+		while free > 0 and line.size():
+			var a = line.pop_front().ms[0]
+			a.turn = true
+			a.go(door() + Vector3(U.rnd(-0.6, 0.6), 0, U.rnd(-0.4, 0.4)), "service")
+			free -= 1
+		return
+	# certaines entrées servent d'abord les duos (seau) ou les compagnies (barque)
+	var pr: int = D.acc(id, "prio", 0) if floor_i > 0 else 0
+	var order := line
+	if pr > 0:
+		var first := func(e): return e.ms.size() == 2 if pr == 2 else e.party != null
+		order = line.filter(first) + line.filter(func(e): return not first.call(e))
+	for e in order:
+		if has_room(e.ms.size()) and e.ms.all(_in_line):
+			line.erase(e)
+			if e.party != null:
+				e.party.go("service", self)
+			else:
+				e.ms[0].service(self)
+			return
+		if e == line[0] and e.t > 12:
+			return
+
 func _produce(dt: float, every: float, text: String, cls: String, nsparks: int, spread: float, dz: float) -> void:
-	prod += dt
+	prod += dt * pace()
 	if prod >= every:
 		prod = 0
 		out += 1
@@ -248,52 +537,78 @@ func _produce(dt: float, every: float, text: String, cls: String, nsparks: int, 
 		for i in nsparks:
 			Fx.spark(pos + Vector3(U.rnd(-spread, spread), 0.8, dz))
 
+## Ateliers et transformateurs : consomme l'entrée, produit l'objet suivant.
+func _transform(dt: float) -> void:
+	var tr: Array = D.TRANSFORM[id]
+	working = is_open() and inp >= tr[0] and out < cap("out")
+	if not working:
+		return
+	prod += dt * pace()
+	if prod < tr[2]:
+		return
+	prod = 0
+	inp -= tr[0]
+	out += tr[1]
+	draw_stock()
+	Lbl.float_text(pos + Vector3(0, 3.2, 1), tr[3], "g")
+	if D.SHOPS.has(id):
+		G.item_crafted(D.SHOPS[id], pos)
+
+## ferme : nourriture produite par cycle et prix du prochain niveau (0 : niveau maximal)
+func farm_food() -> int:
+	return D.FARM_FOOD + D.FARM_LV_FOOD * (lv - 1)
+
+func farm_up_cost() -> int:
+	return 0 if lv >= D.FARM_MAX_LV else D.FARM_LV_COST * lv
+
 func update(dt: float) -> void:
 	t += dt
 	if stk != null and randf() < dt * 4:
 		draw_stock()
-	if id == "mine" and is_open() and out < cap("out"):
-		_produce(dt, 7, "+1 minerai", "w", 6, 0.4, 1)
-	if id == "carriere" and is_open() and out < cap("out"):
-		_produce(dt, 7, "+1 pierre", "w", 5, 0.5, 0.6)
-	if id == "bucheron" and is_open() and out < cap("out"):
-		_produce(dt, 6, "+1 bûche", "w", 0, 0, 0)
-	if id == "champ" and is_open() and out < cap("out"):
-		_produce(dt, 6, "+1 orge", "w", 0, 0, 0)
+	if D.GATHER.has(id) and is_open() and out < cap("out"):
+		var gt: Array = D.GATHER[id]
+		_produce(dt, gt[0], gt[1], "w", gt[2], gt[3], gt[4])
+	if D.TRANSFORM.has(id):
+		_transform(dt)
+	if hire_t > 0:
+		hire_t -= dt
 	if id == "ferme" and is_open():
-		food_t += dt
+		food_t += dt * pace()
 		if food_t >= D.FOOD_CYCLE:
 			food_t = 0
-			G.food += 10
-			Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+10 nourriture", "g")
+			G.food += farm_food()
+			Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+%d nourriture" % farm_food(), "g")
 	if id == "brasserie":
 		working = is_open() and inp >= 1
 		if working:
-			prod += dt
+			prod += dt * pace()
 			if prod >= 6:
 				prod = 0
 				inp -= 1
 				G.beer += 6
 				draw_stock()
 				Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+6 bières", "g")
-	if id == "taverne" or id == "auberge":
+	if D.ROOM.has(id):
 		var n := guests.size()
-		guests = guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "inside" or (a.state == "walk" and a.action == "service")))
+		guests = guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "inside" or a.state == "dungeon" or a.state == "dungeonWait" or (a.state == "walk" and a.action == "service")))
 		if n != guests.size():
 			draw_stock()
 	if id == "guilde":
 		_match(dt)
+	# l'odeur de fromage attire des rats au niveau 2
+	var rat: int = D.acc(id, "rat", 0) if floor_i > 0 else 0
+	if rat > 0 and is_open() and G.cave.floors[floor_i].on:
+		acc_t += dt
+		if acc_t >= rat:
+			acc_t = 0.0
+			if G.cave.add_monster(floor_i, D.FLOORS[floor_i].base) != null:
+				Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "Un rat attiré par le fromage", "g")
+	if D.ROOM.has(id) or D.COUNTER.has(id):
+		_step_line(dt)
+	if id == "kiosque":
+		_play_music(dt)
 	_update_flag()
 	if id == "fonderie":
-		working = is_open() and inp >= 2 and out < cap("out")
-		if working:
-			prod += dt
-			if prod >= 6:
-				prod = 0
-				inp -= 2
-				out += 1
-				draw_stock()
-				Lbl.float_text(pos + Vector3(0, 3.2, 1), "+1 lingot", "g")
 		var f := 1 + sin(t * 9) * 0.15 + randf() * 0.1 if working else 0.25
 		var gl: MeshInstance3D = g.get_meta("glow")
 		(gl.material_override as StandardMaterial3D).emission_energy_multiplier = 3 * f
@@ -301,12 +616,11 @@ func update(dt: float) -> void:
 	for f in g.get_meta("fx"):
 		if f.get("work") and not working: continue
 		if f.get("rare") and (not is_open() or out >= cap("out") or randf() > 0.15): continue
-		if f.get("home") and res.is_empty(): continue
 		if needs and f.has("smoke") and not is_open(): continue
 		if f.has("smoke") and randf() < dt * 2.2:
-			Fx.smoke(pos + f.smoke + Vector3(0, (lvl - 1) * 1.1, 0), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
+			Fx.smoke(g.to_global(Site.lift(g, f.smoke)), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
 		if f.has("sparks") and randf() < dt * 6:
-			Fx.spark(pos + f.sparks, f.get("magic", false))
+			Fx.spark(g.to_global(f.sparks), f.get("magic", false))
 	if g.has_meta("flag"):
 		(g.get_meta("flag") as Node3D).rotation.y = sin(t * 3) * 0.25
 	if id == "tour" and is_open():
@@ -317,8 +631,19 @@ func update(dt: float) -> void:
 				cd = 0.9
 				Fx.shot(pos + Vector3(0, 4.8, 0), e.g.position + Vector3(0, 0.9, 0))
 				e.hit(11)
+				Fx.sfx("arrow", pos)
 			else:
 				cd = 0.25
+
+## Le barde se balance et chante, faux mais fort.
+func _play_music(dt: float) -> void:
+	var bc: Dictionary = g.get_meta("bard")
+	(bc.b as Node3D).rotation.z = sin(t * 3) * 0.1
+	(bc.b as Node3D).position.y = absf(sin(t * 3)) * 0.06
+	cd -= dt
+	if cd <= 0:
+		cd = U.rnd(5, 9)
+		Lbl.float_text(pos + Vector3(0.45 + U.rnd(-0.5, 0.5), 2.6, 0.45), U.pick(["♪", "♫", "♪ ♫", "♪ la la la ♪"]), "lvl")
 
 func hit(dmg: float) -> void:
 	if hp <= 0:
@@ -326,10 +651,12 @@ func hit(dmg: float) -> void:
 	hp -= dmg
 	bar.show = true
 	bar.set_hp(hp / max_hp)
+	Fx.sfx("hit", pos)
 	var p0 := pos.x
 	var gg := g
 	G.anim(0.12, func(k: float): gg.position.x = p0 + sin(k * 30) * 0.06 * (1 - k), func(): gg.position.x = p0, gg)
 	if hp <= 0:
+		Fx.sfx("crash", pos)
 		Fx.puff(pos, "CRAC !", 0xb8a890, 8 if D.WALLISH.has(id) else 16)
 		remove()
 		if id == "taverne" and G.taverne() == null:
@@ -346,23 +673,51 @@ func remove() -> void:
 			Nav.set_occ(k, null)
 	hp = 0
 	var gg := g
-	G.anim(0.5, func(k: float): gg.scale = Vector3(1, maxf(0.01, 1 - k), 1), gg.queue_free)
+	var s0 := g.scale
+	G.anim(0.5, func(k: float): gg.scale = Vector3(s0.x, maxf(0.01, 1 - k) * s0.y, s0.z), gg.queue_free)
+	if pad != null:
+		var pd := pad
+		G.anim(1.2, func(k: float): pd.set_instance_shader_parameter("grow", 1.0 - k), pd.queue_free, pd)
 	if worker != null:
-		worker.job = null
+		G.remove_villager(worker)  # l'employé part avec son bâtiment
 		worker = null
-	for v in res:
-		v.home = null
-		v.say("Ma maison ! Je dormirai dehors…", 3)
-	res = []
+	for mb in brooms:
+		G.remove_villager(mb)
+	brooms.clear()
+	if floor_i > 0:
+		_evict()
 	for a in guests + queue.map(func(q): return q[0]):
 		if G.advs.has(a) and a.tb == self and a.state == "inside":
 			a.step_out()
 			a.decide()
 	guests = []
 	queue = []
+	for e in line.duplicate():
+		if _line_ok(e):
+			_quit(e, "ferme")
+	line = []
 	if G.focus == self:
 		G.set_focus(null)
 	G.compute_net()
+
+## Accès détruit : tout le monde remonte, les monstres restent en bas.
+func _evict() -> void:
+	var inside := guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "dungeon" or a.state == "dungeonWait"))
+	guests = []
+	for a in inside:
+		a.g.visible = true
+		a.g.position = door()
+		a.state = "idle"
+	for p in G.parties.duplicate():
+		if p.b == self and p.act == "service":
+			p.ms[0].say("L'entrée s'est écroulée ! On n'a rien touché !", 3, "sad")
+			p.timer = 0.0
+			p.act = "debrief"
+			p.next()
+	for a in inside:
+		if a.party == null and a.state == "idle" and G.advs.has(a):
+			a.say("Hé ! Je n'avais pas fini !", 3, "sad")
+			a.decide()
 
 ## Guilde : regroupe les inscrits en compagnies.
 func _match(dt: float) -> void:

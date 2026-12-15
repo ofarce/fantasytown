@@ -10,9 +10,12 @@ var level: int
 var purse: int
 var xp := 0
 var sat := 60.0
+## raison du départ (clé de D.LEAVES), fixée quand il s'en va
+var left_why := ""
 var thirst := 0.0
 var fatigue := 0.0
 var injured := false
+var naked := false  # détroussé par les monstres : en caleçon jusqu'au fripier
 var wep = null
 var shield = null
 var aff: String
@@ -62,12 +65,39 @@ var regen := 0.0
 var no_iron := false
 var idle_to = null
 var seat := -1
+## Compagnie : a fini mais attend les autres sans quitter sa table ni l'intérieur du bâtiment.
+var hold := false
+## gestes et poses (HAnim)
+var anim: HAnim
 var hungry := false
 var guild_tried := false
+## séances suivies au camp d'entraînement
+var trained := 0
 ## vrai après un combat hors route, jusqu'au retour sur la route
 var off_ok := false
 ## Héros de Renom : plus riche, plus fort, dépense plus
 var renown := false
+## file d'attente : place occupée, tour venu au comptoir, délai avant d'accepter une nouvelle file
+var slot := Vector3.ZERO
+var turn := false
+var line_cd := 0.0
+## prochaines sensations (horloge de City) : saleté, décor
+var dirt_cd := 0.0
+var amb_cd := 0.0
+var feel_t := 0.0
+## chope emportée, jetée dans la rue au bout de ce délai
+var litter_t := 0.0
+## flânerie hors des routes : "lac", "pre" ou "" ; délai avant la prochaine ; point regardé
+var outing := ""
+var stroll_cd := 0.0
+var out_look := Vector3.ZERO
+## ivresse : verres d'avance (éméché à partir de D.TIPSY), minuterie des bousculades
+var tipsy := 0.0
+var bump_t := 0.0
+
+## histoire rapportée du donjon, racontée à la prochaine table de taverne : "rare" (exploit : récit peu commun),
+## "defaite" (déroute racontée quand même : récit ordinaire), "" (rien à raconter)
+var exploit := ""
 
 func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren: bool = false) -> void:
 	cls = cl
@@ -84,8 +114,8 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 		"magicien": aff = "baton"
 		"clerc": aff = "noueux"
 		"ranger": aff = "arc"
-		"guerrier": aff = U.pick(["epee", "hache", "masse", "lance"])
-		_: aff = U.pick(D.WEAPONS.keys())
+		"guerrier": aff = U.pick(G.weapons_known("forgeron"))
+		_: aff = U.pick(G.weapons_known())
 	speed = U.rnd(2.6, 3.4) * R.spd
 	calc_hp()
 	hp = max_hp
@@ -97,7 +127,7 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 		"guerrier": tunic = U.pick([0xb83a2a, 0x6a6a7a, 0x8a2a2a, 0x3a4a8a])
 		_: tunic = U.pick(D.TUNICS)
 	skin = U.pick(R.skin)
-	c = Chars.make_char(tunic, skin, R.sc)
+	c = Chars.make_char(tunic, skin, R.sc * D.HERO_SCALE)
 	g = c.g
 	g.position = p
 	G.world.add_child(g)
@@ -129,6 +159,7 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 		_:
 			var pail := Gfx.part(bucket, Gfx.cyl(0.33, 0.28, 0.34, 14), 0x9aa0a8, 0, 1.47, 0)
 			Gfx.part(pail, Gfx.cyl(0.02, 0.02, 0.5, 6), 0x707070, 0, 0.05, 0.3, {"outline": false}).rotation.z = PI / 2
+	Chars.outfit(bucket, cls, tunic)
 	if renown:
 		# couronne dorée et halo : on les reconnaît de loin
 		var cr := Node3D.new()
@@ -169,11 +200,14 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 		dr.set_meta("ph", U.rnd(0, 1))
 		drops.append(dr)
 	bub = Lbl.bubble(g, 2.95)
+	bub.alt_only = true
 	tag = Lbl.tag(g, -0.35, name)
 	tag.show = false
 	ring = Gfx.ring(0xffd447)
 	g.add_child(ring)
-	set_shame(false)
+	anim = HAnim.new(self)
+	anim.hold_fork(fork)
+	set_shame()
 	horse_name = U.pick(D.HORSE_NAMES)
 	var mount: bool = G.force_mount if G.force_mount != null else (level >= 5 and randf() < 0.75)
 	if mount:
@@ -216,7 +250,7 @@ static func race_parts(b: Node3D, race: String, skin: int) -> void:
 			var a := i * 1.05
 			Gfx.part(b, Gfx.sph(0.12, 6), U.pick([0x6a3a1a, 0x8a4a22]), cos(a) * 0.26, 1.3, sin(a) * 0.26 - 0.05, {"outline": false})
 		for sx in [-1, 1]:
-			Gfx.part(b, Gfx.box(0.2, 0.1, 0.34), skin, sx * 0.15, 0.05, 0.08)
+			Gfx.part(b, Gfx.box(0.2, 0.1, 0.34), skin, sx * 0.15, 0.05 - Chars.leg_raise(), 0.08)
 	if race == "goliath":
 		for i in 3:
 			Gfx.part(b, Gfx.box(0.05, 0.22, 0.02), 0x3a3a5a, -0.12 + i * 0.12, 1.05, 0.33, {"outline": false})
@@ -252,16 +286,16 @@ func cls_name() -> String:
 
 func rebuild_equip() -> void:
 	Gfx.clear_children(eq)
+	Gfx.clear_children(anim.gear_r)
+	Gfx.clear_children(anim.gear_l)
 	if wep != null:
 		var w := Chars.build_weapon(wep.id, wep.tier)
-		w.position = Vector3(0.42, 0, 0.1)
 		w.scale = Vector3.ONE * 1.12
-		eq.add_child(w)
+		anim.hold(w, false, Vector3(0.42, 0, 0.1))
 	if shield != null:
 		var sh := Chars.build_shield(shield)
-		sh.position = Vector3(-0.48, 0.58, 0.12)
 		sh.rotation.y = 0.35
-		eq.add_child(sh)
+		anim.hold(sh, true, Vector3(-0.48, 0.58, 0.12))
 	if wep != null and wep.id == "arc":
 		var qv := Node3D.new()
 		qv.position = Vector3(0.15, 0.75, -0.3)
@@ -296,7 +330,7 @@ func shop_list(shop: String = "", ing: int = 1 << 30) -> Array:
 					ing -= D.ING_W[ti]
 					break
 			ti -= 1
-	if shop == "forgeron" and not D.WEAPONS[aff].two:
+	if shop == "forgeron" and not D.WEAPONS[aff].two and G.has_research("arsenal"):
 		for sid in ["fer", "bois"]:
 			var S: Dictionary = D.SHIELDS[sid]
 			if S.def > def() and S.p <= budget and D.ING_S[sid] <= ing:
@@ -307,16 +341,61 @@ func shop_list(shop: String = "", ing: int = 1 << 30) -> Array:
 func say(text: String, dur: float = 3.0, cl: String = "") -> void:
 	bub.say(text, cl)
 	bt = dur
+	if anim != null:
+		anim.on_say(cl, dur)
 
-func set_shame(on: bool) -> void:
-	shorts.visible = on
-	cloud.visible = on
-	bucket.visible = not on
-	fork.visible = not on and wep == null and cls == "apprenti"
-	eq.visible = not on
-	(c.body as MeshInstance3D).material_override = Gfx.mat(0xffcfa8 if on else tunic)
+## Temps passé dans la file de son bâtiment (-1 : pas dans une file).
+func line_wait() -> float:
+	if tb == null:
+		return -1.0
+	for e in tb.line:
+		if e.ms.has(self):
+			return e.t
+	return -1.0
+
+## Note une plainte dans le registre des doléances (b : bâtiment en cause).
+## Variation de satisfaction, consignée avec sa cause (clé de D.MOODS) pour l'écran TAB.
+func mood(d: float, why: String) -> void:
+	var s0 := sat
+	sat = clampf(sat + d, 0, 100)
+	G.city.mood(why, sat - s0)
+
+func gripe(kind: String, b = null) -> void:
+	G.city.gripe(kind, self, b)
+
+## Prend place dans la file d'attente de b.
+func enqueue(b) -> void:
+	step_out()
+	tb = b
+	turn = false
+	b.join_line(self)
+	go(slot, "queue")
+
+## A-t-il quelque chose à faire au comptoir de b ? (les compagnons qui patientent n'occupent pas de place)
+func needs_counter(b) -> bool:
+	if b.id == "fripier":
+		return naked and purse >= D.B.fripier.price
+	if b.id == "temple" and injured:
+		return true
+	if b.id == "echoppe" and cls == "magicien" and not comp and purse >= D.B.echoppe.price:
+		return true
+	return D.SHOPS.has(b.id) and shop_list(b.id, b.out).size() > 0
+
+## Apparence selon l'état : caleçon si détroussé, nuage de honte si blessé ou détroussé.
+func set_shame() -> void:
+	shorts.visible = naked
+	cloud.visible = naked or injured
+	bucket.visible = not naked
+	fork.visible = not naked and wep == null and cls == "apprenti"
+	eq.visible = not naked
+	anim.gear_r.visible = not naked
+	anim.gear_l.visible = not naked
+	(c.body as MeshInstance3D).material_override = Gfx.mat(0xffcfa8 if naked else tunic)
+	Chars.set_dressed(c, not naked, skin)
 
 func go(p: Vector3, act: String) -> void:
+	if hold:
+		step_out()
 	if act == "arrive" and not entered:
 		final_arrive = p
 		act = "enter"
@@ -340,13 +419,14 @@ func go(p: Vector3, act: String) -> void:
 func service(b, o = null) -> void:
 	step_out()
 	tb = b
+	turn = false
 	seat = -1
 	if D.ROOM.has(b.id) and not b.guests.has(self) and not b.has_room(1):
 		say("C'est complet ! J'attends un peu.", 2.5, "sad")
 		go(b.door() + Vector3(U.rnd(-3, 3), 0, U.rnd(-3, 3)), "wander")
 		return
 	if D.ROOM.has(b.id) and not b.guests.has(self):
-		if b.id == "taverne":
+		if b.id == "taverne" or b.id == "camp":
 			seat = b.free_seat()
 		b.guests.append(self)
 		b.draw_stock()
@@ -354,7 +434,7 @@ func service(b, o = null) -> void:
 
 ## Quitte la terrasse ou la chambre : revient sur la route, devant la porte.
 func step_out() -> void:
-	if state == "inside" and tb != null and (tb.id == "taverne" or tb.id == "auberge" or tb.id == "guilde"):
+	if (state == "inside" or hold) and tb != null and (not g.visible or seat >= 0):
 		g.visible = true
 		if G.buildings.has(tb):
 			g.position = tb.door() + Vector3(U.rnd(-0.6, 0.6), 0, U.rnd(-0.6, 0.6))
@@ -363,6 +443,7 @@ func step_out() -> void:
 		tb.guests.erase(self)
 		tb.draw_stock()
 	seat = -1
+	hold = false
 
 func lead() -> bool:
 	return party == null or party.ms[0] == self
@@ -371,7 +452,57 @@ func riding() -> bool:
 	return horse != null and horse.get_parent() == g
 
 func spd_now() -> float:
-	return speed * (1.6 if riding() else 1.0) * (1.5 if G.on_road(g.position) else 1.0)
+	return speed * (1.6 if riding() else 1.0) * (1.5 if G.on_road(g.position) else 1.0) * (0.85 if drunk() else 1.0)
+
+func drunk() -> bool:
+	return tipsy >= D.TIPSY
+
+## Ramassé par un garde : 20 s au poste pour dégriser, et une amende.
+func arrest() -> void:
+	step_out()
+	tipsy = 0.0
+	G.city.arrests += 1
+	var fine := mini(purse, D.FINE)
+	if fine > 0:
+		purse -= fine
+		G.add_gold(fine, g.position + Vector3(0, 2, 0), false, "amende")
+	mood(-6, "arrest")
+	gripe("arrest")
+	say(U.pick(["Lâchez-moi, je suis un héros !", "J'ai rien fait ! … Presque rien.", "Hic ! Monsieur l'agent…"]), 2.5, "sad")
+	Fx.puff(g.position, "", 0xc8e8ff, 4)
+	tb = null
+	turn = false
+	action = "cell"
+	state = "cell"
+	wait = D.CELL
+	g.visible = false
+
+## Peut-on l'embarquer ? Seuls les solitaires éméchés, dehors, dans la rue.
+func arrestable() -> bool:
+	return drunk() and party == null and g.visible and entered and not exiting and brawl == null and (state == "walk" or state == "queue") and action != "leave" and action != "exit"
+
+## Éméché, il titube et bouscule les habitants qu'il croise (les chargements tombent).
+func _stagger(dt: float) -> void:
+	bump_t -= dt
+	if bump_t > 0:
+		return
+	bump_t = 0.5
+	if bt <= 0 and randf() < 0.08:
+		say(U.pick(["♪ Hic ! ♪", "Je t'aime, toi. Qui que tu sois.", "Qui a déplacé la rue ?", "Encore une petite… hic !", "Je suis pas saoul, c'est le sol qui bouge."]), 2.5)
+	for v in G.vills:
+		if v.magic or v.gone or not v.g.visible or v.bump_cd > G.city.clock or U.fdist(v.g.position, g.position) > 1.1:
+			continue
+		if randf() > D.BUMP_RATE * 0.5:
+			return
+		v.bump_cd = G.city.clock + D.BUMP_CD
+		G.city.bumps += 1
+		v.mood(-8, "bouscule")
+		v.gripe("bouscule")
+		say(U.pick(["Oups ! Hic !", "Pardon, l'ami… hic.", "T'étais pas là, avant !", "Hé, tu fais tomber des trucs !"]), 2.5)
+		v.say(U.pick(["Hé ! Regardez où vous marchez !", "Mon chargement !", "Ivrogne !", "Ça sent la bière à dix pas…"]), 2.5, "sad")
+		v.spill()
+		G.report_drunk(self, v)
+		return
 
 func dismount() -> void:
 	g.remove_child(horse)
@@ -380,7 +511,7 @@ func dismount() -> void:
 
 func to_stable() -> void:
 	for st in G.buildings:
-		if st.id == "ecurie" and st.is_open() and st.horses.size() < 4:
+		if st.id == "ecurie" and st.is_open() and st.horses.size() < st.stable_slots():
 			tb = st
 			go(st.door() + Vector3(U.rnd(-1, 1), 0, U.rnd(0.2, 1)), "stable")
 			return
@@ -393,33 +524,37 @@ func tie_outside(pre: String) -> void:
 	horse.rotation = Vector3(0, U.rnd(0, 6.28), 0)
 	G.world.add_child(horse)
 	horse_at = {"pos": p}
-	sat -= 6
+	mood(-6, "cheval")
 	say("%s%s au poteau…" % [pre, horse_name], 3, "sad")
+	gripe("cheval", G.find_b("ecurie"))
 	decide()
 
 func stable_horse() -> void:
 	var st = tb
-	if not G.buildings.has(st) or not st.is_open() or st.horses.size() >= 4:
+	if not G.buildings.has(st) or not st.is_open() or st.horses.size() >= st.stable_slots():
 		tie_outside("Fermé ? J'attache ")
 		return
-	if not pay(10 + 2 * level):
+	if not pay(10 + 2 * level, "ecurie"):
 		tie_outside("Trop cher ! J'attache ")
 		return
 	dismount()
 	var slot := 0
-	for i in 4:
+	for i in st.stable_slots():
 		if not st.horses.any(func(h): return h.slot == i):
 			slot = i
 			break
-	var sp: Array = st.g.get_meta("stalls")[slot]
-	horse.position = Vector3(sp[0], 0, sp[1])
-	horse.rotation = Vector3.ZERO
-	horse.scale = Vector3.ONE * 0.9
+	var stalls: Array = st.g.get_meta("stalls")
+	var sp: Array = stalls[slot % stalls.size()]
+	# stalles en plus (niveaux) : une rangée plus loin du râtelier
+	var row: int = slot / stalls.size()
+	horse.position = Vector3(sp[0], 0.2, sp[1] + signf(sp[1]) * 1.0 * row)
+	horse.rotation = Vector3(0, sp[2], 0)
+	horse.scale = Vector3.ONE * 0.78
 	st.g.add_child(horse)
 	st.horses.append({"adv": self, "slot": slot})
 	horse_at = {"b": st}
 	st.draw_stock()
-	sat += 3
+	mood(3, "ecurie")
 	say("Prenez bien soin de %s !" % horse_name, 3)
 	decide()
 
@@ -460,7 +595,8 @@ func remount() -> void:
 	say("En selle, %s !" % horse_name, 2.5)
 	go(depart_dest, "leave")
 
-func leave(text: String) -> void:
+func leave(text: String, why: String = "") -> void:
+	left_why = why
 	say(text)
 	depart(U.SPAWN)
 
@@ -478,7 +614,7 @@ func update(dt: float) -> void:
 			regen = 0
 			injured = false
 			hp = max_hp
-			set_shame(false)
+			set_shame()
 			say("Ma peau a repoussé. Comme neuve !", 3, "win")
 	if cloud.visible:
 		cloud.rotation.y += dt
@@ -486,7 +622,24 @@ func update(dt: float) -> void:
 			var ph: float = fmod(d.get_meta("ph") + dt * 1.6, 1.0)
 			d.set_meta("ph", ph)
 			d.position.y = -0.3 - ph * 1.1
-	if (state == "walk" or state == "inside") and not injured and action != "leave" and action != "exit" and action != "enter" and G.enemies.size():
+	line_cd = maxf(0, line_cd - dt)
+	stroll_cd -= dt
+	feel_t -= dt
+	if feel_t <= 0:
+		feel_t = 1.0
+		if g.visible and entered and not exiting:
+			G.city.feel(self)
+	if litter_t > 0 and state == "walk":
+		litter_t -= dt
+		if litter_t <= 0:
+			G.city.add_dirt(g.position, "chope")
+	if riding() and state == "walk" and randf() < dt * 0.05:
+		G.city.add_dirt(g.position, "crottin")
+	if tipsy > 0:
+		tipsy = maxf(0, tipsy - D.SOBER_RATE * dt)
+		if drunk() and state == "walk" and g.visible and entered and not exiting:
+			_stagger(dt)
+	if (state == "walk" or state == "inside" or state == "queue" or hold) and not injured and action != "leave" and action != "exit" and action != "enter" and G.enemies.size():
 		var e = G.nearest_enemy(g.position, 9)
 		if e != null:
 			step_out()
@@ -494,15 +647,28 @@ func update(dt: float) -> void:
 			foe = e
 			state = "fight"
 			say(U.pick(["Pour la bière !", "Pas touche à ma taverne !", "Enfin de l'action !"]))
-	if off_ok and state != "fight" and Nav.walkable(Nav.idx_of(g.position)):
+	if off_ok and state != "fight" and outing == "" and Nav.walkable(Nav.idx_of(g.position)):
 		off_ok = false
 	var moving := false
 	match state:
+		"queue":
+			moving = not Nav.move_to(g, slot, spd_now() * 0.6, dt)
+			if not moving and tb != null:
+				U.face(g, tb.line_look(self))
 		"walk":
-			moving = not Nav.move_to(g, target, spd_now(), dt)
+			if action == "queue":
+				target = slot
+			moving = not Nav.move_to(g, target, spd_now(), dt, action == "stroll")
 			if not moving:
 				arrive()
 		"inside":
+			if tb != null and tb.id == "camp" and seat >= 0 and scene == null:
+				cd -= dt
+				if cd <= 0:
+					cd = U.rnd(0.7, 1.1)
+					_swing(tb.whack(seat))
+					if randf() < 0.15:
+						Lbl.float_text(g.position + Vector3(0, 2.2, 0), U.pick(["Hah !", "Tchac !", "Prends ça !", "Hiyaa !"]), "w")
 			if scene == null:
 				wait -= dt
 			if wait <= 0:
@@ -511,6 +677,15 @@ func update(dt: float) -> void:
 			wait -= dt
 			if wait <= 0:
 				finish_dungeon()
+		"cell":
+			wait -= dt
+			if wait <= 0:
+				var po = G.find_b("poste")
+				g.position = po.door() if po != null else g.position
+				g.visible = true
+				g.set_meta("nav", {})
+				say(U.pick(["J'ai la tête qui tourne… mais je suis sobre.", "Plus jamais. Enfin, pas avant ce soir.", "Ils servent de l'eau, au poste. De l'EAU."]), 3, "sad")
+				decide()
 		"brawl":
 			if brawl != null and brawl.get("gather", false):
 				var sp: Vector3 = brawl.spots[(brawl.am + brawl.bm).find(self)]
@@ -532,15 +707,23 @@ func update(dt: float) -> void:
 				if cd <= 0:
 					cd = 1
 					foe.hit(dmg())
-					_swing()
+					_swing(foe.g.position + Vector3(0, 1.0, 0))
 	Chars.walk_anim(c, t, moving)
+	if drunk() and g.visible and not riding():
+		(c.b as Node3D).rotation.z = sin(t * 2.3) * 0.14 + (sin(t * 10) * 0.07 if moving else 0.0)
+	anim.step(dt, t, moving)
 	if riding():
 		Chars.horse_anim(horse, t, moving)
 
-func _swing() -> void:
-	var b: Node3D = c.b
-	b.rotation.x = -0.35
-	G.anim(0.2, func(k: float): b.rotation.x = -0.35 * (1 - k), Callable(), b)
+## Coup porté (camp, bagarre, défense) : élan du corps et effet propre à la classe vers `to`.
+func _swing(to = null) -> void:
+	anim.strike()
+	if to == null or not g.visible:
+		Fx.sfx("swing", g.position)
+		return
+	var fwd: Vector3 = (to - g.position) * Vector3(1, 0, 1)
+	var from: Vector3 = g.position + Vector3(0, 1.15, 0) + (fwd.normalized() * 0.35 if fwd.length() > 0.01 else Vector3.ZERO)
+	Fx.class_hit(cls, from, to)
 
 func _brawl_step(dt: float) -> bool:
 	var br = brawl
@@ -566,17 +749,16 @@ func _brawl_step(dt: float) -> bool:
 	cd -= dt
 	if cd <= 0:
 		cd = 0.9
-		_swing()
+		_swing(f.g.position + Vector3(0, 1.0, 0))
 		if randf() < D.DODGE.get(f.race, 0.0):
 			Lbl.float_text(f.g.position + Vector3(0, 2, 0), "Esquive !", "w")
 		else:
 			f.bhp -= 2 + power() * (1.4 if race == "orc" else 1.0)
+			f.anim.flinch()
 			if randf() < 0.35:
 				Lbl.float_text(f.g.position + Vector3(0, 2, 0), U.pick(["PAF !", "BAM !", "BONK !", "Aïe !"]), "r")
 			if f.bhp <= 0:
 				f.state = "dazed"
-				f.c.b.rotation.z = 1.2
-				f.c.b.position.y = 0.25
 				f.say("@_@", 30)
 	return false
 
@@ -584,6 +766,7 @@ func arrive() -> void:
 	match action:
 		"enter":
 			entered = true
+			G.hero_entered(self)
 			go(final_arrive, "arrive")
 		"exit":
 			go(exit_dest, "leave")
@@ -598,21 +781,44 @@ func arrive() -> void:
 			if not G.buildings.has(tb):
 				decide()
 				return
+			if D.COUNTER.has(tb.id) and not turn and needs_counter(tb):
+				if tb.line.size() or tb.busy() >= tb.counter():
+					enqueue(tb)
+					return
+				turn = true
+			if tb.floor_i > 0:
+				g.visible = false
+				G.access_enter(tb, self)
+				if party != null:
+					state = "dungeonWait"
+					party.enter(self)
+				else:
+					state = "dungeon"
+					wait = U.rnd(D.FLOORS[tb.floor_i].stay[0], D.FLOORS[tb.floor_i].stay[1]) * G.access_stay(tb)
+				return
 			state = "inside"
 			U.face(g, tb.pos)
 			wait = 5.0 if tb.id == "auberge" else U.rnd(2, 3.2)
-			if tb.id == "taverne" and seat >= 0:
-				wait = U.rnd(4, 6)
+			if (tb.id == "taverne" or tb.id == "camp") and seat >= 0:
+				wait = U.rnd(7, 9) if tb.id == "camp" else U.rnd(4, 6)
 				var st: Dictionary = tb.seat(seat)
 				var p0 := g.position
 				var gg := g
 				var p1: Vector3 = st.p
 				G.anim(0.35, func(k: float): gg.position = p0.lerp(p1, k), func(): U.face(gg, st.look), gg)
+				if tb.id == "taverne" and exploit != "":
+					_tell_exploit(tb)
 			elif tb.id == "auberge":
 				g.visible = false
 				wait = 8.0
-			elif tb.id == "guilde":
-				if party != null or not pay(D.B.guilde.price):
+			else:
+				# on entre : personne ne consomme debout sur la route
+				var b0 = tb
+				G.later(0.6, func():
+					if is_instance_valid(g) and state == "inside" and tb == b0 and G.advs.has(self):
+						g.visible = false)
+			if tb.id == "guilde":
+				if party != null or not pay(D.B.guilde.price, "guilde"):
 					guild_tried = true
 					decide()
 					return
@@ -622,13 +828,21 @@ func arrive() -> void:
 				wait = 22.0
 				say(U.pick(["Cherche compagnons, pas trop bavards.", "Héros cherche groupe. Sait porter les sacs.", "Je m'inscris ! Pour la gloire (et le butin)."]), 3)
 				return
-			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "forgeron": "Je veux %s." % D.WEAPONS[aff].want, "archerie": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…"}
-			if lead() or ((tb.id == "forgeron" or tb.id == "archerie") and shop_list(tb.id, tb.inp).size()):
+			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "forgeron": "Je veux %s." % D.WEAPONS[aff].want, "archerie": "Je veux %s." % D.WEAPONS[aff].want, "echoppe": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…", "camp": "Montrez-moi par quel bout on tient ce truc !", "fripier": "Un pantalon, vite ! N'importe lequel !"}
+			if lead() or (D.SHOPS.has(tb.id) and shop_list(tb.id, tb.out).size()):
 				say(L.get(tb.id, "…"), 5.0 if tb.id == "auberge" else 3.0)
+		"queue":
+			state = "queue"
 		"wander":
 			state = "inside"
 			tb = null
 			wait = 3.0
+		"stroll":
+			state = "inside"
+			tb = null
+			wait = U.rnd(12, 18)
+			U.face(g, out_look)
+			mood(3, "balade")
 		"cave":
 			g.visible = false
 			if party != null:
@@ -642,75 +856,138 @@ func arrive() -> void:
 		_:
 			decide()
 
-func pay(price: int) -> bool:
+func pay(price: int, src: String = "") -> bool:
 	if renown:
 		price *= 2
+	# ivre ou mécontent : « mettez ça sur mon ardoise », et il file. L'employé encaisse… le coup.
+	if price > 0 and tb != null and tb.needs and tb.floor_i <= 0 and tb.worker != null and not tb.worker.magic \
+			and (drunk() or sat < D.TAB_SAT) and randf() < D.TAB_CHANCE:
+		G.city.tabs += 1
+		G.city.unpaid += price
+		say(U.pick(["Mettez ça sur mon ardoise !", "Je paierai au retour du donjon. Promis.", "Oh, regardez, un dragon ! … *file*", "Le patron m'a dit que c'était offert."]), 3)
+		Lbl.float_text(tb.pos + Vector3(0, 3.6, 0), "Ardoise : −%d or" % price, "r")
+		tb.worker.mood(-6, "ardoise")
+		tb.worker.gripe("ardoise")
+		return true
+	# prix « tête de client » : l'employé heureux fait une remise, l'employé à bout surtaxe
+	var face := 0
+	if price > 0 and tb != null and tb.needs and tb.floor_i <= 0 and tb.worker != null and not tb.worker.magic:
+		if tb.worker.morale >= D.PRICE_KIND:
+			face = 1
+			price = maxi(1, roundi(price * D.PRICE_KIND_K))
+		elif tb.worker.morale < D.PRICE_SOUR:
+			face = -1
+			price = ceili(price * D.PRICE_SOUR_K)
+	if face != 0 and purse >= price:
+		if face > 0:
+			mood(1, "accueil")
+			if randf() < 0.25:
+				Lbl.float_text(tb.pos + Vector3(0, 3.6, 0), U.pick(["Remise, l'ami !", "Pour vous, c'est moins cher.", "Prix d'ami !"]), "g")
+		else:
+			mood(-2, "surtaxe")
+			if randf() < 0.3:
+				Lbl.float_text(tb.pos + Vector3(0, 3.6, 0), U.pick(["Taxe ivrogne !", "Supplément mauvaise humeur", "+25 %, et ne discutez pas."]), "r")
 	if purse >= price:
 		purse -= price
-		G.add_gold(price, g.position + Vector3(0, 2, 0))
+		if src == "":
+			src = tb.id if tb != null else "?"
+		G.add_gold(price, g.position + Vector3(0, 2, 0), true, src)
 		return true
-	sat -= 5
+	mood(-5, "cher")
 	say("Trop cher pour ma bourse…", 3, "sad")
+	gripe("cher", tb)
 	return false
 
 func _heal() -> void:
 	injured = false
 	hp = max_hp
-	set_shame(false)
+	if G.open_b("fripier") == null:
+		naked = false  # sans fripier en ville, on se rhabille comme on peut
+	set_shame()
 
 func finish_service() -> void:
 	var b = tb
-	step_out()
+	if party != null and party.ms.size() > 1 and G.buildings.has(b) and b.id != "guilde":
+		hold = true
+	else:
+		step_out()
 	if not G.buildings.has(b):
 		decide()
 		return
 	if b.id == "guilde":
-		sat -= 3
+		mood(-3, "guilde")
 		say("Personne ne veut de moi… J'irai seul.", 3, "sad")
+		gripe("guilde", b)
 		decide()
 		return
 	if not b.is_open():
-		sat -= 3
+		mood(-3, "ferme")
 		say("Fermé ?! Personne pour servir…", 3, "sad")
+		gripe("ferme", b)
 		decide()
 		return
+	# personnel à bout : service exécrable
+	if b.needs and b.worker != null and not b.worker.magic and b.worker.morale < D.MORALE_RUDE and randf() < 0.6:
+		mood(-3, "service")
+		gripe("service", b)
+		Lbl.float_text(b.pos + Vector3(0, 3.4, 0.6), U.pick(["Quoi encore ?", "C'est pour quoi ?!", "On ferme. Enfin, presque.", "Servez-vous, je regarde."]), "w")
+		if bt <= 0:
+			say(U.pick(["Quel accueil…", "Il m'a regardé comme un slime.", "Charmant, le personnel."]), 2.5, "sad")
 	if b.id == "taverne" and G.beer <= 0:
-		sat -= 6
+		mood(-6, "biere")
 		thirst = maxf(0, thirst - 20)
 		say(U.pick(["Plus de bière locale ?! C'est un scandale.", "De l'eau ? Vous vous moquez de moi ?"]), 3, "sad")
+		gripe("biere", b)
+	elif b.id == "taverne" and G.dry_t > 0:
+		mood(-3, "sec")
+		thirst = maxf(0, thirst - 20)
+		say(U.pick(["Réservée au personnel ?! Depuis quand ?", "Les tabliers ont gagné… de l'eau, alors."]), 3, "sad")
+	elif b.id == "taverne" and drunk() and G.has_research("couvre"):
+		thirst = maxf(0, thirst - 30)
+		say(U.pick(["Comment ça, j'ai assez bu ?!", "Couvre-feu, couvre-feu… hic.", "Un dernier pour la route ? Non ?"]), 3, "sad")
 	elif b.id == "taverne" and pay(D.B.taverne.price):
 		G.beer -= 1
+		tipsy += 1.3 if renown or race == "nain" or race == "orc" or race == "goliath" else 1.0
+		Fx.sfx("burp" if randf() < (0.3 if drunk() else 0.05) else "drink", g.position)
+		if randf() < (0.5 if drunk() else 0.2):
+			litter_t = U.rnd(0.5, 4)
 		thirst = 0
-		sat += 4
+		mood(4, "chope")
+		Meteo.on_chope(self, b)
 		if injured and G.open_b("temple") == null:
 			_heal()
-			sat -= 6
+			mood(-6, "pas_temple")
 			say("Ça va mieux… hic ! (pas de temple ?!)")
+			gripe("pas_temple")
 		else:
 			say(U.pick(["Glou glou glou !", "Elle est bonne, ta bière.", "Hic !", "Encore une !"]))
+	elif b.id == "fripier":
+		if naked and pay(D.B.fripier.price):
+			naked = false
+			set_shame()
+			mood(6, "fripier")
+			say(U.pick(["Un pantalon ! Ma dignité est de retour.", "Il gratte un peu, mais il est à moi.", "Personne n'a rien vu, d'accord ?", "Il appartenait à qui, avant ? … Non, ne dites rien."]), 3.5, "win")
+			Fx.puff(g.position, "", 0xf3ead6, 5)
 	elif b.id == "temple" and injured and pay(D.B.temple.price):
 		_heal()
-		sat += 6
+		mood(6, "temple")
 		say("Comme neuf ! Ma dignité aussi.", 3, "win")
 		Fx.puff(g.position, "", 0xfff2a8, 6)
 	if b.id == "echoppe" and cls == "magicien" and not comp and pay(D.B.echoppe.price):
 		comp = true
 		pouch.visible = true
-		sat += 4
+		mood(4, "achat")
 		say(U.pick(["Poudre de perlimpinpin : check !", "Trois yeux de triton, s'il vous plaît.", "Ça sent la magie… et le soufre."]), 3, "win")
 		for i in 8:
 			Fx.spark(g.position + Vector3(U.rnd(-0.4, 0.4), U.rnd(0.5, 1.6), U.rnd(-0.4, 0.4)), true)
-	if b.id == "forgeron" or b.id == "archerie" or b.id == "temple":
+	if D.SHOPS.has(b.id):
 		var got := []
-		for it in shop_list(b.id, b.inp):
+		for it in shop_list(b.id, b.out):
 			if not pay(it.pr):
 				break
-			b.inp -= it.i
+			b.out -= it.i
 			b.draw_stock()
 			if it.k == "w":
-				var uc: String = {"archerie": "ranger", "forgeron": "guerrier"}.get(b.id, "")
-				if uc != "" and not G.unlocked[uc]:
-					G.unlock_class(uc)
 				wep = {"id": aff, "tier": it.t}
 				got.append("%s %s" % ["ma" if D.WEAPONS[aff].f else "mon", D.w_name(aff, it.t).to_lower()])
 			else:
@@ -720,99 +997,216 @@ func finish_service() -> void:
 			calc_hp()
 			hp = max_hp
 			rebuild_equip()
-			set_shame(injured)
-			sat += 6
+			set_shame()
+			mood(6, "achat")
 			say("Regardez %s !" % " et ".join(got), 3.5, "win")
 			for i in 8:
 				Fx.spark(g.position + Vector3(U.rnd(-0.4, 0.4), U.rnd(0.5, 1.6), U.rnd(-0.4, 0.4)))
+	elif b.id == "camp":
+		if not wants_camp(false):
+			say("Je regarde, je prends des notes.", 2.5)
+		elif pay(D.B.camp.price):
+			trained += 1
+			b.fights += 1
+			mood(3, "entrainement")
+			thirst += 20
+			if not gain_xp(2):
+				say(U.pick(["Le mannequin a perdu. Je crois.", "Je sens que je progresse !", "J'ai des ampoules partout. C'est bon signe ?", "Encore une séance et je descends !"]), 3, "win")
 	elif b.id == "auberge" and fatigue > 30 and pay(D.B.auberge.price):
 		fatigue = 0
-		sat += 8
+		mood(8, "auberge")
 		say("Le lit grince, mais quelle nuit !")
 	decide()
 
 func decide(fin: bool = true) -> void:
 	state = "idle"
+	outing = ""
 	sat = clampf(sat, 0, 100)
 	if party != null:
 		party.ready(self, fin)
 		return
 	if sat < 15:
-		leave("Cette ville est nulle !")
+		leave("Cette ville est nulle !", "mecontent")
 		return
 	if G.open_b("taverne") == null:
-		leave("La taverne n'est même pas accessible ?!" if G.taverne() != null else "Plus de taverne ?! Je m'en vais.")
+		leave("La taverne n'est même pas accessible ?!" if G.taverne() != null else "Plus de taverne ?! Je m'en vais.", "taverne")
 		return
 	var tav = G.room_b("taverne", 1, g.position)
 	var max_exp := 2 + (2 if G.open_b("auberge") != null else 0)
+	# détroussé : on se rhabille avant de se montrer à la taverne
+	var fr = G.open_b("fripier")
+	if naked and fr != null and purse >= D.B.fripier.price:
+		service(fr)
+		if bt <= 0:
+			say(U.pick(["Vite, un pantalon…", "Ne me regardez pas !", "Je rase les murs jusqu'au fripier."]), 2.5, "sad")
+		return
 	if injured:
 		var tp = G.open_b("temple")
 		if tp != null and purse >= D.B.temple.price:
 			service(tp)
 		elif purse >= D.B.taverne.price and tav != null:
 			service(tav)
+		elif purse >= D.B.taverne.price and _queue_for("taverne"):
+			pass
 		elif purse >= D.B.taverne.price:
 			go(g.position + Vector3(U.rnd(-3, 3), 0, U.rnd(-3, 3)), "wander")
 			say("Toutes les tables sont prises… j'attends.", 2.5, "sad")
+			gripe("taverne_pleine", G.open_b("taverne"))
 		else:
-			leave("Je rentre chez maman…")
+			leave("Je rentre chez maman…", "soins")
+			gripe("soins")
 		return
 	if thirst > 50 and purse >= D.B.taverne.price:
 		if tav != null:
 			service(tav)
 			return
-		if bt <= 0 and randf() < 0.4:
-			say("Toutes les tables sont prises !", 2.5, "sad")
-	var shops: Array = G.buildings.filter(func(x): return (x.id == "forgeron" or x.id == "archerie" or x.id == "temple") and x.is_open())
+		if _queue_for("taverne"):
+			return
+		if line_cd <= 0:
+			if bt <= 0:
+				say("Toutes les tables sont prises, et même la file !", 2.5, "sad")
+			gripe("taverne_pleine", G.open_b("taverne"))
+	var shops: Array = G.buildings.filter(func(x): return D.SHOPS.has(x.id) and x.is_open())
 	for fg in shops:
-		if shop_list(fg.id, fg.inp).size():
+		if line_cd <= 0 and shop_list(fg.id, fg.out).size():
 			no_iron = false
 			service(fg)
 			return
 	var my: String = D.WEAPONS[aff].shop
-	if shops.any(func(x): return x.id == my) and shop_list(my).size() and not no_iron:
+	# un héros de classe sans rien à acheter : sa classe le fait savoir (réputation en baisse)
+	if line_cd <= 0 and shop_list(my).size() and not no_iron and D.SHOPS.get(my, "") == cls and not shops.any(func(x): return x.id == my):
 		no_iron = true
-		sat -= 3
-		if my == "archerie" or my == "temple":
-			say("Le temple n'a plus de bois béni… Bon." if my == "temple" else "L'archerie n'a plus de bois… Bon.", 3, "sad")
-			if not G.wood_warned:
-				G.wood_warned = true
-				G.message("L'archerie manque de bois ! Un bûcheron et des habitants pour livrer.", 6)
-		else:
-			say("La forge n'a plus de fer… Bon.", 3, "sad")
-			if not G.iron_warned:
-				G.iron_warned = true
-				G.message("La forge manque de lingots ! Mine de fer, fonderie et des habitants pour livrer.", 6)
+		G.class_rep(cls, D.CREP_EMPTY, g.position)
+	if line_cd <= 0 and shops.any(func(x): return x.id == my) and shop_list(my).size() and not no_iron:
+		no_iron = true
+		if D.SHOPS.get(my, "") == cls:
+			G.class_rep(cls, D.CREP_EMPTY, g.position)
+		mood(-3, "rayon_vide")
+		say({"archerie": "L'archerie n'a plus d'arcs… Bon.", "temple": "Plus un seul bâton étrange ? Étrange.", "echoppe": "Plus de baguettes ? Même pas une tradition ?"}.get(my, "La forge n'a plus rien en rayon… Bon."), 3, "sad")
+		gripe("rayon_vide", G.open_b(my))
+		if not G.shop_warned.has(my):
+			G.shop_warned[my] = true
+			G.message({"archerie": "L'archerie manque d'arcs ! Il faut un bûcheron, une scierie et des employés pour livrer.",
+				"temple": "Le temple manque de bâtons ! Il faut un rucher, une ciergerie et des employés pour livrer.",
+				"echoppe": "L'échoppe manque de baguettes ! Il faut un jardin de mandragores, un alambic et des employés pour livrer.",
+				"forgeron": "La forge manque d'armes ! Il faut une mine, une fonderie et des employés pour livrer."}[my], 6)
 	if fatigue > 70:
 		var inn = G.room_b("auberge", 1, g.position)
 		if inn != null and purse >= D.B.auberge.price:
 			service(inn)
 			return
 		if G.open_b("auberge") != null:
-			sat -= 2
-			say("L'auberge est complète…", 2.5, "sad")
+			if purse >= D.B.auberge.price:
+				if _queue_for("auberge"):
+					return
+				if line_cd <= 0:
+					mood(-2, "auberge_pleine")
+					say("L'auberge est complète…", 2.5, "sad")
+					gripe("auberge_pleine", G.open_b("auberge"))
 		else:
-			sat -= 8
+			mood(-8, "pas_auberge")
 			say("Pas d'auberge ? Je dors dans la paille…", 3, "sad")
+			gripe("pas_auberge")
 			fatigue = 35
 	var ech = G.open_b("echoppe")
-	if exped < max_exp and cls == "magicien" and not comp and ech != null and purse >= D.B.echoppe.price:
+	if exped < max_exp and line_cd <= 0 and cls == "magicien" and not comp and ech != null and purse >= D.B.echoppe.price:
 		service(ech)
 		return
+	if exped < max_exp and line_cd <= 0 and wants_camp() and randf() < 0.6:
+		var cp = G.room_b("camp", 1, g.position)
+		if cp != null:
+			service(cp)
+			if bt <= 0:
+				say(U.pick(["Un peu d'entraînement avant la grotte.", "Je vais taper sur de la paille, c'est moins dangereux.", "On m'a dit que le mannequin ne riposte pas."]), 2.5)
+			return
 	var gu = G.open_b("guilde")
 	if exped < max_exp and gu != null and not guild_tried and purse >= D.B.guilde.price + 10:
 		service(gu)
 		return
+	# un détour par le lac ou les prés, avant de descendre (ou de repartir)
+	if stroll_cd <= 0 and not riding() and randf() < 0.3:
+		var sp: Dictionary = G.stroll_spot(self)
+		stroll_cd = U.rnd(40, 80)
+		if not sp.is_empty():
+			stroll(sp)
+			return
 	if exped < max_exp:
-		go(G.cave.entrance + Vector3(U.rnd(-0.6, 0.6), 0, U.rnd(-0.6, 0.6)), "cave")
+		var ac: Dictionary = G.pick_access([self], line_cd <= 0)
+		if ac.b == null:
+			go(G.cave.entrance + Vector3(U.rnd(-0.6, 0.6), 0, U.rnd(-0.6, 0.6)), "cave")
+		elif ac.b.line.is_empty() and ac.b.has_room():
+			service(ac.b)
+		else:
+			enqueue(ac.b)
 		if bt <= 0:
 			say(U.pick(["À l'aventure !", "Cette fois, c'est la bonne.", "J'ai même pas peur."]))
 		return
 	leave("J'ai eu ma dose d'aventure. Salut !")
 
+## Quitte la route pour flâner au bord d'un lac ou dans un pré (sp : G.stroll_spot).
+func stroll(sp: Dictionary) -> void:
+	step_out()
+	tb = null
+	outing = sp.kind
+	G.outings[outing] += 1
+	out_look = sp.look
+	stroll_cd = U.rnd(90, 160)
+	off_ok = true
+	go(sp.p, "stroll")
+	if bt <= 0 and randf() < 0.5:
+		say(U.pick(["Un peu d'air frais avant le donjon.", "Je vais voir si l'eau est bonne.", "Je reviens, je vais regarder les canards."] if outing == "lac" else ["L'herbe a l'air moelleuse, par là.", "Une petite pause au vert.", "Je vais compter les nuages."]), 2.5)
+
+## Plus de place : rejoint une file d'attente si l'une d'elles n'est pas trop longue.
+func _queue_for(id: String) -> bool:
+	if line_cd > 0:
+		return false
+	var b = G.line_b(id, 1, g.position)
+	if b == null:
+		return false
+	enqueue(b)
+	if bt <= 0:
+		say(U.pick(["C'est la queue pour la bière, ici ?", "Encore une file…", "Je suis après vous ?"] if id == "taverne" else ["Il reste un lit ? Non ? J'attends.", "Je dors debout, littéralement."]), 2.5)
+	return true
+
+## Attablé à la taverne, le héros raconte ce qu'il a vécu en bas : la taverne transforme l'exploit en récit.
+func _tell_exploit(b) -> void:
+	var kind := exploit
+	exploit = ""
+	var lines := {"rare": ["Et là, d'un seul coup, j'ai tranché le slime en deux !", "Trois monstres, une flèche. Si, si.", "Vous auriez dû voir sa tête quand j'ai chargé !", "J'ai sauvé le butin ET mon pantalon."],
+		"defaite": ["Bon. Ils étaient très nombreux. Au moins douze.", "Je les ai bien eus… jusqu'à ce qu'ils m'aient.", "On ne parle pas du pantalon, d'accord ?"]}
+	G.later(1.2, func():
+		if not G.advs.has(self) or state != "inside" or tb != b:
+			exploit = kind
+			return
+		bub.alt_only = false
+		say(U.pick(lines[kind]), 3.5, "win" if kind == "rare" else "")
+		G.later(3.6, func():
+			if is_instance_valid(g):
+				bub.alt_only = true)
+		if kind == "rare":
+			G.add_rare(g.position, name)
+		else:
+			G.add_tale(g.position))
+
 func finish_dungeon() -> void:
+	var f := floor_i()
 	g.position = G.cave.entrance
-	after_dungeon(G.cave.resolve(self))
+	if f > 0:
+		tb.guests.erase(self)
+		g.position = tb.door()
+		after_dungeon(G.access_result(tb, [self], G.cave.resolve(self, f, G.access_bonus(tb, [self]))))
+		return
+	after_dungeon(G.cave.resolve(self, f))
+
+## Niveau du donjon où le héros se trouve ou se rend.
+func floor_i() -> int:
+	return tb.floor_i if _by_access() else 0
+
+func _by_access() -> bool:
+	return tb != null and tb.floor_i > 0 and (action == "service" or action == "queue") and G.buildings.has(tb)
+
+func going_floor() -> bool:
+	return action == "cave" or _by_access()
 
 func after_dungeon(r: Dictionary) -> void:
 	g.visible = true
@@ -822,27 +1216,24 @@ func after_dungeon(r: Dictionary) -> void:
 		pouch.visible = false
 	var ld := lead()
 	if r.empty:
-		sat -= 8
+		mood(-8, "grotte")
 		purse += r.loot
 		if ld:
 			say("Y'a personne là-dedans ?!", 3, "sad")
+		gripe("grotte")
 	elif r.win:
 		wins += 1
 		if race == "halfelin":
 			r = r.duplicate()
 			r.loot = ceili(r.loot * 1.25)
 		purse += r.loot
-		xp += 1
-		sat += 12
+		mood(12, "butin")
+		if D.CLASS_TALE.has(cls):
+			exploit = D.CLASS_TALE[cls]
 		thirst += 35
 		Lbl.float_text(g.position + Vector3(0, 2.4, 0), "Butin +%d" % r.loot)
-		if xp >= level * 2:
-			xp = 0
-			level += 1
-			calc_hp()
-			hp = max_hp
-			say("NIVEAU %d ! Je suis une légende." % level, 3, "win")
-			Fx.puff(g.position, "", 0xfff2a8, 8)
+		if gain_xp((2 if randf() < r.get("xp", 0.0) else 1) * roundi(Meteo.loot_k())):
+			pass
 		elif ld:
 			if party != null:
 				say(U.pick(["Victoire de la compagnie !", "Ensemble, on est invincibles !", "Personne n'a perdu son pantalon !"]), 3, "win")
@@ -851,22 +1242,58 @@ func after_dungeon(r: Dictionary) -> void:
 		G.rep = clampf(G.rep + 0.6, 0, 100)
 	else:
 		losses += 1
+		if D.CLASS_TALE.has(cls) and exploit == "":
+			exploit = "defaite"
+		# certaines entrées ramènent les vaincus ailleurs (temple, taverne)
+		if r.has("to"):
+			g.position = r.to
+		# entrée prudente : repli à temps, pantalon compris
+		if r.get("safe", false):
+			mood(-6, "defaite")
+			thirst += 30
+			if ld:
+				say(U.pick(["Repli stratégique !", "On remonte, on remonte !", "J'ai gardé mon pantalon, c'est déjà ça."]), 3, "sad")
+			decide()
+			return
 		if race == "nain" and randf() < 0.4:
-			sat -= 6
+			mood(-6, "defaite")
 			thirst += 40
 			say("Même pas mal ! (Enfin… un peu.)", 3)
 			decide()
 			return
 		injured = true
-		set_shame(true)
-		sat -= 12
+		naked = true
+		set_shame()
+		Fx.sfx("shame", g.position)
+		mood(-12, "defaite")
 		thirst += 50
 		say(U.pick(["J'ai honte…", "Ils m'ont pris mon pantalon.", "On ne parle pas de ça."]), 4, "sad")
 		G.rep = clampf(G.rep - 0.4, 0, 100)
-		if G.vacancies() > 0 and randf() < 0.3:
+		if G.need_haulers() and randf() < 0.3:
 			settle()
 			return
 	decide()
+
+## Expérience gagnée ; vrai si le héros passe un niveau (ou plusieurs).
+func gain_xp(n: int) -> bool:
+	xp += n
+	var up := false
+	while xp >= level * 2:
+		xp -= level * 2
+		level += 1
+		up = true
+	if up:
+		calc_hp()
+		hp = max_hp
+		say("NIVEAU %d ! Je suis une légende." % level, 3, "win")
+		Fx.puff(g.position, "", 0xfff2a8, 8)
+	return up
+
+## Le camp d'entraînement a-t-il encore quelque chose à lui apprendre (et en a-t-il les moyens) ?
+func wants_camp(check_purse: bool = true) -> bool:
+	if level >= D.CAMP_MAX_LV or trained >= D.CAMP_SESSIONS or injured or naked:
+		return false
+	return not check_purse or purse >= D.B.camp.price * (2 if renown else 1) + 10
 
 func hit(d: float) -> void:
 	if injured or not g.visible:
@@ -875,10 +1302,11 @@ func hit(d: float) -> void:
 		Lbl.float_text(g.position + Vector3(0, 2, 0), "Esquive !", "w")
 		return
 	hp -= d * (1 - 0.15 * def())
+	anim.flinch()
 	if hp <= 0:
 		injured = true
-		set_shame(true)
-		sat -= 5
+		set_shame()
+		mood(-5, "blesse")
 		say("Aïe, ma dignité !", 3, "sad")
 		foe = null
 		decide(false)
@@ -893,20 +1321,26 @@ func settle() -> void:
 	if horse_at != null:
 		release_horse()
 		G.message("%s vend %s pour s'installer." % [name, horse_name], 3)
+	G.city.left("reconverti")
 	G.advs.erase(self)
 	var p := g.position
 	g.queue_free()
 	if G.focus == self:
 		G.set_focus(null)
-	var free: bool = G.buildings.any(func(b): return b.id == "maison" and b.connected and b.res.size() < b.res_cap())
-	G.add_villager(name, tunic, p, "J'arrête l'aventure. Je m'installe ici !" if free else "J'arrête l'aventure… Je dormirai dehors.", self)
+	G.add_villager(name, tunic, p, "J'arrête l'aventure. Je ferai des livraisons !", self)
 	G.message("%s raccroche sa fourche et s'installe en ville." % name, 4)
 
 func status_text() -> String:
+	if state == "walk" and going_floor() and action != "queue":
+		return "Descend au niveau %d" % (floor_i() + 1)
 	if state == "walk":
-		return {"enter": "Arrive par la route", "exit": "Repart par la route", "cave": "Va à la grotte", "leave": "Quitte la ville", "service": "Va consommer"}.get(action, "Se promène")
+		return {"enter": "Arrive par la route", "exit": "Repart par la route", "cave": "Va à la grotte", "leave": "Quitte la ville", "service": "Va consommer", "queue": "Rejoint la file d'attente", "stroll": "Part flâner au bord du lac" if outing == "lac" else "Part flâner dans les prés"}.get(action, "Se promène")
 	if state == "inside":
 		if scene != null:
 			return "Discute"
-		return {"taverne": "Attablé en terrasse", "auberge": "Dort à l'auberge", "guilde": "Cherche un groupe à la guilde"}.get(tb.id if tb != null else "", "Consomme")
-	return {"brawl": "Bagarre de rue !", "dazed": "Assommé", "dungeon": "Dans la grotte", "dungeonWait": "Dans la grotte (en groupe)", "fight": "Défend la ville !"}.get(state, "Réfléchit")
+		if outing != "":
+			return "Flâne au bord du lac" if outing == "lac" else "Se prélasse dans l'herbe"
+		return {"taverne": "Attablé en terrasse", "auberge": "Dort à l'auberge", "camp": "S'entraîne au camp", "guilde": "Cherche un groupe à la guilde"}.get(tb.id if tb != null else "", "Consomme") if tb != null else "Patiente devant l'entrée"
+	if state == "queue":
+		return "Fait la queue : %s" % tb.d.name
+	return {"brawl": "Bagarre de rue !", "dazed": "Assommé", "dungeon": "Au combat, niveau %d" % (floor_i() + 1), "dungeonWait": "Au combat en groupe, niveau %d" % (floor_i() + 1), "fight": "Défend la ville !", "cell": "Dégrise au poste de garde"}.get(state, ("Attend sa compagnie" + (" à table" if hold and seat >= 0 else "")) if party != null else "Hésite")

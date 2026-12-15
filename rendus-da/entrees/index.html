@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrées du donjon — planche</title>
+<meta name="claude:search" content="Planche de direction artistique pour un jeu de gestion : cinq propositions d'entrée de grotte et des accès au donjon du niveau 2 au niveau 10, rendus en 3D. Chaque niveau propose trois entrées (escalier, machine, saut) avec bonus, malus et matériau spécial. Ressemble à un dossier de conception de jeu vidéo ou à une planche concept.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#17131d;--band:#221c2b;--card:#2b2436;--ink:#f3ead8;--mute:#bfb3a2;--line:#3c3349;--gold:#ffc531;--pru:#8fb8e8;--exp:#ffc531;--cas:#ff7a45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:6px}
+h3{font-size:22px}
+p{margin:.4em 0;max-width:70ch}
+img{display:block;width:100%;height:auto;border-radius:10px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+section{padding:44px 0;border-top:1px solid var(--line)}
+section.alt{background:var(--band)}
+.lead{color:var(--mute);font-size:17px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:9px 14px;border-radius:99px;background:var(--card);font-weight:500;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--gold);color:#1a1206;outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg)}}
+html{scroll-padding-top:72px}
+header{padding:36px 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:end;margin-top:20px}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
+.pick{border-left:4px solid var(--gold);padding:4px 0 4px 16px}
+.caves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:22px;margin-top:22px}
+.cave{background:var(--card);border-radius:14px;padding:12px 12px 16px}
+.cave h3{margin:12px 4px 4px}
+.cave p{margin:4px;color:var(--mute);font-size:15px}
+.cave .tag{display:inline-block;margin:8px 4px 0;font-size:13px;color:#1a1206;background:var(--gold);padding:2px 9px;border-radius:99px;font-weight:700}
+.fam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+@media(max-width:820px){.fam{grid-template-columns:minmax(0,1fr)}}
+.f{background:var(--card);border-radius:14px;padding:18px;border-top:6px solid var(--c)}
+.f h3{color:var(--c)}
+.f .how{color:var(--mute);font-size:15px;margin:4px 0 10px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+dt{font-weight:700}
+dt.b{color:#9be37a}dt.m{color:#ff8f7a}dt.t{color:var(--gold)}
+.lvl-head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.lvl-head .num{font-family:Alegreya,serif;font-size:52px;color:var(--gold);line-height:1}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+.meta span{background:var(--card);border-radius:99px;padding:3px 11px;font-size:14px;color:var(--mute)}
+.meta span.new{background:var(--cas);color:#1a1206;font-weight:700}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.row.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:820px){.row{grid-template-columns:minmax(0,1fr)}}
+.e{background:var(--card);border-radius:12px;padding:14px 16px;border-top:5px solid var(--c)}
+.e .k{font-size:13px;font-weight:700;color:var(--c)}
+.e h3{margin:2px 0 4px;font-size:20px}
+.e .how{color:var(--mute);font-size:15px;margin:0 0 8px}
+.tw{font-size:15px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td b{color:var(--gold)}
+.note{font-size:14px;color:var(--mute)}
+code{background:var(--card);padding:1px 6px;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+pre{background:var(--card);padding:12px 14px;border-radius:10px;overflow-x:auto;font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:14px}
+.steps div{background:var(--card);border-radius:12px;padding:14px 16px;font-size:15px}
+.steps b{display:block;font-family:Alegreya,serif;font-size:19px;margin-bottom:4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="wrap">
+  <h1>Entrées du donjon : la grotte et les accès des niveaux 2 à 10</h1>
+  <div class="hero">
+    <img src="c_gueule.jpg" alt="Proposition La Gueule : un rocher en forme de tête de monstre, l'entrée est sa bouche et sa langue fait tapis">
+    <div>
+      <p class="pick"><b>Recommandation : la Gueule</b> pour la grotte, avec la file balisée et le guichet du Guichet qui apparaissent au fil des recherches. Silhouette reconnaissable de loin et ton du jeu.</p>
+      <p class="lead">Dès le niveau 3, chaque niveau a trois entrées : un <b style="color:var(--pru)">escalier</b> (prudent), une <b style="color:var(--exp)">machine</b> (express) et un <b style="color:var(--cas)">saut</b> (casse-cou). Chacune a son bonus, son malus et son matériau spécial. Les niveaux 7 à 10 sont nouveaux.</p>
+      <p class="note">Tous les rendus viennent du jeu (style 14, géométrie générée par code), modèles dans <code>scripts/entrees.gd</code>.</p>
+    </div>
+  </div>
+</header>
+<nav class="scroll wrap" id="nav"></nav>
+
+<section id="grotte" class="alt"><div class="wrap">
+  <h2>Entrée de la grotte : cinq propositions</h2>
+  <p class="lead">Le niveau 1, la seule entrée sans limite de places. Elle doit se lire comme « l'entrée du donjon » d'un bout à l'autre de la carte.</p>
+  <div class="caves" id="caves"></div>
+</div></section>
+
+<section id="familles"><div class="wrap">
+  <h2>Trois façons de descendre</h2>
+  <p class="lead">Les trois types reprennent les mêmes règles à chaque niveau ; seuls le décor, le matériau et un petit effet propre changent. Le joueur peut mélanger les trois types au même niveau.</p>
+  <div class="fam" id="fam"></div>
+</div></section>
+
+<div id="levels"></div>
+
+<section id="materiaux" class="alt"><div class="wrap">
+  <h2>Matériaux spéciaux : 24 butins qui nourrissent la ville</h2>
+  <p class="lead">Un héros qui revient vainqueur rapporte parfois le matériau de son entrée (10 % de chance, 20 % pour un saut). Il est livré par les transporteurs au bâtiment indiqué, ou vendu au comptoir.</p>
+  <p class="note">Je n'ai pas retrouvé le travail de l'autre session sur les matériaux (ni dans le code, ni dans les conversations ouvertes) : ces noms et ces usages sont à rapprocher de ses propositions.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Niveau</th><th>Entrée</th><th>Matériau</th><th>Va à</th><th>Effet</th></tr></thead><tbody id="mats"></tbody></table></div>
+</div></section>
+
+<section id="integration"><div class="wrap">
+  <h2>Pour l'intégrer au jeu</h2>
+  <div class="steps">
+    <div><b>Données</b><code>D.FLOORS</code> passe de 6 à 10 niveaux ; 25 entrées dans <code>D.B</code>, <code>D.B_ORDER</code>, <code>D.ROOM</code> ; un champ <code>kind</code> (prudent, express, cassecou) porte les règles communes.</div>
+    <div><b>Recherche</b>Le nœud de chaque niveau débloque ses trois entrées (coûts proposés plus bas). « Agrandir les niveaux » s'applique aussi aux niveaux 7 à 10.</div>
+    <div><b>Modèles</b>Les fonctions de <code>scripts/entrees.gd</code> passent dans <code>BMesh.make</code> ; il reste les icônes SVG et les portraits de la barre de construction.</div>
+    <div><b>Monstres</b>Quatre modèles à créer dans <code>monster.gd</code> : homme-poisson, golem, grimoire, dragonnet.</div>
+  </div>
+  <table class="stack" style="margin-top:22px"><thead><tr><th>Niveau</th><th>Nom</th><th>Monstres de base</th><th>Butin / niv.</th><th>Places par accès</th><th>Recherche</th></tr></thead><tbody id="newfl"></tbody></table>
+  <p class="note" style="margin-top:18px">Refaire les captures :</p>
+  <pre>godot --path . -- --shot=img.png --nohud --seed=0 --planche=n5 --cam=-115,-115,14
+godot --path . -- --shot=img.png --nohud --seed=0 --planche=grotte:gueule --cam=-115,-115,13</pre>
+</div></section>
+
+<script>
+{
+const C={pru:'var(--pru)',exp:'var(--exp)',cas:'var(--cas)'};
+const KN={pru:'Prudent · escalier',exp:'Express · machine',cas:'Casse-cou · saut'};
+
+const caves=[
+ ['c_gueule','La Gueule','Le rocher est une tête de monstre : on entre par la bouche, la langue fait tapis rouge, les yeux brillent.','La plus lisible de loin, drôle, facile à animer (clignement, bouche qui mâche quand un héros entre).','Recommandée'],
+ ['c_guichet','Le Guichet','La grotte en attraction payante : banderole, guirlande, billetterie, tourniquet, file balisée, stand de souvenirs.','Raconte le jeu (on exploite la grotte). La file balisée peut servir de vraie file d\'attente ; les éléments peuvent s\'ajouter avec les recherches.',''],
+ ['c_souche','La Souche','Une souche géante creuse sur une butte moussue, champignons lumineux, lucioles, bave de slime au seuil.','La plus féerique, accordée au style « Contrée enchantée ». Dit moins clairement « donjon ».',''],
+ ['c_portail','Le Portail oublié','Façade antique à demi enterrée, colonne brisée, statue sans tête, marches qui s\'enfoncent dans le noir.','La plus épique. Montre qu\'on descend ; ton plus sérieux que le reste du jeu.',''],
+ ['c_marais','La Mine du Marais','L\'entrée actuelle (étais, rails, wagonnet) envahie par le slime du niveau 1 : coulures, mare, roseaux, slime curieux.','Évolution douce de l\'existant, peu de travail. Annonce le Marais des slimes.','']
+];
+document.getElementById('caves').innerHTML=caves.map(c=>`<article class="cave"><img src="${c[0]}.jpg" alt="Proposition ${c[1]}" loading="lazy">${c[4]?`<span class="tag">${c[4]}</span>`:''}<h3>${c[1]}</h3><p>${c[2]}</p><p>${c[3]}</p></article>`).join('');
+
+const fam=[
+ ['pru','Prudent','Escaliers, échelles, barques : on descend à pied, tranquillement.',[['b','Bonus','+8 points de réussite (les héros arrivent frais). Un héros en difficulté remonte avant d\'être vaincu : il garde son pantalon et la moitié du butin.'],['m','Malus','Débit lent : un héros toutes les 3 s, la file s\'allonge vite. Butin −10 % (on ne s\'aventure pas loin).'],['t','Pour qui','Débutants du niveau, prêtres, compagnies prudentes.']]],
+ ['exp','Express','Monte-charges, ascenseurs, wagonnets, portails : une machine fait le travail.',[['b','Bonus','+50 % de places et débit doublé : presque pas de file.'],['m','Malus','Un employé (liftier) obligatoire, drapeau rouge sans lui ; 2 or d\'entretien par descente.'],['t','Pour qui','Les heures de pointe, quand la taverne déborde de héros prêts.']]],
+ ['cas','Casse-cou','Plongeoirs, trappes, toboggans, tyroliennes : on saute.',[['b','Bonus','Construction −40 %, +25 % d\'XP, +2 de satisfaction (frisson), matériau spécial deux fois plus fréquent.'],['m','Malus','Arrivée brutale : −15 % de PV (−8 points de réussite). Les héros d\'un niveau inférieur à celui des monstres refusent de sauter.'],['t','Pour qui','Héros aguerris, guerriers, chasseurs de butin.']]]
+];
+document.getElementById('fam').innerHTML=fam.map(f=>`<div class="f" style="--c:${C[f[0]]}"><h3>${f[1]}</h3><p class="how">${f[2]}</p><dl>${f[3].map(d=>`<dt class="${d[0]}">${d[1]}</dt><dd style="margin:0">${d[2]}</dd>`).join('')}</dl></div>`).join('');
+
+// niveau, nom, monstres, avantage, nouveau, entrées [type, nom, mécanisme, effet propre, matériau, va à, effet du matériau]
+const L=[
+ [2,'Le Royaume des rats','Rat musclé, rat comptable, rat-garou…','aucun',false,[
+  ['pru','Trappe de la fromagerie','Une échoppe de fromager fermée ; la trappe de la cave s\'ouvre devant l\'étal, échelle et queue de rat qui dépasse.','Une seule entrée à ce niveau : c\'est l\'apprentissage. L\'odeur de fromage attire un rat gratuit toutes les 5 min.','','','']]],
+ [3,'Le Repaire des chauves-souris','Chauve-souris dramatique, vampire stagiaire…','aucun',false,[
+  ['pru','Clocher enterré','Seul le beffroi dépasse du sol ; on entre par le haut et on descend le colimaçon. Les chauves-souris logent sous le toit.','La cloche sonne à chaque expédition réussie : +1 de satisfaction aux héros proches.','Guano de clocher','Champ d\'orge','Engrais : +25 % de récolte pendant 2 min'],
+  ['exp','Monte-seau','Le vieux puits, avec un seau géant pour deux héros et une grande roue à manivelle.','Descend deux par deux : les duos passent devant la file.','Cuir d\'aile','Archerie','Arc renforcé, vendu 30 % plus cher'],
+  ['cas','Saut de l\'ange','Une planche au-dessus d\'un gouffre rond. Prière de crier.','Les chauves-souris amortissent la chute : malus de PV divisé par deux ici.','Écho en bocal','Estrade du barde','Portée de l\'estrade ×1,5']]],
+ [4,'La Nécropole','Squelette syndiqué, fantôme enrhumé…','prêtre',false,[
+  ['pru','Mausolée','Un mausolée ouvert sur un grand escalier de marbre, lueur verte, crâne au fronton.','Les prêtres y gagnent encore +5 points.','Encens funéraire','Temple','Soins deux fois plus rapides'],
+  ['exp','Corbillard sur rails','Un cercueil-wagonnet file sur des rails dans la bouche de la tombe. Cloche du croque-mort.','Remonte les vaincus allongés, droit au temple : pas de marche de la honte.','Os de premier choix','Échoppe','Baguette en os'],
+  ['cas','Tombe fraîche','Une fosse ouverte, une pelle, une pierre « Ci-gît l\'entrée » et un fantôme qui encourage.','Le fantôme compte les sauts : tous les 20 sauts, +1 récit de taverne.','Ectoplasme','Alambic','1 ectoplasme = 2 essences']]],
+ [5,'Le Réfectoire des ogres','Ogre timide, troll des cavernes…','aucun',false,[
+  ['pru','Grand portail','La porte d\'ogre entrouverte, ses marches géantes… et un petit escalier en bois à côté pour les gens normaux.','Les goliaths prennent la grande porte : +10 points pour eux.','Restes de festin','Réserve de vivres','+20 nourriture'],
+  ['exp','Monte-plats','Les héros descendent sur un plateau, sous la cloche de service. Sonnette au comptoir.','Remonte la vaisselle : pas de saleté autour de l\'accès.','Épices d\'ogre','Brasserie','Bière épicée : la chope rapporte 1 or de plus'],
+  ['cas','La Marmite','Un chaudron géant sur le feu, une échelle, une planche d\'appel : on plonge dans la soupe.','La soupe soigne : pas de perte de PV, mais −2 de satisfaction (ça colle).','Bouillon millénaire','Taverne','Une chope rend 10 PV']]],
+ [6,'La Fournaise des démons','Diablotin farceur, balrog de poche…','aucun',false,[
+  ['pru','Escalier de basalte','Des marches taillées dans la faille, garde-fou de chaînes, lave tout au fond.','Personne ne tombe : aucun héros sans pantalon à ce niveau.','Soufre','Fonderie','2 lingots pour 2 minerais au lieu d\'un'],
+  ['exp','Ascenseur infernal','Une cage de fer sur un pentagramme ; le liftier est un diablotin.','Pas d\'employé à embaucher, mais le diablotin prend 1 or par passager.','Braise éternelle','Forge','Épée enflammée, vendue le double'],
+  ['cas','Toboggan de lave','Un toboggan d\'obsidienne en spirale autour d\'un piton, jusqu\'au bassin de lave.','On arrive bien chaud : +15 % de dégâts au premier combat.','Obsidienne','Décor','Statue d\'obsidienne, attrait ×1,5']]],
+ [7,'Le Lac noir','Homme-poisson, anguille électrique, kraken d\'eau douce, grenouille philosophe','ranger',true,[
+  ['pru','Embarcadère','Un ruisseau entre sous une arche ; une barque à lanterne attend au ponton.','La barque prend 4 héros : les compagnies passent en priorité.','Perle noire','Comptoir','Se vend 40 or'],
+  ['exp','Cloche de plongée','Une cloche de bronze à hublots suspendue à une grue, au-dessus d\'un bassin. Pompe à air.','L\'employé est un pompiste : sans lui, personne ne respire.','Corail des abysses','Échoppe','Baguette de corail'],
+  ['cas','Grand plongeoir','Une tour de bois au-dessus d\'un bassin où tourne un tourbillon noir.','Plongeon spectaculaire : +1 de satisfaction aux héros qui regardent depuis la route.','Écaille de kraken','Forge','Bouclier d\'écailles']]],
+ [8,'La Forge des golems','Golem d\'argile, golem de fer, enclume animée, forgeron sans visage','magicien',true,[
+  ['pru','Galerie étayée','Une galerie de mine à étais, escalier de planches, lanternes ; un visage de golem en clé de voûte.','Les nains connaissent le chemin : +10 points pour eux.','Mithril','Forge','Épée de mithril, la meilleure arme du jeu'],
+  ['exp','Wagonnet express','Des rails en montagnes russes qui piquent dans un puits ; le wagonnet attend au sommet.','Remonte chargé : +2 minerais livrés à la fonderie à chaque descente.','Engrenages','Transporteurs','Transporteurs 30 % plus rapides'],
+  ['cas','Tyrolienne','Une tour de guet, un câble, un trou au loin. Accrochez-vous.','Les rangers adorent : +5 points pour eux.','Cœur de golem','Muraille et tours','+50 % de PV']]],
+ [9,'La Bibliothèque interdite','Grimoire mordeur, liche bibliothécaire, marque-page vampire, archiviste momifié','magicien',true,[
+  ['pru','Passage secret','Un pavillon de lecture ; un rayonnage pivote sur un escalier. Silence.','Les magiciens lisent les rayons en passant : +1 XP à la descente.','Parchemin oublié','Recherche','−20 % sur la recherche en cours'],
+  ['exp','Portail de runes','Un anneau de pierre rempli de lumière violette, des livres en orbite, un cercle de runes au sol.','Aucune file d\'attente, mais 3 or de mana par passage.','Encre astrale','Alambic','Essence de qualité, vendue 50 % plus cher'],
+  ['cas','Trappe du silence','Une salle de lecture, un pupitre, un livre-levier « NE PAS TIRER ». Ils tirent.','Un quart des héros lisent le panneau et renoncent ; les autres tombent.','Marque-page maudit','Taverne','Nouvelle saynète : +1 récit tous les 5']]],
+ [10,'L\'Antre du dragon','Dragonnet, kobold trésorier, wyverne grincheuse, et le Dragon','aucun',true,[
+  ['pru','Escalier royal','Un grand escalier entre deux dragons de pierre, porte monumentale dans la montagne, bannières.','Tenue correcte exigée : les héros détroussés ne passent pas.','Écaille de dragon','Forge','Bouclier de dragon'],
+  ['exp','Taxi-wyverne','Une wyverne sellée sur son perchoir, au bord d\'un puits de lave. Aller simple.','La wyverne ramène les vaincus droit à la taverne.','Œuf de wyverne','Écurie','Monture wyverne : héros deux fois plus rapides'],
+  ['cas','Gueule du dragon','Un crâne de dragon géant à demi enterré ; on saute dans la gueule, la lave éclaire le fond.','Pas de remboursement.','Or de dragon','Caisse de la ville','+50 or directement']]]
+];
+const NF=[[7,'Le Lac noir',13,'8,5',10,600],[8,'La Forge des golems',16,9,12,850],[9,'La Bibliothèque interdite',20,'9,5',12,1200],[10,'L\'Antre du dragon',25,10,14,1600]];
+
+document.getElementById('levels').innerHTML=L.map((l,i)=>`<section id="n${l[0]}" class="${i%2?'alt':''}"><div class="wrap">
+<div class="lvl-head"><span class="num">${l[0]}</span><h2>${l[1]}</h2></div>
+<div class="meta">${l[4]?'<span class="new">Nouveau niveau</span>':''}<span>Monstres : ${l[2]}</span><span>Classe avantagée : ${l[3]}</span></div>
+<img src="n${l[0]}.jpg" alt="Entrées du niveau ${l[0]}, de gauche à droite : ${l[5].map(e=>e[1]).join(', ')}" loading="lazy">
+<div class="row ${l[5].length==1?'one':''}">${l[5].map(e=>`<div class="e" style="--c:${l[5].length==1?'var(--gold)':C[e[0]]}">${l[5].length==1?'<div class="k">Entrée unique</div>':`<div class="k">${KN[e[0]]}</div>`}<h3>${e[1]}</h3><p class="how">${e[2]}</p><div><b>Effet propre :</b> ${e[3]}</div>${e[4]?`<div class="tw"><b style="color:var(--gold)">${e[4]}</b> → ${e[5]} : ${e[6]}</div>`:''}</div>`).join('')}</div>
+</div></section>`).join('');
+
+document.getElementById('mats').innerHTML=L.flatMap(l=>l[5].filter(e=>e[4]).map(e=>`<tr><td>${l[0]}</td><td><span style="color:${C[e[0]]}">●</span> ${e[1]}</td><td><b>${e[4]}</b></td><td>${e[5]}</td><td>${e[6]}</td></tr>`)).join('');
+document.getElementById('newfl').innerHTML=NF.map(f=>`<tr><td>${f[0]}</td><td>${f[1]}</td><td>${f[2]}</td><td>${f[3]} or</td><td>${f[4]}</td><td>${f[5]} or</td></tr>`).join('');
+
+document.getElementById('nav').innerHTML=[['grotte','Grotte'],['familles','Les 3 types'],...L.map(l=>['n'+l[0],'Niveau '+l[0]]),['materiaux','Matériaux'],['integration','Intégration']].map(a=>`<a href="#${a[0]}">${a[1]}</a>`).join('');
+}
+</script>
+</body>
+</html>

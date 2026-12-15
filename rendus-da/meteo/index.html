@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Météo — planche</title>
+<meta name="claude:search" content="Planche de conception pour un jeu de gestion en 3D : treize temps qu'il peut faire sur une ville marchande, six classiques (pluie, orage, vent, neige, brouillard, canicule) et sept magiques (pluie d'or, aurore, étoiles filantes, pollen de fées, lune de sang, pluie de grenouilles, ombre de dragon), chacun rendu en jeu avec ses effets proposés. Ressemble à un dossier de direction artistique de jeu vidéo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141821;--band:#1c2230;--card:#252c3c;--ink:#f1ece0;--mute:#b5b3ad;--line:#343c50;--sky:#8fc4ff;--magic:#d79bff;--gold:#ffc531;--good:#9be37a;--bad:#ff8f7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:6px}
+h3{font-size:24px}
+p{margin:.4em 0;max-width:70ch}
+img{display:block;width:100%;height:auto;border-radius:10px;cursor:zoom-in}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+section{padding:44px 0;border-top:1px solid var(--line)}
+section.alt{background:var(--band)}
+.lead{color:var(--mute);font-size:17px}
+.note{font-size:14px;color:var(--mute)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:9px 14px;border-radius:99px;background:var(--card);font-weight:500;font-size:15px}
+nav.scroll a.m{color:var(--magic)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--sky);color:#0b1220;outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg)}}
+html{scroll-padding-top:72px}
+header{padding:36px 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:end;margin-top:20px}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
+.pick{border-left:4px solid var(--sky);padding:4px 0 4px 16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:22px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.w{background:var(--card);border-radius:14px;padding:12px 12px 16px;scroll-margin-top:72px}
+.w .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:12px 4px 4px}
+.w .tag{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--sky);color:#0b1220}
+.w.magic .tag{background:var(--magic)}
+.w .how{margin:4px;color:var(--mute);font-size:15px}
+dl{margin:8px 4px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+dt{font-weight:700}
+dt.b{color:var(--good)}dt.m{color:var(--bad)}dt.t{color:var(--gold)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:14px}
+.steps div{background:var(--card);border-radius:12px;padding:14px 16px;font-size:15px}
+.steps b{display:block;font-family:Alegreya,serif;font-size:19px;margin-bottom:4px}
+.freq{display:grid;gap:8px;margin-top:16px;max-width:720px}
+.freq div{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.freq i{display:block;height:14px;border-radius:7px;background:var(--sky)}
+.freq i.m{background:var(--magic)}
+.freq span:last-child{color:var(--mute);text-align:right}
+code{background:var(--card);padding:1px 6px;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+pre{background:var(--card);padding:12px 14px;border-radius:10px;overflow-x:auto;font-size:14px}
+ol.q{padding-left:1.3em;max-width:75ch}
+ol.q li{margin:.5em 0}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:96vh}
+dialog img{max-height:94vh;width:auto;max-width:96vw;cursor:zoom-out}
+dialog::backdrop{background:rgba(5,8,14,.88)}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Météo : six temps de saison, sept temps enchantés</h1>
+  <div class="hero">
+    <img src="aurore.jpg" alt="La ville de nuit sous une aurore arcanique : voiles verts et violets au-dessus des toits, runes qui montent du sol">
+    <div>
+      <p class="pick"><b>Proposition :</b> un temps à la fois, qui dure 3 à 5 minutes et change en fondu. Les temps classiques reviennent souvent et pèsent peu ; les temps magiques sont rares, annoncés à l'avance, et chacun change franchement une règle du jeu pendant qu'il dure.</p>
+      <p class="lead">Chaque temps règle la lumière, l'étalonnage, le brouillard, une passe écran (neige ou cendre sur les toits, sol mouillé et flaques, brume basse, air qui tremble, herbe grillée) et des particules qui suivent la caméra.</p>
+      <p class="note">Toutes les images viennent du jeu (style 14, carte classique, aucune image ni texture importée). Prototype : <code>scripts/meteo.gd</code>. Clic sur une image pour l'agrandir.</p>
+    </div>
+  </div>
+</header>
+<nav class="scroll wrap" id="nav"></nav>
+
+<section id="classiques" class="alt"><div class="wrap">
+  <h2>Temps classiques</h2>
+  <p class="lead">Ils reviennent souvent. Leurs effets sont modestes, mais chacun pousse le joueur vers un bâtiment différent.</p>
+  <div class="grid" id="g1"></div>
+</div></section>
+
+<section id="magiques"><div class="wrap">
+  <h2>Temps magiques</h2>
+  <p class="lead">Rares et annoncés une minute à l'avance par une bulle du « mage du coin ». Chacun est un petit événement : une occasion à saisir ou un danger à préparer.</p>
+  <div class="grid" id="g2"></div>
+</div></section>
+
+<section id="systeme" class="alt"><div class="wrap">
+  <h2>Comment la météo tourne</h2>
+  <div class="steps">
+    <div><b>Durée et fondu</b>3 à 5 minutes de jeu par temps. Lumière, couleurs et densité des particules passent de l'un à l'autre en 15 secondes ; la pluie commence par quelques gouttes.</div>
+    <div><b>Annonce</b>Un jeton dans la barre du haut montre le temps actuel et, une minute avant, le suivant. Un temps magique arrive avec une bannière et un son.</div>
+    <div><b>Premiers pas</b>Grand beau pendant les 10 premières minutes, puis seulement des temps classiques jusqu'à l'ouverture du niveau 3 du donjon.</div>
+    <div><b>Observatoire</b>Recherche Ville proposée : une tour d'astromancien annonce trois temps à l'avance. Un deuxième rang permet de payer pour provoquer un temps magique déjà vu.</div>
+  </div>
+  <h3 style="margin-top:28px">Fréquence proposée</h3>
+  <div class="freq" id="freq"></div>
+  <p class="note">La lune de sang et le dragon ne tombent qu'une fois le niveau 5 ouvert ; la neige et la canicule ne se suivent jamais.</p>
+</div></section>
+
+<section id="technique"><div class="wrap">
+  <h2>Ce qui est déjà en place</h2>
+  <div class="steps">
+    <div><b>Passe écran</b>Un seul quad plein écran (<code>Meteo.PASS</code>) lit l'image, la profondeur et les normales : la neige (ou la cendre) se pose sur tout ce qui regarde le ciel (toits, arbres, sol), sans toucher aux matériaux des bâtiments. La même passe projette l'ombre du dragon.</div>
+    <div><b>Particules</b>Des <code>GPUParticles3D</code> calculées par la carte graphique, sur un carré de 120 unités qui suit la caméra. Au plus 16 000 gouttes pour l'orage.</div>
+    <div><b>Vent</b>Une variable globale de shader, <code>meteo_wind</code>, couche l'herbe ; elle pourra aussi faire plier les arbres et flotter les bannières.</div>
+    <div><b>Étalonnage</b>La météo retouche le post-traitement du style (<code>Style.post_mat</code>), le soleil, l'ambiance et le brouillard, puis rétablit le temps clair.</div>
+  </div>
+  <p class="note" style="margin-top:18px">Il reste à faire : la rotation des temps, le jeton du HUD, les fondus, les règles de jeu, les sons (pluie, vent, tonnerre, coassements), et une mesure avec <code>--perf</code>. Refaire une capture :</p>
+  <pre>godot --path . -- --shot=img.png --nohud --meteo=orage</pre>
+</div></section>
+
+<section id="questions" class="alt"><div class="wrap">
+  <h2>À trancher avant d'implémenter</h2>
+  <ol class="q">
+    <li><b>Quels temps garder ?</b> Les treize, ou une sélection pour commencer (par exemple averse, neige, brouillard, averse d'écus, aurore, grenouilles).</li>
+    <li><b>Effets de jeu :</b> les règles proposées ici, ou une météo d'abord seulement décorative ?</li>
+    <li><b>Temps magiques :</b> uniquement tirés au hasard, ou aussi provoqués par l'Observatoire ?</li>
+    <li><b>Saisons :</b> un cycle printemps, été, automne, hiver qui oriente les tirages (neige l'hiver, canicule l'été), ou des tirages sans saison ?</li>
+  </ol>
+</div></section>
+
+<dialog id="zoom"><img alt=""></dialog>
+
+<script>
+{
+const W=[
+ ['pluie','Averse',0,'Pluie fine et oblique, ciel gris, sol assombri, flaques qui ondulent sur les chemins.',
+  [['b','Bonus','Champs d\'orge, ferme et mandragores : +30 % de production.'],['m','Malus','Terrasse de la taverne à moitié vide : les héros cherchent un toit (auberge, échoppes). La saleté laisse des traces de boue.'],['t','Pousse à','Bâtir une auberge, la recherche « Auvents » pour couvrir la terrasse.']]],
+ ['orage','Orage',0,'Pluie battante qui tombe de biais, ciel presque noir, éclairs qui illuminent la ville.',
+  [['b','Bonus','Les héros fuient vers le donjon (au sec) : +30 % de descentes.'],['m','Malus','Toutes les 8 à 15 s, la foudre frappe le bâtiment le plus haut, qui fume et s\'arrête 15 s.'],['t','Pousse à','Un paratonnerre (nouveau décor) qui attire la foudre ; frappé, il recharge la forge : une épée « foudroyante ».']]],
+ ['vent','Grand vent',0,'Feuilles d\'automne qui filent, traînées de vent, herbe couchée, poussière soulevée.',
+  [['b','Bonus','Le vent emporte la saleté des routes : propreté gratuite.'],['m','Malus','Les flèches dévient : rangers −10 points de réussite au donjon.'],['t','Fun','Un pantalon de héros vaincu s\'envole parfois à travers la ville, son propriétaire court derrière.']]],
+ ['neige','Neige',0,'Flocons qui tournoient, neige posée sur les toits, les arbres et l\'herbe, lumière froide.',
+  [['b','Bonus','Vin chaud : chaque chope rapporte +1 or. Bagarres de boules de neige gratuites devant la taverne (satisfaction).'],['m','Malus','Champs à l\'arrêt, chaque héros mange deux fois plus.'],['t','Pousse à','Faire des réserves de nourriture avant l\'hiver.']]],
+ ['brouillard','Brouillard',0,'Brume basse qui noie les rues et laisse dépasser les toits, couleurs éteintes.',
+  [['b','Bonus','Les monstres du donjon y voient mal aussi : +5 points de réussite.'],['m','Malus','Les ennemis ne sont visibles qu\'à 15 cases ; des héros s\'égarent et prennent un détour.'],['t','Pousse à','Postes de garde et réverbères (qui percent la brume autour d\'eux).']]],
+ ['canicule','Canicule',0,'Soleil blanc, air qui tremble au loin, herbe grillée couleur paille.',
+  [['b','Bonus','Soif : les héros boivent deux chopes au lieu d\'une.'],['m','Malus','Agacement deux fois plus rapide dans les files ; la brasserie consomme plus d\'orge.'],['t','Pousse à','Les fontaines rafraîchissent : leur bonus double.']]],
+ ['or','Averse d\'écus',1,'Des pièces d\'or tombent du ciel en tournoyant et jonchent le sol, la lumière tourne au doré.',
+  [['b','Bonus','Clic sur un tas de pièces : de l\'or pour la caisse. Les héros ramassent aussi et dépensent aussitôt.'],['m','Malus','Les héros se baissent partout : files et livraisons ralentissent. Après l\'averse, les prix montent un temps.'],['t','Ton','Le temps qui raconte le jeu : la ville vit de l\'or des héros.']]],
+ ['aurore','Aurore arcanique',1,'La nuit tombe, des voiles verts et violets ondulent au-dessus des toits, des runes montent du sol.',
+  [['b','Bonus','Recherche en or 50 % plus rapide ; l\'alambic produit double ; les magiciens arrivent deux fois plus souvent.'],['m','Malus','Les baguettes s\'emballent : 1 sort sur 10 rate au donjon (le héros devient brièvement grenouille).'],['t','Pousse à','La chaîne du Magicien.']]],
+ ['etoiles','Pluie d\'étoiles',1,'Nuit claire traversée d\'étoiles filantes ; des éclats d\'étoile tombent et brillent dans l\'herbe.',
+  [['b','Bonus','Quatre à six éclats d\'étoile : un transporteur les porte à la forge (épée étoilée, très chère) ou au comptoir (50 or).'],['m','Malus','Un éclat qui tombe sur un bâtiment l\'arrête 20 s.'],['t','Fun','Les héros font un vœu en voyant passer une étoile : petite hausse de satisfaction.']]],
+ ['fees','Pollen des fées',1,'Lumière rose et dorée, nuée de lucioles colorées, brume légère au ras du sol, quelques fées qui virevoltent.',
+  [['b','Bonus','Pas d\'agacement dans les files ; rucher et mandragores doublent ; satisfaction en hausse.'],['m','Malus','Les fées chapardent la bière : −5 % du stock par minute.'],['t','Pousse à','La chaîne du Prêtre et le décor (les fées restent plus longtemps près des fleurs).']]],
+ ['sang','Lune de sang',1,'Nuit rouge, braises qui montent, brume pourpre, la grotte rougeoie.',
+  [['b','Bonus','XP et butin doublés au donjon ; les Héros de Renom arrivent trois fois plus souvent.'],['m','Malus','Les monstres sont enragés : −15 points de réussite. Les temples sont pris d\'assaut.'],['t','Pousse à','Prêtres, temples, fripier : préparer la ville avant que la lune ne se lève.']]],
+ ['grenouilles','Pluie de grenouilles',1,'Un sort raté quelque part : il pleut des grenouilles, qui couvrent ensuite les chemins.',
+  [['b','Bonus','Ingrédients gratuits : l\'alambic et l\'échoppe magique tournent sans mandragores.'],['m','Malus','Les grenouilles sur les routes comptent comme de la saleté (−2 de satisfaction si on marche dessus).'],['t','Fun','Un héros sur cent embrasse une grenouille : elle devient un Héros de Renom.']]],
+ ['dragon','Passage du dragon',1,'L\'ombre immense d\'un dragon balaie la rue, la lumière vire à l\'orange, cendres et braises tombent et grisent les toits.',
+  [['b','Bonus','Après son passage, une écaille de dragon tombe : matériau rare pour la forge.'],['m','Malus','Panique : les héros se réfugient dans le bâtiment le plus proche (ventes en hausse, mais donjon vide 30 s). Les cendres salissent les routes.'],['t','Pousse à','Les tours de garde tirent sur le dragon et l\'éloignent plus vite.']]],
+];
+const card=w=>`<article class="w${w[2]?' magic':''}" id="${w[0]}"><img src="${w[0]}.jpg" alt="${w[1]} : ${w[3]}" loading="lazy"><div class="hd"><h3>${w[1]}</h3><span class="tag">${w[2]?'Magique':'Classique'}</span></div><p class="how">${w[3]}</p><dl>${w[4].map(e=>`<dt class="${e[0]}">${e[1]}</dt><dd style="margin:0">${e[2]}</dd>`).join('')}</dl></article>`;
+document.getElementById('g1').innerHTML=W.filter(w=>!w[2]).map(card).join('');
+document.getElementById('g2').innerHTML=W.filter(w=>w[2]).map(card).join('');
+document.getElementById('nav').innerHTML=W.map(w=>`<a href="#${w[0]}"${w[2]?' class="m"':''}>${w[1]}</a>`).join('')+'<a href="#systeme">Système</a><a href="#questions">À trancher</a>';
+const F=[['Grand beau',30,0],['Averse',16,0],['Grand vent',12,0],['Brouillard',9,0],['Orage',7,0],['Neige',7,0],['Canicule',7,0],['Pollen des fées',3,1],['Averse d\'écus',2,1],['Aurore',2,1],['Pluie d\'étoiles',2,1],['Grenouilles',2,1],['Lune de sang',1,1],['Dragon',1,1]];
+const mx=Math.max(...F.map(f=>f[1]));
+document.getElementById('freq').innerHTML=F.map(f=>`<div><span>${f[0]}</span><i class="${f[2]?'m':''}" style="width:${f[1]/mx*100}%"></i><span>${f[1]} %</span></div>`).join('');
+const dz=document.getElementById('zoom'),di=dz.querySelector('img');
+document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='IMG'&&!dz.contains(t)){di.src=t.src;di.alt=t.alt;dz.showModal()}else if(dz.open&&(t===dz||t===di))dz.close()});
+}
+</script>
+</body>
+</html>

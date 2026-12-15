@@ -29,6 +29,18 @@ func _init(p: Vector3, wave: int) -> void:
 		Gfx.part(b, Gfx.sph(0.06, 8), 0, x, 1.16, 0.31, {"mat": Gfx.glow(Color(3, 0.5, 0.2)), "cast": false})
 	Gfx.part(b, Gfx.cyl(0.06, 0.15, 1.0, 8), 0x6b4424, 0.46, 0.8, 0.15).rotation.x = 0.3
 	Gfx.part(b, Gfx.cone(0.42, 0.3, 4), 0x4a2a35, 0, 0.82, 0).rotation.y = 0.78
+	if Style.painted():
+		# gobelin : grandes oreilles, crocs, épaulières à pointes, peaux de bête
+		for sx in [-1.0, 1.0]:
+			Gfx.part(b, Gfx.cone(0.09, 0.42, 6), 0x9ab04a, sx * 0.42, 1.14, -0.02).rotation.z = -sx * 1.35
+			Gfx.part(b, Gfx.cone(0.035, 0.12, 5), 0xfff3d6, sx * 0.1, 1.0, 0.31, {"outline": false})
+			Gfx.part(b, Gfx.sph(0.17, 10), 0x5a5a62, sx * 0.31, 0.82, 0.0)
+			Gfx.part(b, Gfx.cone(0.06, 0.22, 6), 0xc8ccd6, sx * 0.38, 0.98, 0.0).rotation.z = -sx * 0.5
+		Gfx.part(b, Gfx.cyl(0.32, 0.38, 0.22, 10), 0x7a5a34, 0, 0.28, 0, {"tex": "wood"})
+		Gfx.part(b, Gfx.box(0.3, 0.05, 0.05), 0x3a2a14, 0, 1.3, 0.28, {"outline": false}).rotation.x = 0.3
+		for i in 4:
+			var a := i * 1.57 + 0.4
+			Gfx.part(b, Gfx.cone(0.04, 0.14, 5), 0xc8ccd6, 0.46 + cos(a) * 0.14, 1.2, 0.3 + sin(a) * 0.14, {"outline": false}).rotation = Vector3(sin(a) * 1.4, 0, -cos(a) * 1.4)
 	bar = Lbl.hp_bar(g, 2.2)
 
 func update(dt: float) -> void:
@@ -62,6 +74,7 @@ func update(dt: float) -> void:
 		if cd <= 0:
 			cd = 1.2
 			hit_t.hit(dmg)
+			Fx.sfx("swing", g.position)
 			var b: Node3D = c.b
 			b.rotation.x = 0.4
 			G.anim(0.25, func(k: float): b.rotation.x = 0.4 * (1 - k), Callable(), b)
@@ -75,8 +88,9 @@ func hit(d: float) -> void:
 	if hp <= 0:
 		Fx.puff(g.position, U.pick(["Aïeuh !", "Je reviendrai !", "Pas le visage !"]), 0xd8c8e8)
 		G.enemies.erase(self)
+		Fx.sfx("enemy_ko", g.position)
 		var p := g.position
 		g.queue_free()
-		G.add_gold(8, p + Vector3(0, 1.5, 0), false)
+		G.add_gold(8, p + Vector3(0, 1.5, 0), false, "ennemis")
 		if G.enemies.is_empty() and G.countdown < 0:
 			G.wave_won()

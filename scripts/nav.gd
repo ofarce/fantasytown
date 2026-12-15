@@ -1,11 +1,11 @@
 class_name Nav
-## Grille 128×128 (cases de 2 unités) avec A* natif (AStarGrid2D).
-## STATIC : étang, grotte. OCC : bâtiments. RG : routes.
+## Grille 176×176 (cases de 2 unités, de -176 à 176) avec A* natif (AStarGrid2D).
+## STATIC : étang, grotte, collines, gisements. OCC : bâtiments. RG : routes.
 ## Trois grilles : « marche » (habitants, héros, gardes : routes et chemins uniquement, jamais l'herbe),
 ## « libre » (monstres : partout sauf bâtiments), « brèche » (ennemis : bâtiments franchissables mais chers).
 
-const GN := 128
-const GH := 128
+const GN := 176
+const GH := 176
 
 static var STATIC := PackedByteArray()
 static var RG := PackedByteArray()
@@ -51,7 +51,7 @@ static func init_nav() -> void:
 	for j in GN:
 		for i in GN:
 			var p := Vector3(ccen(i), 0, ccen(j))
-			if U.fdist(p, U.POND) < 5.2 or U.fdist(p, U.CAVE_POS) < 6.3:
+			if U.lake_sd(p.x, p.z) < 0.4 or U.hill_h(p.x, p.z) > 0.6 or U.deposit_d(p.x, p.z) < -0.3 or U.fdist(p, U.CAVE_POS) < 6.3:
 				STATIC[j * GN + i] = 1
 			var outside := absf(p.x) > U.TOWN_R - 1 or absf(p.z) > U.TOWN_R - 1 or U.fdist(p, U.CAVE_POS) < 12
 			if outside and U.on_path(p.x, p.z) < 2.3:

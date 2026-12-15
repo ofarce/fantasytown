@@ -20,7 +20,7 @@ static func outline() -> StandardMaterial3D:
 static func mat(color, o: Dictionary = {}) -> StandardMaterial3D:
 	var c: Color = color if color is Color else U.col(color)
 	var ol: bool = o.get("outline", true)
-	var k := "%s|%s|%s|%s|%s" % [c.to_html(), o.get("em", -1), o.get("emi", 0), o.get("op", 1), ol]
+	var k := "%s|%s|%s|%s|%s|%s%s" % [c.to_html(), o.get("em", -1), o.get("emi", 0), o.get("op", 1), ol, o.get("tex", ""), Style.mat_key()]
 	if MC.has(k):
 		return MC[k]
 	var m := StandardMaterial3D.new()
@@ -29,6 +29,8 @@ static func mat(color, o: Dictionary = {}) -> StandardMaterial3D:
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	m.roughness = 1.0
 	Style.apply_mat(m)
+	if Style.painted() and not o.has("op"):
+		Style.paint_mat(m, o.get("tex", Tex.kind_for(m.albedo_color)))
 	if o.has("em"):
 		m.emission_enabled = true
 		m.emission = U.col(o["em"])
@@ -69,20 +71,16 @@ static func flat_mat(c: Color, alpha: float = 1.0) -> StandardMaterial3D:
 
 static func gk(k: String, f: Callable) -> Mesh:
 	if not GC.has(k):
-		GC[k] = Style.fix_mesh(f.call())
+		GC[k] = f.call()
 	return GC[k]
 
 static func box(w: float, h: float, d: float) -> Mesh:
-	if Style.id == 3:
-		return gk("bb%s,%s,%s" % [w, h, d], func(): return Style.bevel_box(w, h, d))
 	return gk("b%s,%s,%s" % [w, h, d], func():
 		var m := BoxMesh.new()
 		m.size = Vector3(w, h, d)
 		return m)
 
 static func sph(r: float, s: int = 16) -> Mesh:
-	if Style.id == 5:
-		s = mini(s, 8)
 	return gk("s%s,%s" % [r, s], func():
 		var m := SphereMesh.new()
 		m.radius = r
@@ -92,8 +90,6 @@ static func sph(r: float, s: int = 16) -> Mesh:
 		return m)
 
 static func hemi(r: float, s: int = 16) -> Mesh:
-	if Style.id == 5:
-		s = mini(s, 8)
 	return gk("h%s,%s" % [r, s], func():
 		var m := SphereMesh.new()
 		m.radius = r
@@ -104,15 +100,13 @@ static func hemi(r: float, s: int = 16) -> Mesh:
 		return m)
 
 static func cyl(t: float, b: float, h: float, s: int = 16) -> Mesh:
-	if Style.id == 5:
-		s = mini(s, 8)
 	return gk("c%s,%s,%s,%s" % [t, b, h, s], func():
 		var m := CylinderMesh.new()
 		m.top_radius = t
 		m.bottom_radius = b
 		m.height = h
 		m.radial_segments = s
-		m.rings = 1
+		m.rings = 0
 		return m)
 
 static func cone(r: float, h: float, s: int = 16) -> Mesh:
@@ -182,7 +176,10 @@ static func lump_mesh(r: float, ox: float, oz: float) -> Mesh:
 	for i in idx:
 		st.add_vertex(v[i])
 	st.generate_normals()
-	return Style.fix_mesh(st.commit())
+	return st.commit()
+
+## En dessous de cette taille, l'ombre portée d'une pièce ne se voit pas : on ne la dessine pas.
+const MIN_CAST := 0.2
 
 ## Ajoute une pièce maillée à un parent. o : cast (bool), outline (bool), mat (Material), em, emi, op
 static func part(parent: Node3D, mesh: Mesh, color, x: float = 0, y: float = 0, z: float = 0, o: Dictionary = {}) -> MeshInstance3D:
@@ -190,12 +187,29 @@ static func part(parent: Node3D, mesh: Mesh, color, x: float = 0, y: float = 0, 
 	m.mesh = mesh
 	m.material_override = o["mat"] if o.has("mat") else mat(color, o)
 	m.position = Vector3(x, y, z)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if o.get("cast", true) == false else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cast: bool = o.get("cast", true) and mesh.get_aabb().get_longest_axis_size() >= MIN_CAST
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m)
 	return m
 
 static func roof(parent: Node3D, w: float, h: float, d: float, color, x: float, y: float, z: float) -> MeshInstance3D:
-	return part(parent, roof_mesh(w, h, d), color, x, y, z)
+	h = snappedf(h * Style.roof_k(), 0.01)
+	if Style.painted():
+		var own := BLook.roof(parent, w, h, d, x, y, z)
+		if own != null:
+			return own
+	var rc: Color = color if color is Color else U.col(color)
+	var o := {}
+	if Style.painted():
+		var ov: float = Style.pv("over", 1.1)
+		w = snappedf(w * ov, 0.01)
+		d = snappedf(d * (1.0 + (ov - 1.0) * 0.6), 0.01)
+		rc = Style.roof_color(rc)
+		o = {"tex": "thatch" if Style.bid == "ferme" or (not BLook.ROOF.has(Style.bid) and Tex.kind_for(rc) == "thatch") else "tile"}
+	var r := part(parent, roof_mesh(w, h, d), rc, x, y, z, o)
+	if Style.detail():
+		BDetail.roof(r, w, h, d, Style.tint(rc), o)
+	return r
 
 ## Pancarte en bois avec texte (Label3D posé sur une planche).
 static func sign_board(parent: Node3D, text: String, w: float, h: float, x: float, y: float, z: float, ry: float = 0.0, bg: String = "#7a4a26") -> Node3D:
@@ -207,7 +221,7 @@ static func sign_board(parent: Node3D, text: String, w: float, h: float, x: floa
 	part(g, box(w, h, 0.02), Color(bg), 0, 0, 0.025, {"outline": false})
 	var l := Label3D.new()
 	l.text = text
-	l.font = G.title_font
+	l.font = Registre.tit
 	l.modulate = Color("#fbe9c4")
 	l.outline_modulate = Color("#2a160a")
 	l.outline_size = 10
@@ -218,7 +232,7 @@ static func sign_board(parent: Node3D, text: String, w: float, h: float, x: floa
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	# réduit la taille pour tenir dans la planche
 	var fs := 64
-	while fs > 12 and G.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * l.pixel_size > w * 0.9:
+	while fs > 12 and Registre.tit.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * l.pixel_size > w * 0.9:
 		fs -= 2
 	l.font_size = fs
 	l.shaded = false

@@ -3,23 +3,32 @@ extends Node
 ## Routes, construction, vagues, saynètes, bagarres, héraut, mise à jour de la simulation.
 
 var ui_font: Font
-var ui_font_reg: Font
-var title_font: Font
 
 var main: Node3D
 var world: Node3D
 var hud
 var camera: Camera3D
 
-var gold := 100
+var gold := D.START_GOLD
 var beer := 1000
 var food := 60
 var food_t := 0.0
+## paie : minuterie et grève en cours (caisse insuffisante)
+var pay_t := 0.0
+var strike := false
+## revendications de la Fronde : bière refusée aux héros (dry_t), place des bagarres fermée (arena_t)
+var dry_t := 0.0
+var arena_t := 0.0
+## Fronde des Tabliers en cours : {t, ms (frondeurs), ask ([clé, texte]), cost} ou vide
+var fronde := {}
 var overview := false
 var rep := 20.0
 var threat := 0.0
 var calm := 0.0
 var earned := 0
+## or gagné et dépensé par source depuis le début (relevés du --progtest)
+var income := {}
+var outgo := {}
 var wave := 0
 var waves_won := 0
 var countdown := -1.0
@@ -42,54 +51,74 @@ var force_race = null
 var force_renown := false
 ## nombre de bâtiments posés par type depuis le début de la partie
 var built := {}
-var wood_warned := false
-var iron_warned := false
+## ateliers dont la rupture de stock a déjà été signalée
+var shop_warned := {}
+## arbre de recherche : recherches faites, récits de taverne en réserve et récoltés depuis le début
+var research := {}
+## recherches en cours, une par monnaie : "heros" (récits) et "or" -> {id, t : temps écoulé, len : durée totale}
+var studies := {}
+var tales := 0
+var tales_total := 0
+## récits peu communs : exploits du donjon racontés à la taverne par les héros de classe 1
+var rare := 0
+var rare_total := 0
+## réputation par classe (0 à 100) : pèse sur la classe des héros qui arrivent
+var crep := {}
+## récolte à la main en cours : {k : sorte de gisement, p : point cliqué, t : avancement en secondes} (vide sinon)
+var harvest := {}
+## unités récoltées à la main depuis le début (pour le bilan)
+var harvested := {}
+## vrai dès qu'un premier héros débutant est entré en ville : ouvre les chaînes des classes
+var first_hero := false
 var faction := ""
 var scene_t := 3.0
 var brawl_t := 25.0
 var job_t := 0.0
 var muted := false
 var cave: Cave
+var city: City
 var herald = null
 var scenes: Array = []
+## flâneries lancées (lac, pré) et saynètes au grand air, pour le bilan de --autotest
+var outings := {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}
 var brawls: Array = []
 var anims: Array = []
 var timers: Array = []
-var road_warn := 0
 var wall_warn := 0
 
 func _init() -> void:
+	# police de repli pour ★ ☆ ✓ → : sans elle, Godot parcourt toutes les polices du système
+	# à chaque texte concerné (30 ms par caractère, sensible à l'arrivée d'un Héros de Renom)
+	var sym := SystemFont.new()
+	sym.font_names = PackedStringArray(["DejaVu Sans", "Noto Sans Symbols2", "Segoe UI Symbol"])
+	sym.font_weight = 800
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Nunito", "Nunito Sans", "Ubuntu", "DejaVu Sans", "Sans-Serif"])
 	f.font_weight = 800
+	f.fallbacks = [sym]
 	ui_font = f
-	var r := SystemFont.new()
-	r.font_names = f.font_names
-	r.font_weight = 600
-	ui_font_reg = r
-	var t := SystemFont.new()
-	t.font_names = PackedStringArray(["Grenze Gotisch", "UnifrakturCook", "URW Chancery L", "Z003", "DejaVu Serif", "Serif"])
-	t.font_weight = 800
-	t.fallbacks = [f]
-	title_font = t
 
 ## Remet tout l'état à zéro (nouvelle partie).
 func reset() -> void:
 	built = {}
-	beer = D.START_BEER; food = D.START_FOOD; food_t = 0.0; overview = false
-	gold = 100; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; wave = 0; waves_won = 0
+	beer = D.START_BEER; food = D.START_FOOD; food_t = 0.0; pay_t = 0.0; strike = false; overview = false
+	dry_t = 0.0; arena_t = 0.0; fronde = {}
+	gold = D.START_GOLD; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; wave = 0; waves_won = 0
 	countdown = -1.0; over = false; started = false; speed = 1
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
 	selected = []; focus = null; build_mode = ""; spawn_t = 3.0
-	wood_warned = false; iron_warned = false; faction = ""
+	shop_warned = {}; research = {}; studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
+	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0
-	herald = null; scenes = []; brawls = []; anims = []; timers = []
+	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
 	ROADS = {}; NET = {}
+	city = City.new()
 	Lbl.all = []
 	Fx.smokes = []
 	Fx.sparks = []
 	ghost = null
+	dep_marks = null
 	painting = false
 
 ## ----------------------------------------------------------- animations et minuteries
@@ -163,8 +192,20 @@ func room_b(id: String, n: int, p: Vector3):
 	var best = null
 	var bd := 1e9
 	for b in buildings:
-		if b.id == id and b.is_open() and b.has_room(n):
+		if b.id == id and b.is_open() and b.line.is_empty() and b.has_room(n):
 			var d := U.fdist(b.pos, p)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+## Bâtiment ouvert dont la file d'attente peut accueillir n clients de plus : le moins encombré et le plus proche.
+func line_b(id: String, n: int, p: Vector3):
+	var best = null
+	var bd := 1e9
+	for b in buildings:
+		if b.id == id and b.is_open() and b.line_count() + n <= D.LINE_MAX:
+			var d: float = U.fdist(b.pos, p) + b.line_count() * 4
 			if d < bd:
 				bd = d
 				best = b
@@ -213,26 +254,25 @@ func nearest_defender(p: Vector3, r: float):
 			best = x
 	return best
 
-func adv_cap() -> int:
-	return 8 + int(rep / 5)
-
 ## ----------------------------------------------------------- or et messages
-func add_gold(n: int, p = null, add_threat: bool = true) -> void:
+func add_gold(n: int, p = null, add_threat: bool = true, src: String = "?") -> void:
 	gold += n
 	earned += n
+	income[src] = income.get(src, 0) + n
 	if add_threat and calm <= 0:
 		threat = minf(100, threat + n * 0.12)
 	if p != null:
 		Lbl.float_text(p, "+%d" % n)
 		Fx.coins(p + Vector3(0, -0.4, 0), ceili(n / 3.0))
-	Fx.sfx("coin")
+	Fx.sfx("coin", p)
 	if hud: hud.bump_gold()
 
-func spend(n: int) -> bool:
+func spend(n: int, src: String = "?") -> bool:
 	if gold < n:
 		message("Pas assez d'or. Les aventuriers ne vont pas se plumer tout seuls.")
 		return false
 	gold -= n
+	outgo[src] = outgo.get(src, 0) + n
 	if hud: hud.bump_gold()
 	return true
 
@@ -254,138 +294,778 @@ func pick_race() -> String:
 			return k
 	return "humain"
 
+## Premier objet d'une classe : elle est attirée, et son premier représentant fait une entrée remarquée (class_herald).
 func unlock_class(c: String) -> void:
 	var C: Dictionary = D.CLASSES[c]
 	unlocked[c] = true
-	hud.reward("Nouvelle classe : %s !" % C.n, [[C.why[0], C.why[1]], ["Des %ss arrivent" % C.n.to_lower(), "niveau 1 et plus"], ["Bonus de classe", C.bonus], ["Affinité", C.aff]], 6.5)
-	Fx.sfx("horn")
+	crep[c] = maxf(crep[c], D.CREP_START)
+	var lines := [[C.why[0], C.why[1]], ["Des %ss arrivent" % C.n.to_lower(), "niveau 1 et plus"], ["Bonus de classe", C.bonus]]
+	var w: String = D.RESEARCH[c].get("wep", "")
+	if w != "":
+		lines.append(["Ils achètent", "%s, %d or pièce" % [D.WEAPONS[w].n.to_lower(), D.WEAPONS[w].p]])
+	if D.CLASS_TALE.has(c):
+		lines.append(["Leurs exploits au donjon", "des récits peu communs"])
+	lines.append(["Réputation des %ss" % C.n.to_lower(), "gardez des objets en rayon"])
+	if hud: hud.reward("Nouvelle classe : %s !" % C.n, lines, 7.0, c)
+	Fx.sfx("fanfare")
 	message("Le bouche-à-oreille fonctionne : %s prennent la route de votre ville." % C.msg, 5)
 
-func spawn_adventurer(force_n: int = 0, force_cls: String = "") -> void:
-	var room := adv_cap() - advs.size()
-	if room <= 0 and not force_n:
+## Réputation d'une classe : objets fabriqués (+), rayons vides (−). Plus elle est haute, plus la classe vient.
+func class_rep(c: String, d: float, p = null) -> void:
+	if not crep.has(c):
 		return
+	var old: float = crep[c]
+	crep[c] = clampf(old + d, 0, 100)
+	if p != null and int(old / 10) != int(crep[c] / 10):
+		Lbl.float_text(p + Vector3(0, 4.2, 0), "%s réputation des %ss" % ["▲" if d > 0 else "▼", D.CLASSES[c].n.to_lower()], "lvl" if d > 0 else "")
+
+## Un héros de classe 1 rentre vainqueur : il a un exploit à raconter ; à la taverne, il devient un récit peu commun.
+func add_rare(p: Vector3, who: String = "") -> void:
+	rare += 1
+	rare_total += 1
+	Lbl.float_text(p + Vector3(0, 3.4, 0), "+1 récit peu commun", "lvl")
+	Fx.sfx("research", p)
+	if hud: hud.bump_tales()
+	if rare_total == 1:
+		message("Premier récit peu commun : %s raconte son exploit au donjon ! Ces récits débloquent la mine, le bûcheron, le donjon et la suite de l'arbre (T)." % (who if who != "" else "un héros"), 8)
+
+## Premier héros d'une nouvelle classe : annoncé dès son départ, fêté à son entrée en ville (herald_entry).
+func class_herald(a) -> void:
+	a.set_meta("herald", true)
+	message("Un premier %s est en route ! Il entrera en ville d'un instant à l'autre." % D.CLASSES[a.cls].n.to_lower(), 5)
+
+## Entrée remarquée : la caméra le cadre, il se présente, la ville l'acclame.
+func herald_entry(a) -> void:
+	a.remove_meta("herald")
+	a.bub.alt_only = false
+	a.say(U.pick({"guerrier": ["Il paraît qu'on forge des épées, ici ?", "Une épée, une bière, un donjon. Dans cet ordre."],
+		"ranger": ["On m'a parlé d'arcs. Et de bière.", "Je viens pour l'archerie. Je reste pour la terrasse."],
+		"magicien": ["Une baguette ? Ici ? Enfin la civilisation !", "Je sens de la mandragore. Bon signe."],
+		"clerc": ["Un temple ! Les blessés seront bien gardés.", "Paix sur cette ville, et sur sa bière."]}.get(a.cls, ["Me voilà !"])), 5, "win")
+	if main != null:
+		main.show_place(a.g.position)
+	set_focus(a)
+	for i in 10:
+		Fx.spark(a.g.position + Vector3(U.rnd(-1, 1), 1.5, U.rnd(-1, 1)))
+	Fx.sfx("fanfare", a.g.position)
+	message("%s, premier %s de la ville, fait son entrée !" % [a.name, D.CLASSES[a.cls].n.to_lower()], 5)
+	_cheer(a.g.position, 30.0, 4)
+	for b in advs:
+		if b != a and b.g.visible and U.fdist(b.g.position, a.g.position) < 22 and randf() < 0.5:
+			b.say(U.pick(["Hourra !", "Un vrai %s !" % D.CLASSES[a.cls].n.to_lower(), "Enfin du sérieux !", "Bienvenue !"]), 2.5, "win")
+	later(8.0, func():
+		if is_instance_valid(a.g):
+			a.bub.alt_only = true)
+
+## ----------------------------------------------------------- récolte à la main
+## Gisement récoltable sous ce point (sorte de D.HARVEST), ou {} s'il n'y en a pas.
+func harvest_spot(p: Vector3) -> Dictionary:
+	for g in U.DEPOSITS:
+		if D.HARVEST.has(g.k) and Vector2(p.x - g.c.x, p.z - g.c.z).length() < g.r + 1.0:
+			return g
+	return {}
+
+## Recherche qui permet de récolter cette sorte à la main.
+func harvest_research(k: String) -> String:
+	for r in D.RESEARCH:
+		if D.RESEARCH[r].get("harvest", "") == k:
+			return r
+	return ""
+
+## Bâtiment le plus proche qui reçoit la récolte (fini, avec de la place), ou null.
+func harvest_target(k: String, p: Vector3):
+	var best = null
+	for b in buildings:
+		if b.id == D.HARVEST[k].to and b.build_k >= 1 and b.inp < b.cap("inp") and (best == null or U.fdist(b.pos, p) < U.fdist(best.pos, p)):
+			best = b
+	return best
+
+## Clic gauche sur un gisement : commence la récolte (vrai si le clic est pris).
+func start_harvest(p: Vector3) -> bool:
+	var g := harvest_spot(p)
+	if g.is_empty():
+		return false
+	var H: Dictionary = D.HARVEST[g.k]
+	var r := harvest_research(g.k)
+	if r != "" and not research.has(r):
+		message("%s : la recherche « %s » apprendra à vos habitants quoi en faire (T)." % [U.cap(D.DEPOSIT_N[g.k]), D.RESEARCH[r].n], 4)
+		return true
+	if harvest_target(g.k, p) == null:
+		message("Bâtissez d'abord une %s qui a de la place : la récolte y est portée." % D.B[H.to].name.to_lower() if find_b(H.to) == null else "%s pleine : attendez qu'elle consomme son stock." % D.B[H.to].name, 4)
+		return true
+	harvest = {"k": g.k, "p": Vector3(p.x, U.height_at(p.x, p.z), p.z), "t": 0.0, "spark": 0.0}
+	return true
+
+func stop_harvest() -> void:
+	harvest = {}
+
+## Avancement de la récolte : une unité par D.HARVEST.sec, portée tout de suite au bâtiment qui la transforme.
+func step_harvest(dt: float) -> void:
+	if harvest.is_empty():
+		return
+	var H: Dictionary = D.HARVEST[harvest.k]
+	harvest.t += dt
+	harvest.spark -= dt
+	if harvest.spark <= 0:
+		harvest.spark = 0.25
+		Fx.spark(harvest.p + Vector3(U.rnd(-0.6, 0.6), 0.6, U.rnd(-0.6, 0.6)))
+	if harvest.t < H.sec:
+		return
+	harvest.t = 0
+	var b = harvest_target(harvest.k, harvest.p)
+	if b == null:
+		message("%s pleine : la récolte attendra." % D.B[H.to].name, 3)
+		stop_harvest()
+		return
+	b.inp += 1
+	b.draw_stock()
+	Fx.sfx(H.sfx, harvest.p)
+	Lbl.float_text(harvest.p + Vector3(0, 2.2, 0), H.txt, "w")
+	Lbl.float_text(b.pos + Vector3(0, 3.6, 0), H.txt, "g")
+	harvested[harvest.k] = harvested.get(harvest.k, 0) + 1
+
+## Part de la récolte en cours (0 à 1), -1 sans récolte.
+func harvest_k() -> float:
+	return clampf(harvest.t / D.HARVEST[harvest.k].sec, 0, 1) if not harvest.is_empty() else -1.0
+
+## ----------------------------------------------------------- recherche
+func has_research(id: String) -> bool:
+	return research.has(id)
+
+## Rang d'une recherche répétable (0 : jamais faite).
+func research_rank(id: String) -> int:
+	var v = research.get(id, 0)
+	return 1 if v is bool else int(v)
+
+## Déjà au maximum ? (une recherche répétable ne l'est jamais)
+func research_done(id: String) -> bool:
+	return research.has(id) and not D.RESEARCH[id].get("repeat", false)
+
+## Prix en récits ordinaires (research_rare : en récits peu communs) ; une recherche répétable double à chaque rang.
+func research_cost(id: String) -> int:
+	return _rank_k(id, D.RESEARCH[id].get("cost", 0))
+
+func research_rare(id: String) -> int:
+	return _rank_k(id, D.RESEARCH[id].get("rare", 0))
+
+func _rank_k(id: String, n: int) -> int:
+	return n * (1 << mini(research_rank(id), 30)) if D.RESEARCH[id].get("repeat", false) else n
+
+## Prix lisible : « 15 récits + 2 peu communs ».
+func price_text(o: int, r: int) -> String:
+	var t: Array = []
+	if o > 0:
+		t.append("%d récit%s" % [o, "s" if o > 1 else ""])
+	if r > 0:
+		t.append("%d peu commun%s" % [r, "s" if r > 1 else ""])
+	return " + ".join(t) if t.size() else "gratuit"
+
+## Pourquoi la recherche est bloquée (vide si ses conditions sont remplies, prix mis à part).
+func research_lock(id: String) -> String:
+	if is_studying(id):
+		return "Recherche en cours…"
+	for r in D.RESEARCH[id].req:
+		if not research.has(r):
+			return "Recherche requise : %s" % D.RESEARCH[r].n
+	if D.HERO_CHAINS.has(id) and not first_hero:
+		return "Attirez un premier héros en ville"
+	var busy := studying(study_slot(id))
+	if busy != "":
+		return "Une recherche est déjà en cours : %s" % D.RESEARCH[busy].n
+	return ""
+
+func research_afford(id: String) -> bool:
+	return tales >= research_cost(id) and rare >= research_rare(id)
+
+func can_research(id: String) -> bool:
+	return not research_done(id) and research_lock(id) == "" and research_afford(id)
+
+func do_research(id: String, instant := false) -> bool:
+	if research_done(id):
+		return false
+	var lock := research_lock(id)
+	if lock != "":
+		message(lock + ".")
+		return false
+	var R: Dictionary = D.RESEARCH[id]
+	var cost := research_cost(id)
+	var rc := research_rare(id)
+	if tales < cost or rare < rc:
+		var miss: Array = []
+		if tales < cost:
+			miss.append("%d récit%s ordinaire%s (racontés en terrasse)" % [cost - tales, "s" if cost - tales > 1 else "", "s" if cost - tales > 1 else ""])
+		if rare < rc:
+			miss.append("%d récit%s peu commun%s (exploits du donjon des guerriers et rangers)" % [rc - rare, "s" if rc - rare > 1 else "", "s" if rc - rare > 1 else ""])
+		message("Il manque " + " et ".join(miss) + ".")
+		return false
+	tales -= cost
+	rare -= rc
+	if hud: hud.bump_tales()
+	if not instant:
+		var slot := study_slot(id)
+		var dur: float = cost * D.RESEARCH_SEC + rc * D.RESEARCH_RARE_SEC
+		studies[slot] = {"id": id, "t": 0.0, "len": maxf(dur, D.RESEARCH_MIN)}
+		message("Recherche lancée : %s. %s (%d s)" % [R.n, "Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…", ceili(studies[slot].len)], 5)
+		if hud:
+			hud.render_tree()
+			hud.render_study()
+		return true
+	finish_research(id)
+	return true
+
+## File de recherche : une pour la branche Héros, une pour la Ville et le Donjon ("or", nom historique).
+func study_slot(id: String) -> String:
+	return "heros" if D.RESEARCH[id].branch == "heros" else "or"
+
+## Recherche en cours dans cette file ("" si aucune).
+func studying(slot: String) -> String:
+	return studies[slot].id if studies.has(slot) else ""
+
+func is_studying(id: String) -> bool:
+	return studying(study_slot(id)) == id
+
+## Avancement (0 à 1) et secondes restantes d'une file.
+func study_k(slot: String) -> float:
+	return clampf(studies[slot].t / studies[slot].len, 0, 1) if studies.has(slot) else 0.0
+
+func study_left(slot: String) -> int:
+	return ceili(studies[slot].len - studies[slot].t) if studies.has(slot) else 0
+
+func step_study(dt: float) -> void:
+	if studies.is_empty():
+		return
+	for slot in studies.keys():
+		studies[slot].t += dt * Meteo.study_k(slot)
+		if studies[slot].t >= studies[slot].len:
+			var id: String = studies[slot].id
+			studies.erase(slot)
+			finish_research(id, true)
+	if hud:
+		hud.render_study()
+
+## Recherche acquise : applique ses effets.
+## announce : bannière de fin (recherche menée à son terme, pas les déblocages immédiats des tests).
+func finish_research(id: String, announce := false) -> void:
+	var R: Dictionary = D.RESEARCH[id]
+	research[id] = research_rank(id) + 1 if R.get("repeat", false) else true
+	Fx.sfx("research")
+	var names: Array = R.ids.filter(func(b): return D.B.has(b)).map(func(b): return D.B[b].name)
+	if id == "agrandir":
+		message("Niveaux agrandis (rang %d) : chaque accès au donjon a désormais %d fois plus de places." % [research_rank(id), 1 << research_rank(id)], 6)
+		for b in buildings:
+			if b.floor_i > 0:
+				b.draw_stock()
+	elif R.branch == "donjon":
+		var fi := D.floor_of(R.ids[0])
+		message("Accès débloqué : niveau %d, %s. À bâtir : %s." % [fi + 1, D.FLOORS[fi].n, ", ".join(names)], 6)
+	else:
+		message("Recherche terminée : %s.%s" % [R.n, (" Débloqué : %s." % ", ".join(names)) if names.size() else ""], 6)
+	if id == "transport":
+		spawn_haulers()
+	if hud:
+		hud.render_build()
+		hud.render_tree()
+		hud.on_research_done(id)
+		if announce:
+			var bl: Array = R.ids.filter(func(x): return D.B.has(x))
+			var title := "Accès débloqué : niveau %d" % (D.floor_of(R.ids[0]) + 1) if R.branch == "donjon" and bl.size() else "Recherche terminée : %s" % R.n
+			hud.reward(title, research_lines(id, names), 8.0, bl if bl.size() else R.get("icons", []), bl)
+			Fx.sfx("fanfare")
+
+## Lignes de la bannière de fin de recherche : ce qu'elle apporte, chiffres à l'appui.
+func research_lines(id: String, names: Array) -> Array:
+	var R: Dictionary = D.RESEARCH[id]
+	var lines := []
+	if R.branch == "donjon" and R.ids.size():
+		var fi := D.floor_of(R.ids[0])
+		var F: Dictionary = D.FLOORS[fi]
+		lines.append(["Niveau %d" % (fi + 1), F.n])
+		lines.append(["Monstres", "niveau %d et plus" % F.base])
+		lines.append(["Places par accès", str(D.ROOM.get(R.ids[0], 5))])
+		lines.append(["Butin des héros", "×%.1f par rapport au niveau 1" % (F.loot * F.base / (D.FLOORS[0].loot * D.FLOORS[0].base))])
+		lines.append(["À bâtir", ", ".join(names)])
+	else:
+		for b in R.ids:
+			var ln := building_promise(b)
+			if ln.size():
+				lines.append(ln)
+	if R.has("item"):
+		var w: Dictionary = D.WEAPONS[R.wep]
+		lines.append(["Objet fabriqué", "%s, vendu %d or" % [R.item, w.p]])
+		lines.append(["Le premier fabriqué attire", "les %ss" % R.n.to_lower()])
+	if R.has("harvest"):
+		lines.append(["En attendant la récolte automatique", "clic maintenu sur %s" % D.DEPOSIT_N[R.harvest]])
+	if D.CLASS_TALE.has(id):
+		lines.append(["Leurs exploits au donjon", "des récits peu communs"])
+	match id:
+		"base":
+			lines.append(["Héros débutants", "en route"])
+		"mine", "bucheron":
+			lines.append(["Récolte à la main", "plus nécessaire"])
+		"agrandir":
+			lines.append(["Places par accès", "×%d" % (1 << research_rank(id))])
+		"arsenal":
+			lines.append(["La forge vend aussi", "haches, masses, lances, boucliers"])
+		"transport":
+			lines.append(["Transporteurs", "+3, à leur poste tout de suite"])
+	return lines
+
+## « 2 minerais », « 1 lingot », « 3 bâtons étranges ».
+func _n_of(n: int, w: String) -> String:
+	if n < 2:
+		return "%d %s" % [n, w]
+	return "%d %s" % [n, " ".join(Array(w.split(" ")).map(func(x): return x if x.ends_with("s") or x.ends_with("x") else x + "s"))]
+
+## Promesse chiffrée d'un bâtiment : ce qu'il produit, ou ce qu'il rapporte.
+func building_promise(b: String) -> Array:
+	if not D.B.has(b):
+		return ["Gardes", "%d or l'engagement, %d par poste" % [D.GUARD_COST, 4]] if b == "garde" else []
+	var nm: String = D.B[b].name
+	if D.GATHER.has(b):
+		return [nm, "%s toutes les %d s" % [D.GATHER[b][1], D.GATHER[b][0]]]
+	if D.TRANSFORM.has(b):
+		var t: Array = D.TRANSFORM[b]
+		var i: String = Building.STOCK_NAMES.inp.get(b, "?").to_lower().trim_suffix("s")
+		var o: String = String(t[3]).trim_prefix("+1 ")
+		return [nm, "%s → %s en %d s" % [_n_of(t[0], i), _n_of(t[1], o), t[2]]]
+	var pr: int = D.B[b].get("price", 0)
+	if D.ROOM.has(b) and pr > 0:
+		return [nm, "%d places, %d or par client" % [D.ROOM[b], pr]]
+	if D.ROOM.has(b):
+		return [nm, "%d places" % D.ROOM[b]]
+	if pr > 0:
+		return [nm, "%d or par client" % pr]
+	if b == "ferme":
+		return [nm, "+%d vivres toutes les 30 s" % D.FARM_FOOD]
+	return [nm, "à bâtir"]
+
+## Bâtiment débloqué par la recherche ? (route et démolition sont toujours disponibles)
+func bld_known(id: String) -> bool:
+	var r := D.research_of(id)
+	return r == "" or research.has(r)
+
+## Armes que la ville sait (ou saura) fabriquer ; sans « Arsenal varié », la forge se limite à l'épée.
+func weapons_known(shop: String = "") -> Array:
+	return D.WEAPONS.keys().filter(func(w):
+		return (shop == "" or D.WEAPONS[w].shop == shop) and (w == "epee" or D.WEAPONS[w].shop != "forgeron" or research.has("arsenal")))
+
+func add_tale(p: Vector3) -> void:
+	tales += 1
+	tales_total += 1
+	Lbl.float_text(p + Vector3(0, 3.4, 0), "+1 récit", "lvl")
+	if hud: hud.bump_tales()
+	if tales_total == 1:
+		message("Un récit de taverne ! Les histoires partagées en terrasse font avancer la branche Héros (touche T).", 7)
+
+func hero_entered(a) -> void:
+	if a.has_meta("herald"):
+		herald_entry(a)
+	if first_hero or a.cls != "apprenti":
+		return
+	first_hero = true
+	message("%s est votre premier héros ! Les chaînes Guerrier et Ranger sont accessibles dans l'arbre (T) ; le Magicien et le Prêtre viendront avec les récits peu communs." % a.name, 7)
+	if hud: hud.render_tree()
+
+## Un atelier vient de fabriquer un objet : le tout premier attire la classe de héros.
+func item_crafted(cls: String, p = null) -> void:
+	class_rep(cls, D.CREP_CRAFT, p)
+	if not unlocked[cls]:
+		unlock_class(cls)
+		if taverne() != null:
+			later(4.0, func():
+				spawn_adventurer(1, cls)
+				class_herald(advs[advs.size() - 1]))
+
+## Aucun plafond d'aventuriers : seuls le rythme des arrivées (réputation) et les départs régulent la foule.
+func spawn_adventurer(force_n: int = 0, force_cls: String = "") -> void:
 	var base := cave.rating()
 	var lvl0 := clampi(base + U.rndi(-1, 1), 1, 10)
 	var n := force_n
 	if n == 0:
-		n = mini(room, U.rndi(2, 5)) if (room >= 2 and randf() < 0.45) else 1
+		n = U.rndi(2, 5) if randf() < 0.45 else 1
 	var ms := []
 	for i in n:
-		var opts := ["apprenti", "apprenti"]
+		# débutants : poids 2 ; classes attirées : leur réputation (D.CREP_W points par unité de poids)
+		var ws := {"apprenti": 2.0}
 		for k in ["ranger", "guerrier", "magicien", "clerc"]:
 			if unlocked[k]:
-				opts.append_array([k, k])
-		var cls: String = force_cls if force_cls != "" else (U.pick(opts) if opts.size() > 2 else "apprenti")
+				ws[k] = crep[k] / D.CREP_W + Meteo.cls_extra(k)
+		var cls: String = force_cls if force_cls != "" else _pick_w(ws)
 		var lvl: int
 		if cls == "apprenti":
-			lvl = clampi(lvl0 - 1 - (U.rndi(0, 1) if i else 0), 0, 10)
+			lvl = 0  # les débutants arrivent toujours niveau 0
 		else:
 			lvl = clampi(lvl0 + (U.rndi(-1, 0) if i else 0), 1, 10)
-		var ren := randf() < 0.01 or force_renown
-		var pur := 15 + lvl * lvl * 10 + U.rndi(0, 15) + (25 if cls != "apprenti" else 0)
+		var ren := randf() < 0.01 * Meteo.renown_k() or force_renown
+		var pur := 15 + lvl * lvl * 10 + U.rndi(0, 15) + (25 if cls != "apprenti" else 20)
 		if ren:
 			lvl = mini(lvl0 + 5 + U.rndi(0, 2), 15)
 			pur = (15 + lvl * lvl * 10) * 3
 		var a := Adventurer.new(lvl, pur, U.SPAWN + Party.OFF[i % 5], cls, ren)
 		if ren:
+			city.renown = {"race": a.race, "name": a.name.replace("★", "").strip_edges()}
 			a.say("Inclinez-vous : %s est en ville !" % a.name, 4, "win")
 			message("Un Héros de Renom arrive : %s (niveau %d, bourse bien garnie) !" % [a.name, lvl], 6)
-			Fx.sfx("horn")
+			Fx.sfx("fanfare")
 		advs.append(a)
+		city.arrivals += 1
 		ms.append(a)
 	if n > 1:
 		Party.new(ms)
+
+func _pick_w(ws: Dictionary) -> String:
+	var tot := 0.0
+	for k in ws:
+		tot += ws[k]
+	var x := randf() * tot
+	for k in ws:
+		x -= ws[k]
+		if x <= 0:
+			return k
+	return "apprenti"
 
 func remove_adv(a) -> void:
 	if a.party != null:
 		a.party.remove(a)
 	rep = clampf(rep + (a.sat - 50) / 15.0, 0, 100)
+	city.left(a.left_why if a.left_why != "" else ("mecontent" if a.sat < 30 else "comble"))
 	advs.erase(a)
 	a.g.queue_free()
 	if focus == a:
 		set_focus(null)
 
-## ----------------------------------------------------------- habitants
-func add_villager(nm: String, tunic: int, p: Vector3, intro: String, from = null) -> Villager:
-	var v := Villager.new(nm, tunic, p, intro, from)
-	vills.append(v)
-	assign_homes()
-	return v
-
-func assign_homes() -> void:
-	for v in vills:
-		if v.home != null:
-			continue
-		for h in buildings:
-			if h.id == "maison" and h.connected and h.res.size() < h.res_cap():
-				v.home = h
-				h.res.append(v)
-				h.draw_stock()
-				if v.state != "sleep":
-					v.say("Enfin un toit !", 2.5)
-				break
-
-func _closest(list: Array, p: Vector3):
-	var best = null
-	var bd := 1e9
-	for v in list:
-		var d := U.fdist(v.g.position, p)
-		if d < bd:
-			bd = d
-			best = v
+## ----------------------------------------------------------- accès au donjon
+## Accès qui convient le mieux à un héros ou à une compagnie : défi à sa mesure, classe à l'aise, trajet et file courts.
+## can_line : accepte de faire la queue ; fuzz : part de caprice (0 pour un simple pronostic).
+## Renvoie {f: niveau, b: bâtiment d'accès (null : par la grotte)}
+func pick_access(ms: Array, can_line: bool = true, fuzz: float = 0.3) -> Dictionary:
+	var best := {"f": 0, "b": null}
+	var bs := -1e9
+	var n := ms.size()
+	var lv := 0.0
+	for m in ms:
+		lv += float(m.level) / n
+	var opts := [best]
+	for b in buildings:
+		if b.floor_i > 0 and b.is_open() and n <= b.room() and cave.floors[b.floor_i].on and not access_refuses(b, ms):
+			# « NE PAS TIRER » : une part des héros lit le panneau (pas dans un simple pronostic)
+			if fuzz > 0 and randf() < D.acc(b.id, "shy", 0.0):
+				continue
+			opts.append({"f": b.floor_i, "b": b})
+	for o in opts:
+		var K: Dictionary = D.FLOORS[o.f]
+		var s := 0.0
+		if o.b != null:
+			var waiting: int = o.b.line_count()
+			if waiting > 0 or not o.b.has_room(n):
+				if not can_line or waiting + n > D.LINE_MAX:
+					continue
+				s -= 0.15 + 0.06 * waiting
+		var ch: Dictionary = cave.chance_at(ms, o.f, access_bonus(o.b, ms))
+		s += 0.0 if ch.empty else 1.0 - absf(ch.chance - 0.65) * 1.5
+		# un vétéran s'ennuie en haut, un débutant ne descend pas tout en bas
+		s -= 0.1 * maxf(0, lv - K.base - 2) + 0.2 * maxf(0, K.base - lv - 2)
+		if K.has("cls"):
+			s += 0.4 * ms.filter(func(m): return m.cls == K.cls).size() / n
+		s -= U.fdist(ms[0].g.position, o.b.door() if o.b != null else cave.entrance) / 300.0
+		s += randf() * fuzz
+		if s > bs:
+			bs = s
+			best = o
 	return best
 
+## ----------------------------------------------------------- types d'accès (D.KINDS, D.ACCESS)
+## Réussite ajoutée par l'entrée : son type, plus un bonus de classe ou de race.
+func access_bonus(b, ms: Array) -> float:
+	if b == null or not D.ACCESS.has(b.id) or ms.is_empty():
+		return 0.0
+	var s: float = D.acc(b.id, "pts", 0.0)
+	var n := float(ms.size())
+	var c = D.acc(b.id, "cls")
+	if c != null:
+		s += D.acc(b.id, "cls_pts", 0.0) * ms.filter(func(m): return m.cls == c).size() / n
+	var r = D.acc(b.id, "race")
+	if r != null:
+		s += D.acc(b.id, "race_pts", 0.0) * ms.filter(func(m): return m.race == r).size() / n
+	return s
+
+## L'entrée refuse ce héros ou cette compagnie : trop faible pour sauter, ou tenue incorrecte.
+func access_refuses(b, ms: Array) -> bool:
+	var base: int = D.FLOORS[b.floor_i].base
+	if D.acc(b.id, "min_lv", false) and ms.any(func(m): return m.level < base):
+		return true
+	return D.acc(b.id, "dress", false) and ms.any(func(m): return m.naked)
+
+## Durée d'une visite au donjon selon l'entrée.
+func access_stay(b) -> float:
+	return D.acc(b.id, "stay", 1.0) if b != null and b.floor_i > 0 else 1.0
+
+## Un héros franchit l'entrée : entretien, péage, frisson, effets propres.
+func access_enter(b, a) -> void:
+	if not D.ACCESS.has(b.id):
+		return
+	var top: Vector3 = b.pos + Vector3(0, 3.4, 0.6)
+	var fee: int = D.acc(b.id, "fee", 0)
+	if fee > 0 and gold >= fee:
+		gold -= fee
+		outgo["entretien"] = outgo.get("entretien", 0) + fee
+		Lbl.float_text(top, "-%d or" % fee, "r")
+		if hud: hud.bump_gold()
+	var toll: int = D.acc(b.id, "toll", 0)
+	if toll > 0 and a.purse >= toll:
+		a.purse -= toll
+		add_gold(toll, top, false, "donjon")
+	var md: float = D.acc(b.id, "mood", 0.0)
+	if md != 0:
+		a.mood(md, "frisson" if md > 0 else "soupe")
+	var xc = D.acc(b.id, "xp_cls")
+	if xc != null and a.cls == xc:
+		a.gain_xp(1)
+	var now := Time.get_ticks_msec() / 1000.0
+	if D.acc(b.id, "cheer", 0) > 0 and now - float(b.get_meta("cheer_t", -99.0)) > 6.0:
+		b.set_meta("cheer_t", now)
+		Lbl.float_text(top, "Plouf !")
+		_cheer(b.door(), 12.0, D.acc(b.id, "cheer", 0))
+	var every: int = D.acc(b.id, "tales", 0)
+	if every > 0:
+		var nj: int = b.get_meta("jumps", 0) + 1
+		b.set_meta("jumps", nj)
+		if nj % every == 0:
+			tales += 1
+			tales_total += 1
+			Lbl.float_text(top, "+1 récit", "g")
+			if hud: hud.render_build()
+	var ore: int = D.acc(b.id, "ore", 0)
+	if ore > 0:
+		var fd = null
+		for x in buildings:
+			if x.id == "fonderie" and x.is_open() and x.inp < x.cap("inp") and (fd == null or U.fdist(x.pos, b.pos) < U.fdist(fd.pos, b.pos)):
+				fd = x
+		if fd != null:
+			fd.inp = mini(fd.cap("inp"), fd.inp + ore)
+			fd.draw_stock()
+			Lbl.float_text(fd.pos + Vector3(0, 3.4, 0.6), "+%d minerais" % ore, "g")
+
+## Issue d'une expédition passée par l'entrée b : butin, retraite, XP en plus, effets à la sortie.
+func access_result(b, ms: Array, r: Dictionary) -> Dictionary:
+	if b == null or not D.ACCESS.has(b.id):
+		return r
+	r = r.duplicate()
+	r.xp = D.acc(b.id, "xp", 0.0)
+	if r.win:
+		r.loot = ceili(r.loot * D.acc(b.id, "loot", 1.0))
+		if D.acc(b.id, "bell", 0) > 0:
+			Lbl.float_text(b.pos + Vector3(0, 4.0, 0.6), "Dong !")
+			_cheer(b.door(), 20.0, D.acc(b.id, "bell", 0))
+	else:
+		r.safe = D.acc(b.id, "safe", false) or randf() < D.acc(b.id, "retreat", 0.0)
+		var to = D.acc(b.id, "lost_to")
+		if to != null:
+			var tb = open_b(to)
+			if tb != null:
+				r.to = tb.door()
+	return r
+
+## Satisfaction offerte aux héros proches (cloche, plongeon).
+func _cheer(p: Vector3, rad: float, n: float) -> void:
+	for a in advs:
+		if a.g.visible and U.fdist(a.g.position, p) < rad:
+			a.mood(n, "spectacle")
+
+## ----------------------------------------------------------- habitants
+func add_villager(nm: String, tunic: int, p: Vector3, intro: String, from = null, magic: bool = false) -> Villager:
+	var v := Villager.new(nm, tunic, p, intro, from, magic)
+	vills.append(v)
+	return v
+
+func remove_villager(v) -> void:
+	v.release()
+	if v.brk != null and buildings.has(v.brk):
+		v.brk.guests.erase(v)
+		v.brk.draw_stock()
+	if v.scene != null:
+		for sc in scenes:
+			if sc.actors.has(v):
+				sc.i = sc.lines.size()
+				sc.t = 0.0
+	vills.erase(v)
+	if focus == v:
+		set_focus(null)
+	Fx.puff(v.g.position, "", 0xe8d8b8, 5)
+	v.g.queue_free()
+
+## Moral à zéro : l'habitant rend son tablier et quitte la ville. Un remplaçant reprend le poste après D.REHIRE s ;
+## un transporteur parti est remplacé par un autre cousin.
+func quit_job(v) -> void:
+	if v.gone:
+		return
+	city.quits += 1
+	v.gripe("demission")
+	var b = v.job
+	v.release()
+	if v.carry > 0:
+		v.carry = 0
+		v.show_load()
+	if v.w != null:
+		v._end_work()
+	if v.brk != null:
+		v._end_break()
+	v.gone = true
+	v.g.visible = true
+	v.state = "gone"
+	v.say(U.pick(["J'en ai assez ! Je rends mon tablier !", "Débrouillez-vous avec vos héros !", "Je retourne chez ma mère. Elle, au moins, ne vomit pas dans la rue."]), 4, "sad")
+	if b != null and buildings.has(b):
+		v.job = null
+		b.worker = null
+		b.hire_t = D.REHIRE
+		b.draw_stock()
+		Lbl.float_text(b.pos + Vector3(0, 3.8, 0), "Démission !", "r")
+		message("%s rend son tablier : %s ferme en attendant un remplaçant (%d s)." % [v.first, b.d.name, int(D.REHIRE)], 6)
+	else:
+		message("%s, transporteur, rend son tablier. Un cousin éloigné arrivera bientôt." % v.first, 5)
+		later(D.REHIRE, func():
+			if not over and has_research("transport"):
+				var p: Vector3 = taverne().door() if taverne() != null else U.SPAWN
+				add_villager("%s le Cousin éloigné" % U.pick(D.FIRST), U.pick(D.TUNICS), p, "On m'a dit qu'il y avait une place ?"))
+
+## Un habitant bousculé appelle la garde : le garde libre le plus proche (s'il y a un poste) ramasse l'ivrogne.
+func report_drunk(a, v) -> void:
+	if not a.arrestable() or find_b("poste") == null or guards.any(func(o): return o.catch == a):
+		return
+	var best = null
+	var bd := 40.0
+	for gd in guards:
+		var l := U.fdist(gd.g.position, a.g.position)
+		if gd.active() and gd.order == null and gd.tg == null and gd.catch == null and l < bd:
+			bd = l
+			best = gd
+	if best != null:
+		best.catch = a
+		v.say(U.pick(["Garde ! Par ici, un ivrogne !", "Je vous le signale, celui-là !", "GAAARDE !"]), 2.5)
+
+## ----------------------------------------------------------- Fronde des Tabliers
+## Moral moyen trop bas trop longtemps : le personnel pose les outils et manifeste devant la taverne.
+func step_fronde(dt: float) -> void:
+	if dry_t > 0: dry_t -= dt
+	if arena_t > 0: arena_t -= dt
+	if fronde.size():
+		fronde.t += dt
+		fronde.ms = fronde.ms.filter(func(v): return vills.has(v) and not v.gone)
+		if fronde.ms.is_empty():
+			fronde = {}
+			if hud: hud.render_fronde()
+		elif fronde.t > D.FRONDE_TIMEOUT:
+			end_fronde("rien")
+		return
+	var m: float = city.staff_morale()
+	var n: int = vills.filter(func(v): return not v.magic and not v.gone).size()
+	if m >= 0 and m < D.FRONDE_BELOW and n >= D.FRONDE_MIN:
+		city.low_t += dt
+	else:
+		city.low_t = 0.0
+	if city.low_t >= D.FRONDE_HOLD and city.clock >= city.fronde_cd and taverne() != null:
+		start_fronde()
+
+func start_fronde() -> void:
+	var tv = taverne()
+	if tv == null or fronde.size():
+		return
+	var ms: Array = vills.filter(func(v): return not v.magic and not v.gone)
+	if ms.is_empty():
+		return
+	var asks: Array = D.FRONDE_ASKS.filter(func(x): return x[0] != "bagarres" or find_b("arene") != null)
+	fronde = {"t": 0.0, "ms": ms, "ask": U.pick(asks), "cost": D.FRONDE_PAY * ms.size()}
+	city.frondes += 1
+	city.low_t = 0.0
+	var c: Vector3 = tv.door()
+	for i in ms.size():
+		var a := TAU * i / ms.size()
+		ms[i].join_fronde(c + Vector3(cos(a), 0, sin(a)) * (1.6 + (i % 2) * 0.9))
+	message("LA FRONDE DES TABLIERS ! %d habitants posent les outils devant la taverne. Ateliers à l'arrêt tant que vous n'avez pas répondu." % ms.size(), 8)
+	Fx.sfx("research", c)
+	if hud: hud.render_fronde()
+
+## Réponse du joueur : « payer », « ceder », « gardes » (ou « rien » : ils se lassent).
+func end_fronde(how: String) -> void:
+	if fronde.is_empty():
+		return
+	var ms: Array = fronde.ms
+	var gain := 0.0
+	match how:
+		"payer":
+			if not spend(fronde.cost, "fronde"):
+				return
+			gain = D.FRONDE_GAIN
+			message("Vous payez %d or : les tabliers rentrent au travail, ravis." % fronde.cost, 6)
+		"ceder":
+			if fronde.ask[0] == "prime" and not spend(5 * ms.size(), "fronde"):
+				return
+			gain = D.FRONDE_CEDE
+			if fronde.ask[0] == "sec":
+				dry_t = D.FRONDE_DRY
+			elif fronde.ask[0] == "bagarres":
+				arena_t = D.FRONDE_ARENA
+			message("Vous cédez : %s. Les tabliers rentrent au travail." % fronde.ask[1].to_lower(), 6)
+		"gardes":
+			if guards.is_empty():
+				return
+			message("Les gardes dispersent la Fronde. Le travail reprend… dans un silence glacial.", 6)
+		_:
+			gain = -10.0
+			message("Personne ne leur répond : les tabliers rentrent bredouilles, et le moral avec.", 6)
+	for v in ms:
+		if how == "gardes":
+			v.mood(minf(0, D.FRONDE_CRUSH - v.morale), "fronde")
+		else:
+			v.mood(gain, "fronde")
+		v.leave_fronde()
+	fronde = {}
+	city.fronde_cd = city.clock + D.FRONDE_CD
+	if hud: hud.render_fronde()
+
+## Chaque bâtiment relié à la route vient avec son employé, déjà sur le pas de la porte.
 func assign_jobs() -> void:
 	for b in buildings:
-		if not b.needs or not b.connected:
-			continue
-		if b.worker != null and (b.worker.job != b or not vills.has(b.worker)):
-			b.worker = null
-		if b.worker != null:
-			continue
-		var free := vills.filter(func(v): return v.job == null and not v.carry and v.state != "pick")
-		if free.is_empty():
-			continue
-		var v = _closest(free, b.pos)
-		v.release()
-		v.job = b
-		b.worker = v
-		if v.state != "sleep" and v.state != "toSleep":
+		if b.id == "balayeur" and b.connected and b.build_k >= 1.0:
+			# niveaux de la cabane : un balai de plus par niveau
+			b.brooms = b.brooms.filter(func(mb): return vills.has(mb))
+			while vills.has(b.worker) and b.brooms.size() < b.lv - 1:
+				b.brooms.append(_wake_broom(b))
+		if b.needs and b.connected and not vills.has(b.worker) and b.hire_t <= 0:
+			if b.id == "balayeur":
+				# pas d'employé à la cabane du balayeur : un balai enchanté s'éveille et sort tout seul
+				b.worker = _wake_broom(b)
+				b.draw_stock()
+				continue
+			var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), b.door(), "Je prends le poste à : %s !" % b.d.name)
+			v.job = b
 			v.state = "toWork"
-			v.g.visible = true
-		v.say("Je prends le poste à : %s !" % b.d.name, 2.5)
-		b.draw_stock()
-	for po in buildings.filter(func(b): return b.id == "poste" and b.guard_slots > 0 and b.is_open()):
-		var free := vills.filter(func(v): return v.job == null and not v.carry and v.state != "pick" and v.state != "sleep")
-		if free.is_empty():
-			break
-		var v = _closest(free, po.pos)
-		v.release()
-		vills.erase(v)
-		if v.home != null:
-			v.home.res.erase(v)
-			v.home.draw_stock()
-		var p: Vector3 = v.g.position
-		v.g.queue_free()
-		if focus == v:
-			set_focus(null)
-		guards.append(Guard.new(p, v.name))
-		po.guard_slots -= 1
-		po.guards_hired += 1
-		po.draw_stock()
-		message("%s s'engage dans la garde !" % v.name, 3)
+			b.worker = v
+			b.draw_stock()
 
-func vacancies() -> int:
-	var n := 0
-	for b in buildings:
-		if not b.connected:
-			continue
-		if b.needs and b.worker == null:
-			n += 1
-		if b.id == "poste":
-			n += b.guard_slots
-	return n - vills.filter(func(v): return v.job == null).size()
+func _wake_broom(b) -> Villager:
+	var mb := add_villager("%s le Balai" % U.pick(["Fridolin", "Brindille", "Balthazar", "Paillette", "Frotte-Pavé", "Plumeau", "Ramasse-Miette", "Poussière", "Escoubette"]), 0, b.door(), "Fsht ! Un balai enchanté s'éveille !", null, true)
+	mb.job = b
+	mb.state = "toWork"
+	return mb
+
+## Recherche « Transporteurs » : trois cousins du tavernier arrivent pour livrer à la place des employés.
+## Ils sortent de la taverne (ou arrivent par la route s'il n'y en a pas), pour qu'on les voie aussitôt à l'œuvre.
+func spawn_haulers() -> void:
+	var tv = taverne()
+	var p: Vector3 = tv.door() if tv != null and tv.connected else U.SPAWN
+	add_villager("Gaston le Cousin", 0x8a6a3a, p, "Salut cousin ! On porte quoi ?")
+	add_villager("Mireille la Cousine", 0x7a5a8a, p + Vector3(0.6, 0, 0), "Les transporteurs sont là !")
+	add_villager("Norbert le Petit-Cousin", 0x4a7a5a, p + Vector3(-0.6, 0, 0), "Y a à manger ?")
+	Fx.puff(p, "", 0xe8d8b8, 6)
+	message("Trois cousins du tavernier sortent de la taverne : ils livreront désormais les marchandises, les employés restent à leur poste.", 6)
+
+## Manque-t-il des transporteurs ? (un pour trois bâtiments à employé, trois au moins ; seulement après la recherche)
+func need_haulers() -> bool:
+	if not has_research("transport"):
+		return false
+	var want := maxi(3, buildings.filter(func(b): return b.needs and b.connected).size() / 3)
+	return vills.filter(func(v): return v.job == null and not v.gone).size() < want
 
 ## ----------------------------------------------------------- vagues
 func announce_wave() -> void:
@@ -401,12 +1081,17 @@ func spawn_wave() -> void:
 	var a := U.rnd(0, 6.28)
 	for i in n:
 		var ang := a + U.rnd(-0.35, 0.35)
-		var p := Vector3(2 + cos(ang) * 70, 0, sin(ang) * 70)
+		var p := Vector3(2 + cos(ang) * (U.TOWN_R + 16), 0, sin(ang) * (U.TOWN_R + 16))
 		if U.fdist(p, U.CAVE_POS) < 12:
 			p += Vector3(-8, 0, 8)
+		for t in 8:
+			if U.lake_sd(p.x, p.z) > 2.0:
+				break
+			p = p.lerp(U.TOWN_C, 0.12)
 		p.y = U.height_at(p.x, p.z)
 		enemies.append(Enemy.new(p, wave))
 	message("%s attaquent !" % U.cap(faction))
+	Fx.sfx("gong")
 
 func wave_won() -> void:
 	waves_won += 1
@@ -415,14 +1100,22 @@ func wave_won() -> void:
 	message("La bière coule à nouveau !", 3)
 	var g := 80 + 50 * wave
 	var tv = taverne()
-	add_gold(g, (tv.pos if tv != null else U.TOWN_C) + Vector3(0, 4.5, 0), false)
+	var tp: Vector3 = tv.pos if tv != null else U.TOWN_C
+	var extra := (g - D.WAVE_GOLD_MAX) / 100
+	add_gold(mini(g, D.WAVE_GOLD_MAX), tp + Vector3(0, 4.5, 0), false, "vague")
+	# au-delà du plafond, la victoire se raconte plus qu'elle ne se paie
+	if extra > 0:
+		tales += extra
+		tales_total += extra
+		Lbl.float_text(tp + Vector3(0, 5.6, 0), "+%d récit%s" % [extra, "s" if extra > 1 else ""], "lvl")
+		if hud: hud.bump_tales()
 	rep = clampf(rep + 5, 0, 100)
 	for a in advs:
 		if a.g.visible:
-			a.sat = clampf(a.sat + 10, 0, 100)
+			a.mood(10, "vague")
 			a.say(U.pick(["On a gagné !", "Tournée générale !", "Quelle ville !"]), 3, "win")
 	hud.reward("Vague %d repoussée !" % wave, [["Butin des vaincus", "+%d or" % g], ["Réputation", "+5"], ["Les héros présents", "ravis"], ["Accalmie", "3 min"]], 6)
-	Fx.sfx("horn")
+	Fx.sfx("fanfare")
 
 func recruit_guard() -> void:
 	if find_b("poste") == null:
@@ -430,18 +1123,20 @@ func recruit_guard() -> void:
 		return
 	var po = null
 	for b in buildings:
-		if b.id == "poste" and b.guard_slots + b.guards_hired < 4:
+		if b.id == "poste" and b.guards_hired < 4:
 			po = b
 			break
 	if po == null:
 		message("Les postes de garde sont complets (4 gardes chacun).")
 		return
-	if not spend(D.GUARD_COST):
+	if not spend(D.GUARD_COST, "gardes"):
 		return
-	po.guard_slots += 1
+	var nm := "%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)]
+	guards.append(Guard.new(po.door(), nm))
+	po.guards_hired += 1
 	po.draw_stock()
 	hud.render_build()
-	message("Un poste de garde est à pourvoir. Un habitant libre viendra s'engager." if po.is_open() else "Poste de garde ouvert… mais il faut d'abord un employé au poste de garde.", 4)
+	message("%s s'engage dans la garde !" % nm, 3)
 
 func game_over() -> void:
 	over = true
@@ -478,7 +1173,7 @@ func update_herald(dt: float) -> void:
 			h.state = "read"
 			h.w = 7.5
 			h.bub.say(h.text, "herald")
-			Fx.sfx("horn")
+			Fx.sfx("gong")
 			var sc: Node3D = h.scroll
 			anim(2.5, func(k: float):
 				sc.scale.y = 1 + k * 34
@@ -499,6 +1194,9 @@ func update_herald(dt: float) -> void:
 	Chars.walk_anim(h.c, h.t, moving)
 
 ## ----------------------------------------------------------- saynètes
+func at_tavern(a) -> bool:
+	return not a.is_v and a.state == "inside" and a.tb != null and a.tb.id == "taverne"
+
 func step_scenes(dt: float) -> void:
 	var i := scenes.size() - 1
 	while i >= 0:
@@ -512,6 +1210,16 @@ func step_scenes(dt: float) -> void:
 			if not is_instance_valid(a.g) or not a.g.is_inside_tree() or not a.g.visible or (not vills.has(a) if a.is_v else not advs.has(a)):
 				gone = true
 		if sc.i >= sc.lines.size() or gone:
+			# histoire racontée jusqu'au bout en terrasse : un récit de plus
+			if sc.i >= sc.lines.size() and not gone:
+				for a in sc.actors:
+					if at_tavern(a):
+						add_tale(a.g.position)
+						break
+				# discussion au grand air menée à son terme : un peu de bonheur
+				for a in sc.actors:
+					if not a.is_v and a.outing != "":
+						a.mood(4, "balade")
 			for a in sc.actors:
 				a.scene = null
 			scenes.remove_at(i)
@@ -520,10 +1228,12 @@ func step_scenes(dt: float) -> void:
 		var ln: Array = sc.lines[sc.i]
 		sc.i += 1
 		sc.actors[ln[0]].say(ln[1], 2.8)
+		if ln.size() > 2:
+			scene_fx(ln[2], sc.actors[ln[0]], sc.actors)
 		sc.t = 3.0
 		i -= 1
 	scene_t -= dt
-	if scene_t > 0 or scenes.size() >= 3:
+	if scene_t > 0:
 		return
 	scene_t = U.rnd(2, 4)
 	var pool := []
@@ -534,6 +1244,15 @@ func step_scenes(dt: float) -> void:
 		if v.g.visible and v.scene == null and v.state == "idle" and v.idle_to == null:
 			pool.append(v)
 	pool.shuffle()
+	# au grand air, les saynètes ont leurs propres places : elles ne prennent pas celles de la taverne
+	var outs := pool.filter(func(x): return not x.is_v and x.outing != "")
+	if outs.size() and scenes.filter(func(sc): return sc.get("out", false)).size() < 3:
+		_outdoor_scene(outs)
+	if scenes.filter(func(sc): return not sc.get("out", false)).size() >= 3:
+		return
+	pool = pool.filter(func(x): return not outs.has(x))
+	# les clients de la taverne parlent en premier : ce sont leurs histoires qui comptent
+	pool = pool.filter(at_tavern) + pool.filter(func(x): return not at_tavern(x))
 	for a in pool:
 		var b = null
 		for x in pool:
@@ -570,14 +1289,196 @@ func step_scenes(dt: float) -> void:
 			elif l != null and other.call(l).race != "lezard":
 				set_name = "lezard"
 				actors = [other.call(l), l]
-		var lines: Array = U.pick(D.SCENES[set_name])
-		for x in actors:
-			x.scene = true
-			x.idle_to = null
+			elif a.cls == "clerc" or b.cls == "clerc":
+				set_name = "soin"
+				actors = [a, b] if a.cls == "clerc" else [b, a]
+			elif a.cls == "magicien" or b.cls == "magicien":
+				set_name = "mage"
+				actors = [a, b] if a.cls == "magicien" else [b, a]
+		_start_scene(actors, U.pick(D.SCENES[set_name]))
+		return
+
+## Une saynète parmi les héros qui flânent (pool : héros au lac ou dans les prés).
+func _outdoor_scene(pool: Array) -> void:
+	for a in pool:
+		var out: String = a.outing
+		var b = null
+		for x in pool:
+			if x != a and x.outing == out and U.fdist(x.g.position, a.g.position) < 4.5:
+				b = x
+				break
+		if b == null:
+			# seul au bord de l'eau ou dans l'herbe : il se parle à lui-même
+			if randf() < 0.3:
+				var solo: Array = D.SCENES["solo_" + out].filter(func(l): return _scene_ok(l, [a]))
+				if solo.size():
+					outings.solo += 1
+					_start_scene([a], U.pick(solo), true)
+					return
+			continue
+		# saynète du lac ou du pré, selon ce qu'il y a autour (canards, lapin, nain…)
+		var opts := []
+		for l in D.SCENES[out]:
+			for ord in [[a, b], [b, a]]:
+				if _scene_ok(l, ord):
+					opts.append([l, ord])
+					break
+		if opts.size():
+			var o: Array = U.pick(opts)
+			outings.sayn += 1
+			_start_scene(o[1], o[0], true)
+			return
+
+func _start_scene(actors: Array, lines: Array, outdoor: bool = false) -> void:
+	for x in actors:
+		x.scene = true
+		x.idle_to = null
+	if actors.size() > 1:
 		U.face(actors[0].g, actors[1].g.position)
 		U.face(actors[1].g, actors[0].g.position)
-		scenes.append({"actors": actors, "lines": lines, "i": 0, "t": 0.0})
-		return
+	scenes.append({"actors": actors, "lines": lines, "i": 0, "t": 0.0, "out": outdoor})
+
+## Condition d'une saynète au grand air (3e élément d'une réplique) pour ces acteurs.
+func _scene_ok(lines: Array, actors: Array) -> bool:
+	var fa = world.fauna
+	var p: Vector3 = actors[0].g.position
+	for ln in lines:
+		if ln.size() < 3:
+			continue
+		match ln[2]:
+			"canard":
+				if not fa.ducks_near(p): return false
+			"lapin":
+				if fa.bunny_near(p) == null: return false
+			"cerf":
+				if not fa.deer_near(p): return false
+			"nain":
+				if actors[1].race != "nain" or actors[0].race == "nain": return false
+			"lezard":
+				if actors[1].race != "lezard" or actors[0].race == "lezard": return false
+			"lessive":
+				if not actors[1].naked or actors[0].naked: return false
+	return true
+
+## Effet d'une réplique au grand air : ricochets, poisson, canards, lapin, papillon, sieste.
+func scene_fx(tag: String, a, actors: Array) -> void:
+	var fa = world.fauna
+	var p: Vector3 = a.g.position
+	if not a.is_v:
+		if tag == "zzz":
+			for x in actors:
+				if not x.is_v:
+					x.anim.gesture(tag)
+		else:
+			a.anim.gesture(tag)
+	var dir: Vector3 = a.out_look - p if not a.is_v and a.out_look != Vector3.ZERO else Vector3(sin(a.g.rotation.y), 0, cos(a.g.rotation.y))
+	match tag:
+		"ricochet":
+			fa.skip_stone(p, dir, 7 if actors.size() > 1 else 1)
+		"poisson":
+			later(0.8, func(): fa.jump_near(p, dir))
+		"canard":
+			fa.lure_ducks(p)
+		"lapin":
+			later(1.2, func(): fa.scare_bunny(p))
+		"papillon":
+			fa.call_butterfly(actors[actors.size() - 1].g.position)
+		"zzz":
+			for x in actors:
+				var q: Vector3 = x.g.position + Vector3(0, 2.3, 0)
+				later(3.2, func(): Lbl.float_text(q, "Zzz…", "w"))
+
+## ----------------------------------------------------------- flânerie (lac, prés)
+## Un coin où flâner pour a : rive d'un lac ou pré sans bâtiment, près des routes et pas trop loin.
+## Rejoint de préférence un héros qui flâne déjà, pour qu'ils discutent. {} si rien.
+func stroll_spot(a, join: bool = true) -> Dictionary:
+	var here: Vector3 = a.g.position
+	var mates := [] if not join else advs.filter(func(x): return x != a and x.outing != "" and x.state == "inside" and x.scene == null and U.fdist(x.g.position, here) < 50)
+	if mates.size() and randf() < 0.7:
+		var m = U.pick(mates)
+		var side := Vector3(cos(m.g.rotation.y), 0, -sin(m.g.rotation.y)) * (1.6 if randf() < 0.5 else -1.6)
+		for q in [m.g.position + side, m.g.position - side, m.g.position + side * 0.7 - (m.out_look - m.g.position).normalized() * 1.2]:
+			if _stroll_cell_ok(q, m.outing == "lac"):
+				return {"p": q, "kind": m.outing, "look": m.out_look}
+	if randf() < 0.6:
+		var lk := _lake_spot(here)
+		if not lk.is_empty():
+			return lk
+	return _meadow_spot(here)
+
+## Case d'herbe libre, à plat, dans la ville.
+func _stroll_cell_ok(q: Vector3, shore: bool) -> bool:
+	if absf(q.x) > U.TOWN_R - 4 or absf(q.z) > U.TOWN_R - 4:
+		return false
+	var k := Nav.idx_of(q)
+	if Nav.ncost(k, Nav.FREE) != 1 or Nav.RG[k] or Nav.OCC.has(k):
+		return false
+	if U.hill_h(q.x, q.z) > 0.25 or U.on_deposit(q, 2.5):
+		return false
+	# ni dans les bosquets de la ville (même règle que World : buissons loin des chemins)
+	if Style.lush() and U.on_path(q.x, q.z) >= 8.0 and U.fbm(q.x * 0.07 + 3, q.z * 0.07) >= 0.44:
+		return false
+	var sd := U.lake_sd(q.x, q.z)
+	# un pré, c'est de l'herbe : pas la terre nue qui borde la route principale
+	return sd > 0.8 and (sd < 3.0 if shore else (sd > 6.0 and U.on_path(q.x, q.z) > 10.0))
+
+## Aucun bâtiment à moins de r, mais une route à moins de near (pour rentrer vite).
+func _quiet(q: Vector3, r: int, near: int) -> bool:
+	var c := Nav.idx_of(q)
+	var road := false
+	for dz in range(-near, near + 1):
+		for dx in range(-near, near + 1):
+			var k := c + dz * Nav.GN + dx
+			if k < 0 or k >= Nav.GN * Nav.GN:
+				continue
+			if maxi(absi(dx), absi(dz)) <= r and Nav.OCC.has(k):
+				return false
+			if Nav.walkable(k):
+				road = true
+	return road
+
+func _reachable(from: Vector3, to: Vector3) -> bool:
+	var s := Nav.idx_of(from)
+	var e := Nav.idx_of(to)
+	var ids := Nav.g_free.get_id_path(Vector2i(s % Nav.GN, s / Nav.GN), Vector2i(e % Nav.GN, e / Nav.GN))
+	return ids.size() >= 2 and ids.size() < 60
+
+func _lake_spot(here: Vector3) -> Dictionary:
+	var lakes := U.LAKES.filter(func(l): return l.r >= 3.0 and U.fdist(l.c, here) < 60)
+	if lakes.is_empty():
+		return {}
+	var l: Dictionary = U.pick(lakes)
+	for t in 24:
+		var ang := U.rnd(0, TAU)
+		var d := Vector3(cos(ang), 0, sin(ang))
+		# du centre vers la rive
+		var q: Vector3 = l.c
+		var ok := false
+		for i in 80:
+			q = Vector3(l.c.x, 0, l.c.z) + d * (i * 0.5)
+			var sd := U.lake_sd(q.x, q.z)
+			if sd > 1.4:
+				ok = sd < 3.0
+				break
+		if not ok or not _stroll_cell_ok(q, true) or not _quiet(q, 1, 12) or not _reachable(here, q):
+			continue
+		var look := Wildlife.water_ahead(q, -d, 1.0)
+		return {"p": Vector3(q.x, 0, q.z), "kind": "lac", "look": look if look != q else Vector3(l.c.x, 0, l.c.z)}
+	return {}
+
+func _meadow_spot(here: Vector3) -> Dictionary:
+	for t in 30:
+		var ang := U.rnd(0, TAU)
+		var q := here + Vector3(cos(ang), 0, sin(ang)) * U.rnd(6, 34)
+		if not _stroll_cell_ok(q, false) or not _quiet(q, 3, 5) or not _reachable(here, q):
+			continue
+		# pas collé à la route : au moins une case d'herbe tout autour
+		var c := Nav.idx_of(q)
+		if [c - 1, c + 1, c - Nav.GN, c + Nav.GN].any(func(k): return Nav.walkable(k)):
+			continue
+		var la := U.rnd(0, TAU)
+		return {"p": q, "kind": "pre", "look": q + Vector3(cos(la), 0, sin(la)) * 4.0}
+	return {}
 
 ## ----------------------------------------------------------- bagarres entre groupes
 func step_brawls(dt: float) -> void:
@@ -600,7 +1501,7 @@ func step_brawls(dt: float) -> void:
 				br.gather = false
 				br.t = br.dur
 				Lbl.float_text(br.arena.pos + Vector3(0, 3, 0), "QUE LA BAGARRE COMMENCE !", "r")
-				Fx.sfx("horn")
+				Fx.sfx("gong")
 			i -= 1
 			continue
 		if br.guard == null and br.arena == null:
@@ -624,9 +1525,9 @@ func step_brawls(dt: float) -> void:
 			m.c.b.rotation.z = 0
 			m.c.b.position.y = 0
 			m.bub.show = false
-			if win != null and win.has(m): m.sat += 5
-			elif lose != null and lose.has(m): m.sat -= 8
-			else: m.sat -= 2
+			if win != null and win.has(m): m.mood(5, "bagarre_gagnee")
+			elif lose != null and lose.has(m): m.mood(-8, "bagarre")
+			else: m.mood(-2, "bagarre")
 			m.state = "idle"
 			m.decide(false)
 		if br.arena != null:
@@ -656,7 +1557,7 @@ func step_brawls(dt: float) -> void:
 	var ps := parties.filter(free)
 	var arena = null
 	for x in buildings:
-		if x.id == "arene" and x.connected:
+		if x.id == "arene" and x.connected and arena_t <= 0:
 			arena = x
 			break
 	for a_i in ps.size():
@@ -679,7 +1580,7 @@ func step_brawls(dt: float) -> void:
 					var side := -1.0 if br.am.has(m) else 1.0
 					var k: int = (br.am if side < 0 else br.bm).find(m)
 					br.spots.append(arena.pos + Vector3(side * 2.2, 0, (k - 2) * 1.2))
-					m.pay(D.B.arene.price)
+					m.pay(D.B.arene.price, "arene")
 			if arena != null:
 				a.ms[0].say(U.pick(["%s ! Rendez-vous à la Place des Bagarres !" % b.name, "On règle ça sur la place, %s !" % b.name]), 3.5)
 				message("%s et %s filent à la Place des Bagarres !" % [a.name, b.name], 4)
@@ -696,8 +1597,9 @@ func step_brawls(dt: float) -> void:
 ## ----------------------------------------------------------- routes
 var ROADS := {}
 var NET := {}
-var road_mm: MultiMesh
-const MAIN_COL := Color(0.85, 0.77, 0.61)
+var dirt_mm: MultiMesh  # toutes les routes (terre battue), route principale comprise
+var road_mask_img: Image
+var road_mask: ImageTexture
 
 func cell_of(p: Vector3) -> Vector3:
 	return Vector3(floorf(p.x / 2) * 2 + 1, 0, floorf(p.z / 2) * 2 + 1)
@@ -709,105 +1611,129 @@ func on_road(p: Vector3) -> bool:
 	return ROADS.has(rkey(cell_of(p)))
 
 func build_roads() -> void:
-	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
-	img.fill(Color("#a8916a"))
-	for n in 30:
-		var cx := U.rnd(0, 128)
-		var cy := U.rnd(0, 128)
-		var r := U.rnd(8, 15)
-		var a := U.rnd(0, 3)
-		var col := Color.from_hsv(36.0 / 360, U.rnd(0.12, 0.26), U.rnd(0.75, 0.88))
-		for y in range(int(cy - r - 2), int(cy + r + 3)):
-			for x in range(int(cx - r - 2), int(cx + r + 3)):
-				var dx := x - cx
-				var dy := y - cy
-				var u := (dx * cos(a) + dy * sin(a)) / r
-				var v := (-dx * sin(a) + dy * cos(a)) / (r * 0.8)
-				var d := u * u + v * v
-				if d <= 1.15:
-					img.set_pixel(posmod(x, 128), posmod(y, 128), col if d < 0.85 else Color(0.27, 0.18, 0.08).lerp(col, 0.4))
-	var tex := ImageTexture.create_from_image(img)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = tex
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	if Style.id != 3:
-		Style.apply_mat(mat)
 	var box := BoxMesh.new()
 	box.size = Vector3(2, 0.08, 2)
-	road_mm = MultiMesh.new()
-	road_mm.transform_format = MultiMesh.TRANSFORM_3D
-	road_mm.use_colors = true
-	road_mm.mesh = box
-	road_mm.instance_count = 1600
-	road_mm.visible_instance_count = 0
+	road_mask_img = Image.create(Nav.GN, Nav.GN, false, Image.FORMAT_RGB8)
+	road_mask = ImageTexture.create_from_image(road_mask_img)
+	if world.grass_mat != null:
+		world.grass_mat.set_shader_parameter("mask", road_mask)
+		world.grass_mat.set_shader_parameter("has_mask", true)
+	dirt_mm = MultiMesh.new()
+	dirt_mm.transform_format = MultiMesh.TRANSFORM_3D
+	dirt_mm.use_colors = true
+	dirt_mm.mesh = box
+	dirt_mm.instance_count = 9000
+	dirt_mm.visible_instance_count = 0
+	_road_mmi(dirt_mm, Style.road_material(false, road_mask) if Style.painted() else _dirt_mat())
+
+## Masque des routes : rouge = route, bleu = bâtiment (un texel par case).
+func update_road_mask() -> void:
+	if road_mask == null:
+		return
+	road_mask_img.fill(Color.BLACK)
+	for k in ROADS:
+		var xz: PackedStringArray = k.split(",")
+		road_mask_img.set_pixel((int(xz[0]) + Nav.GH - 1) / 2, (int(xz[1]) + Nav.GH - 1) / 2, Color(1, 0, 0))
+	# bleu : emprise des bâtiments (l'herbe y disparaît, et s'écrase tout autour)
+	for b in buildings:
+		if world.has_method("clear_flora"):
+			world.clear_flora(b.pos.x - b.half - 0.4, b.pos.z - b.half - 0.4, b.pos.x + b.half + 0.4, b.pos.z + b.half + 0.4)
+		var px := roundi(b.pos.x)
+		var pz := roundi(b.pos.z)
+		for ox in range(-b.half + 1, b.half, 2):
+			for oz in range(-b.half + 1, b.half, 2):
+				var tx := (px + ox + Nav.GH - 1) / 2
+				var tz := (pz + oz + Nav.GH - 1) / 2
+				if tx >= 0 and tz >= 0 and tx < Nav.GN and tz < Nav.GN:
+					var c := road_mask_img.get_pixel(tx, tz)
+					c.b = 1.0
+					road_mask_img.set_pixel(tx, tz, c)
+	road_mask.update(road_mask_img)
+
+func _road_mmi(mm: MultiMesh, mat: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = road_mm
+	mi.multimesh = mm
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-200, -1, -200), Vector3(400, 2, 400))
 	world.add_child(mi)
 
+## Terre battue : brun mêlé de mottes claires, cailloux et touffes sombres (texture en coordonnées monde).
+func _dirt_mat() -> StandardMaterial3D:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	var base := Color("#9b7a4e")
+	for y in 64:
+		for x in 64:
+			# bruit rendu raccordable (la texture se répète sans couture)
+			var fx := x / 64.0
+			var fy := y / 64.0
+			var n := (U.fbm(x * 0.12, y * 0.12) * (1 - fx) * (1 - fy) + U.fbm((x - 64) * 0.12, y * 0.12) * fx * (1 - fy)
+				+ U.fbm(x * 0.12, (y - 64) * 0.12) * (1 - fx) * fy + U.fbm((x - 64) * 0.12, (y - 64) * 0.12) * fx * fy)
+			img.set_pixel(x, y, base.lerp(Color("#b8956a"), clampf(n, 0, 1) * 0.6).darkened(randf() * 0.07))
+	for i in 40:
+		var cx := randi() % 64
+		var cy := randi() % 64
+		var col := Color("#c9b28c") if randf() < 0.6 else Color("#6e5434")
+		img.set_pixel(cx, cy, col)
+		img.set_pixel((cx + 1) % 64, cy, col.darkened(0.15))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(0.25, 0.25, 0.25)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	Style.apply_mat(mat)
+	return mat
+
 func can_road(c: Vector3) -> bool:
 	if absf(c.x) > U.TOWN_R - 1 or absf(c.z) > U.TOWN_R - 1 or ROADS.has(rkey(c)):
 		return false
-	if U.fdist(c, U.CAVE_POS) < 9 or U.fdist(c, U.POND) < 6.5:
+	if U.fdist(c, U.CAVE_POS) < 9 or not U.land_ok(c, 1.0):
 		return false
 	for b in buildings:
 		if absf(b.pos.x - c.x) < b.half and absf(b.pos.z - c.z) < b.half:
 			return false
 	return true
 
+var road_last = null  # dernière case tracée pendant un glisser
+
+## Les chemins de terre se posent case par case (1×1), gratuitement.
 func add_road(c: Vector3) -> void:
-	var cs := road_block(c).filter(func(q): return can_road(q))
-	if cs.is_empty():
+	if not can_road(c):
 		return
-	var cost: int = D.ROAD_COST * cs.size()
-	if gold < cost:
-		if Time.get_ticks_msec() - road_warn > 2000:
-			road_warn = Time.get_ticks_msec()
-			message("Pas assez d'or pour paver.")
-		return
-	gold -= cost
-	for q in cs:
-		place_road(q, false)
+	place_road(c, false)
 	compute_net()
-	Lbl.float_text(block_center(c) + Vector3(0, 0.8, 0), "-%d" % cost, "r")
-	Fx.sfx("build")
-
-## Les routes se posent par tronçons de 2×2 cases (4 unités), alignés sur une grille.
-func road_block(c: Vector3) -> Array:
-	var ox := floorf(c.x / 4) * 4
-	var oz := floorf(c.z / 4) * 4
-	return [Vector3(ox + 1, 0, oz + 1), Vector3(ox + 3, 0, oz + 1), Vector3(ox + 1, 0, oz + 3), Vector3(ox + 3, 0, oz + 3)]
-
-func block_center(c: Vector3) -> Vector3:
-	return Vector3(floorf(c.x / 4) * 4 + 2, 0, floorf(c.z / 4) * 4 + 2)
+	Fx.sfx("road")
 
 func place_road(c: Vector3, is_main: bool) -> void:
-	var i := road_mm.visible_instance_count
-	road_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, 0.035, c.z)))
-	road_mm.set_instance_color(i, MAIN_COL)
+	var mm := dirt_mm  # la route principale a le même aspect que les chemins du joueur
+	var i := mm.visible_instance_count
+	mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, 0.025, c.z)))
+	mm.set_instance_color(i, Color(1, 1, 1).darkened(randf() * 0.06))
 	ROADS[rkey(c)] = {"i": i, "main": is_main}
+	if world.has_method("clear_flora"):
+		world.clear_flora(c.x - 1.4, c.z - 1.4, c.x + 1.4, c.z + 1.4)
 	Nav.set_road(Nav.idx_of(c), true)
-	road_mm.visible_instance_count = i + 1
+	mm.visible_instance_count = i + 1
 
 func pave_main() -> void:
 	var add := func(q: Vector3):
 		if absf(q.x) <= U.TOWN_R - 1 and absf(q.z) <= U.TOWN_R - 1 and U.fdist(q, U.CAVE_POS) >= 9 and not ROADS.has(rkey(q)):
 			place_road(q, true)
-	var x := -53
-	while x <= 35:
-		add.call(Vector3(x, 0, 1))
-		add.call(Vector3(x, 0, 3))
+	var x := -int(U.TOWN_R) + 1
+	while x <= U.RX:
+		add.call(Vector3(x, 0, U.RZ))
 		x += 2
-	var z := -1
-	while z >= -35:
-		add.call(Vector3(33, 0, z))
-		add.call(Vector3(35, 0, z))
-		z -= 2
+	# colonne vers la grotte, au nord ou au sud de la route
+	var dir := 1 if U.CAVE_POS.z > U.RZ else -1
+	var z := U.RZ - 2 if dir < 0 else U.RZ + 2
+	while (U.CAVE_POS.z - z) * dir > 0:
+		add.call(Vector3(U.RX, 0, z))
+		z += 2 * dir
 	compute_net()
 
 ## cases bordant un bâtiment (côté sud d'abord, puis est, ouest, nord)
@@ -840,7 +1766,18 @@ func road_door(p: Vector3, h: int):
 			fallback = Vector3(c.x, 0, c.y)
 	return fallback
 
+## Quart de tour qui tourne la façade (+z des modèles) vers la route voisine ; null sans route.
+func face_angle(p: Vector3, h: int):
+	var dp = road_door(p, h)
+	if dp == null:
+		return null
+	var d: Vector3 = dp - p
+	if absf(d.x) > absf(d.z):
+		return PI / 2 * signf(d.x)
+	return 0.0 if d.z > 0 else PI
+
 func compute_net() -> void:
+	update_road_mask()
 	NET.clear()
 	var q := []
 	for k in ROADS:
@@ -860,28 +1797,29 @@ func compute_net() -> void:
 		var was: bool = b.connected
 		b.connected = linked(b.pos, b.half)
 		b.door_pos = road_door(b.pos, b.half)
-		if not was and b.connected:
+		b.face_road(true)
+		if not was and b.connected and not D.DECOR.has(b.id):
 			Lbl.float_text(b.pos + Vector3(0, 4, 0), "Relié à la route !", "g")
 		b.draw_stock()
-	assign_homes()
+	assign_jobs()
 
 func remove_road(c: Vector3) -> void:
 	var k := rkey(c)
 	if not ROADS.has(k):
 		return
 	var r: Dictionary = ROADS[k]
-	var last := road_mm.visible_instance_count - 1
+	var mm := dirt_mm
+	var last := mm.visible_instance_count - 1
 	if r.i != last:
-		road_mm.set_instance_transform(r.i, road_mm.get_instance_transform(last))
-		road_mm.set_instance_color(r.i, road_mm.get_instance_color(last))
+		mm.set_instance_transform(r.i, mm.get_instance_transform(last))
+		mm.set_instance_color(r.i, mm.get_instance_color(last))
 		for kk in ROADS:
 			if ROADS[kk].i == last:
 				ROADS[kk].i = r.i
 				break
 	ROADS.erase(k)
 	Nav.set_road(Nav.idx_of(c), false)
-	road_mm.visible_instance_count = last
-	gold += D.ROAD_COST
+	mm.visible_instance_count = last
 	compute_net()
 
 ## ----------------------------------------------------------- construction & sélection
@@ -894,6 +1832,8 @@ var ghost_ok_m: StandardMaterial3D
 var ghost_warn_m: StandardMaterial3D
 var ghost_bad_m: StandardMaterial3D
 var painting := false
+## anneaux posés sur les gisements utiles au bâtiment en cours de pose
+var dep_marks: Node3D = null
 
 func build_tools() -> void:
 	ghost_ok_m = Gfx.flat_mat(U.col(0x6dff7a), 0.45)
@@ -932,6 +1872,9 @@ func build_tools() -> void:
 func start_build(id: String) -> void:
 	if over:
 		return
+	if not bld_known(id):
+		message("À débloquer d'abord dans l'arbre de recherche (T) : %s." % D.RESEARCH[D.research_of(id)].n)
+		return
 	if id != "taverne" and id != "demolir" and id != "route" and taverne() == null:
 		message("D'abord la taverne ! On ne bâtit pas une ville sans bière.")
 		return
@@ -942,18 +1885,44 @@ func start_build(id: String) -> void:
 		foot.visible = true
 		grid.visible = true
 		hud.render_build()
-		message({"route": "Cliquez ou glissez pour paver par tronçons de 2×2 cases (8 or le tronçon). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
+		message({"route": "Cliquez ou glissez pour tracer un chemin de terre, case par case (gratuit). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
 			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}[id], 6)
 		return
 	ghost = BMesh.make(id)
 	_ghostify(ghost)
 	world.add_child(ghost)
+	_mark_deposits(D.DEPOSIT.get(id, ""))
 	var h := D.half_of(id) * 2
 	foot.scale = Vector3(h + 0.3, 1, h + 0.3)
 	foot.visible = true
 	grid.visible = true
 	hud.render_build()
+
+## Anneaux verts sur les gisements de la sorte k (k vide : on les retire).
+func _mark_deposits(k: String) -> void:
+	if dep_marks != null and is_instance_valid(dep_marks):
+		dep_marks.queue_free()
+	dep_marks = null
+	if k == "":
+		return
+	dep_marks = Node3D.new()
+	world.add_child(dep_marks)
+	for d in U.DEPOSITS:
+		if d.k != k:
+			continue
+		var ring := TorusMesh.new()
+		ring.inner_radius = d.r + 0.6
+		ring.outer_radius = d.r + 1.0
+		ring.rings = 32
+		ring.ring_segments = 4
+		var m := MeshInstance3D.new()
+		m.mesh = ring
+		m.material_override = ghost_ok_m
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(d.c.x, U.height_at(d.c.x, d.c.z) + 0.15, d.c.z)
+		m.scale = Vector3(1, 0.3, 1)
+		dep_marks.add_child(m)
 
 func _ghostify(n: Node) -> void:
 	for c in n.get_children():
@@ -974,6 +1943,7 @@ func cancel_build() -> void:
 	if ghost != null:
 		ghost.queue_free()
 	ghost = null
+	_mark_deposits("")
 	foot.visible = false
 	build_mode = ""
 	grid.visible = false
@@ -985,22 +1955,32 @@ func snap(p: Vector3, id: String) -> Vector3:
 		return Vector3(roundf(p.x / 2) * 2, 0, roundf(p.z / 2) * 2)
 	return Vector3(floorf(p.x / 2) * 2 + 1, 0, floorf(p.z / 2) * 2 + 1)
 
+## Les accès au donjon et les tavernes se tiennent à distance.
+func near_tavern(p: Vector3, id: String) -> bool:
+	var access := D.floor_of(id) > 0
+	if id != "taverne" and not access:
+		return false
+	return buildings.any(func(b): return (b.id == "taverne" if access else b.floor_i > 0) and U.fdist(b.pos, p) < D.ACCESS_GAP)
+
 func can_place(p: Vector3, id: String) -> bool:
 	var h := D.half_of(id)
-	var wl := D.WALLISH.has(id)
 	if absf(p.x) > U.TOWN_R - h or absf(p.z) > U.TOWN_R - h:
 		return false
 	if U.fdist(p, U.CAVE_POS) < 9.5 + h:
 		return false
-	if U.fdist(p, U.POND) < 6 + h:
+	if not U.land_ok(p, h):
 		return false
+	# les bâtiments peuvent se toucher (mitoyens), mais pas se chevaucher
 	for b in buildings:
-		var m := -0.01 if (wl or D.WALLISH.has(b.id) or (id == "tour" and b.id == "tour")) else 0.2
-		if absf(b.pos.x - p.x) < b.half + h + m and absf(b.pos.z - p.z) < b.half + h + m:
+		if absf(b.pos.x - p.x) < b.half + h - 0.01 and absf(b.pos.z - p.z) < b.half + h - 0.01:
 			return false
-	for m in cave.all():
+	for m in cave.floors[0].m:
 		if U.fdist(m.home, p) < h + 1:
 			return false
+	if near_tavern(p, id):
+		return false
+	if D.DEPOSIT.has(id) and not U.near_deposit(p, h, D.DEPOSIT[id]):
+		return false
 	if id != "porte":
 		for k in ROADS:
 			var xz: PackedStringArray = k.split(",")
@@ -1051,9 +2031,7 @@ func paint_hover(c: Vector3) -> void:
 	foot.scale = Vector3(2, 1, 2)
 	foot.position = Vector3(c.x, 0.1, c.z)
 	if m == "route":
-		foot.scale = Vector3(4, 1, 4)
-		foot.position = block_center(c) + Vector3(0, 0.1, 0)
-		foot.material_override = ghost_ok_m if road_block(c).any(func(q): return can_road(q)) else ghost_bad_m
+		foot.material_override = ghost_ok_m if can_road(c) else ghost_bad_m
 	elif m == "muraille":
 		foot.material_override = ghost_ok_m if (can_place(c, "muraille") and can_afford("muraille")) else ghost_bad_m
 	else:
@@ -1072,7 +2050,18 @@ func paint_hover(c: Vector3) -> void:
 func paint_at(c: Vector3, dragging: bool) -> void:
 	var m := build_mode
 	if m == "route":
-		add_road(c)
+		# glisser vite saute des cases : on relie à la case précédente par un tracé en L (cases voisines par un côté)
+		if dragging and road_last != null:
+			var p: Vector3 = road_last
+			while p.x != c.x:
+				p.x += signf(c.x - p.x) * 2
+				add_road(p)
+			while p.z != c.z:
+				p.z += signf(c.z - p.z) * 2
+				add_road(p)
+		else:
+			add_road(c)
+		road_last = c
 		return
 	if m == "muraille":
 		if not can_place(c, "muraille"):
@@ -1083,6 +2072,7 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 				message("Plus de pierre ! Construisez ou faites tourner une carrière." if stone_total() < 1 else "Pas assez d'or.")
 			return
 		gold -= D.B.muraille.cost
+		outgo["bâtiments"] = outgo.get("bâtiments", 0) + D.B.muraille.cost
 		use_stone(1)
 		var wb := Building.new("muraille", c.x, c.z)
 		wb.paid = D.B.muraille.cost
@@ -1100,13 +2090,7 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 			if not dragging:
 				message("La route principale ne se démolit pas.")
 			return
-		var n := 0
-		for q in road_block(c):
-			var rq = ROADS.get(rkey(q))
-			if rq != null and not rq.main and Nav.OCC.get(Nav.idx_of(q)) == null:
-				remove_road(q)
-				n += 1
-		Lbl.float_text(block_center(c) + Vector3(0, 0.8, 0), "+%d" % (n * D.ROAD_COST), "g")
+		remove_road(c)
 
 func demolish(b) -> void:
 	if b.id == "taverne" and count_b("taverne") <= 1:
@@ -1128,22 +2112,33 @@ func ghost_move(p: Vector3) -> void:
 	ghost_ok = can_place(ghost_pos, build_mode)
 	var gm: Material = ghost_bad_m
 	if ghost_ok:
-		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or linked(ghost_pos, D.half_of(build_mode))) else ghost_warn_m
+		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or D.DECOR.has(build_mode) or linked(ghost_pos, D.half_of(build_mode))) else ghost_warn_m
 	ghost.position = ghost_pos
+	var fa = null if Site.FIXED.has(build_mode) else face_angle(ghost_pos, D.half_of(build_mode))
+	ghost.rotation.y = fa if fa != null else 0.0
 	foot.position = Vector3(ghost_pos.x, 0.06, ghost_pos.z)
 	foot.material_override = gm
 	_ghost_mat(ghost, gm)
 
 func try_place() -> void:
 	if not ghost_ok:
-		message("Impossible de construire ici.")
+		var why := "Impossible de construire ici."
+		if near_tavern(ghost_pos, build_mode):
+			why = "Trop près : un accès au donjon et une taverne doivent garder leurs distances. Question d'odeur."
+		elif U.on_deposit(ghost_pos, D.half_of(build_mode)):
+			why = "On ne bâtit pas sur un gisement : il faut le laisser à portée de pioche ou de hache."
+		elif not U.land_ok(ghost_pos, D.half_of(build_mode)):
+			why = "On ne bâtit ni dans l'eau ni à flanc de colline."
+		elif D.DEPOSIT.has(build_mode) and not U.near_deposit(ghost_pos, D.half_of(build_mode), D.DEPOSIT[build_mode]):
+			why = "%s : à bâtir à côté d'%s (cerclé de vert)." % [D.B[build_mode].name, D.DEPOSIT_N[D.DEPOSIT[build_mode]]]
+		message(why)
 		return
 	var id := build_mode
 	if D.B[id].get("stone", 0) > stone_total():
 		message("Il faut %d pierres. Construisez une carrière !" % D.B[id].stone)
 		return
 	var price := cost_of(id)
-	if not spend(price):
+	if not spend(price, "bâtiments"):
 		return
 	built[id] = built.get(id, 0) + 1
 	if D.B[id].has("stone"):
@@ -1153,21 +2148,13 @@ func try_place() -> void:
 	if price == 0 and D.B[id].cost > 0:
 		Lbl.float_text(nb.pos + Vector3(0, 4, 0), "Offerte !", "g")
 	buildings.append(nb)
-	Fx.sfx("build")
+	Fx.sfx("build", nb.pos)
 	compute_net()
-	if not nb.connected and not D.WALLISH.has(id):
+	if not nb.connected and not D.WALLISH.has(id) and not D.DECOR.has(id):
 		message("Ce bâtiment (%s) n'est relié à aucune route : il ne fonctionnera pas. Pavez un chemin jusqu'à la route principale." % D.B[id].name, 5)
 	if id == "taverne" and count_b("taverne") == 1:
-		message("La taverne est ouverte ! Les premiers aventuriers arrivent… avec deux cousins du tavernier.")
+		message("La taverne est ouverte ! Les premiers aventuriers arrivent.")
 		spawn_t = 2
-		add_villager("Gaston le Cousin", 0x8a6a3a, U.SPAWN, "Salut cousin !")
-		add_villager("Mireille la Cousine", 0x7a5a8a, U.SPAWN + Vector3(1, 0, 1), "On vient aider !")
-	if id == "maison":
-		assign_homes()
-	if id == "temple" and not unlocked.clerc:
-		unlock_class("clerc")
-	if id == "echoppe" and not unlocked.magicien:
-		unlock_class("magicien")
 	if (id != "taverne" or count_b("taverne") > 1) and can_afford(id):
 		hud.render_build()
 	else:
@@ -1179,12 +2166,54 @@ func set_focus(a) -> void:
 	focus = a
 	if a != null:
 		a.focus(true)
-	if hud: hud.show_info(a != null)
+	if hud:
+		if a is Building and a.floor_i > 0:
+			hud.show_floor(a.floor_i)
+		hud.show_info(a != null)
 
 func clear_sel() -> void:
 	for g in selected:
 		g.sel(false)
 	selected = []
+
+## ----------------------------------------------------------- comptoir commercial
+func sell(b, good: String, n: int, price: int) -> bool:
+	if b == null or not b.connected:
+		message("Le comptoir doit être relié à la route : les marchands ne marchent pas dans l'herbe.")
+		return false
+	var have: int = beer if good == "beer" else food
+	if have < n:
+		message("Pas assez de %s à vendre." % D.GOODS[good][1])
+		return false
+	if good == "beer":
+		beer -= n
+	else:
+		food -= n
+	add_gold(price, b.pos + Vector3(0, 3, 0), true, "comptoir")
+	Fx.sfx("sell")
+	return true
+
+## ----------------------------------------------------------- niveaux des bâtiments
+## Ferme : +50 nourriture par cycle ; bâtiments recevant du public (`D.PUBLIC`) : +50 % de capacité ; cabane du balayeur : +1 balai.
+## Le corps de bâtiment gagne un étage à chaque niveau (`Site.grow`).
+func upgrade(b) -> bool:
+	if b == null or b.build_k < 1.0 or b.max_lv() <= 1:
+		return false
+	var c: int = b.up_cost()
+	if c == 0:
+		message("%s est déjà aussi grand que possible." % b.name)
+		return false
+	if not spend(c, "améliorations"):
+		return false
+	b.lv += 1
+	if b.id == "ferme":
+		Lbl.float_text(b.pos + Vector3(0, 4, 0), "Ferme niveau %d : %d nourriture par cycle !" % [b.lv, b.farm_food()], "lvl")
+	else:
+		Lbl.float_text(b.pos + Vector3(0, 4, 0), "%s niveau %d : %s !" % [b.name, b.lv, b.cap_text()], "lvl")
+	Site.grow(b, true)
+	b.draw_stock()
+	Fx.sfx("coin")
+	return true
 
 ## ----------------------------------------------------------- nourriture
 func step_food(dt: float) -> void:
@@ -1197,23 +2226,110 @@ func step_food(dt: float) -> void:
 	var hungry := 0
 	for a in eaters:
 		if food > 0:
-			food -= 1
+			food = maxi(0, food - Meteo.eat_k())
 			a.hungry = false
+			if a.g.visible and randf() < 0.08:
+				city.add_dirt(a.g.position, "os")
 		else:
 			a.hungry = true
-			a.sat -= 8
+			a.mood(-8, "faim")
 			hungry += 1
 			if randf() < 0.5:
 				a.say(U.pick(["J'ai faim !", "Y'a rien à manger dans cette ville ?", "Mon ventre gargouille plus fort que les monstres."]), 3, "sad")
+			a.gripe("faim")
 	if hungry and Time.get_ticks_msec() - food_warn > 20000:
 		food_warn = Time.get_ticks_msec()
 		message("Plus de nourriture : %d aventurier%s affamé%s ! Construisez des fermes." % [hungry, "s" if hungry > 1 else "", "s" if hungry > 1 else ""], 5)
 
 var food_warn := -100000
 
+## ----------------------------------------------------------- paie
+## Paie d'un cycle, par poste. Le balai enchanté travaille gratis ; les monstres des niveaux fermés ne sont pas payés.
+func payroll() -> Dictionary:
+	var r := {"employes": 0, "gardes": 0, "transporteurs": 0, "monstres": 0, "salaire": 0}
+	var staff := 0
+	var haul := 0
+	for v in vills:
+		if v.magic or v.gone:
+			continue
+		if v.job != null:
+			staff += 1
+		else:
+			haul += 1
+	# « l'administration » : plus la ville emploie de monde, plus chaque salaire coûte
+	r.salaire = D.PAY.employe + staff / D.PAY_ADMIN
+	r.employes = staff * r.salaire
+	r.transporteurs = haul * D.PAY.transporteur
+	if has_research("prime"):
+		r.employes += staff * D.PRIME_PAY
+		r.transporteurs += haul * D.PRIME_PAY
+	r.gardes = guards.size() * D.PAY.garde
+	# les monstres du niveau 1 ne réclament rien tant qu'aucune chaîne n'a fabriqué son premier objet
+	var paid_from := 0 if unlocked.values().has(true) else 1
+	for f in range(paid_from, cave.floors.size()):
+		if cave.floors[f].open:
+			for m in cave.floors[f].m:
+				r.monstres += D.PAY.monstre * m.level
+	r.total = r.employes + r.gardes + r.transporteurs + r.monstres
+	return r
+
+## Toutes les D.PAY_CYCLE s, la ville paie tout son monde. Sans assez d'or : grève (bâtiments à l'arrêt,
+## monstres à moitié de leur force), puis nouvel essai chaque seconde ; la paie due est versée dès que la caisse le permet.
+func step_pay(dt: float) -> void:
+	if not first_hero:
+		return
+	pay_t += dt
+	if pay_t < (1.0 if strike else D.PAY_CYCLE):
+		return
+	pay_t = 0
+	var n: int = payroll().total
+	if n <= 0 or gold >= n:
+		if n > 0:
+			gold -= n
+			outgo["paie"] = outgo.get("paie", 0) + n
+			var tv = taverne()
+			if tv != null:
+				Lbl.float_text(tv.pos + Vector3(0, 5.2, 0), "−%d or (paie)" % n)
+			if hud: hud.bump_gold()
+			for v in vills:
+				v.mood(D.MORALE_PAY, "paie")
+				if has_research("prime"):
+					v.mood(D.PRIME_GAIN, "prime")
+		_levy_tax()
+		if strike:
+			strike = false
+			message("Paie versée : tout le monde reprend le travail. Les monstres retrouvent leur mordant.", 5)
+		return
+	if not strike:
+		strike = true
+		message("GRÈVE ! La paie (%d or) n'est pas passée : ateliers à l'arrêt, monstres à moitié en forme. Elle repartira dès que la caisse le permettra." % n, 7)
+		for b in buildings:
+			if b.needs and b.worker != null and not b.worker.magic:
+				Lbl.float_text(b.pos + Vector3(0, 3.4, 0), "Grève !")
+		for v in vills:
+			v.mood(D.MORALE_STRIKE, "greve")
+
+## Impôt du Baron dû à la prochaine paie : une part de l'or au-delà de D.TAX_FREE.
+func tax_due() -> int:
+	return maxi(0, int((gold - D.TAX_FREE) * D.TAX_RATE))
+
+## Le percepteur passe après la paie. Il ne prend que sur l'excédent : une ville qui dépense ne le voit jamais.
+func _levy_tax() -> void:
+	var n := tax_due()
+	if n <= 0:
+		return
+	gold -= n
+	outgo["impôt"] = outgo.get("impôt", 0) + n
+	var tv = taverne()
+	if tv != null:
+		Lbl.float_text(tv.pos + Vector3(0, 6.2, 0), "−%d or (impôt du Baron)" % n)
+	if outgo["impôt"] == n:
+		message("Le percepteur du Baron a flairé votre trésor : %d %% de l'or au-delà de %d, à chaque paie. Dépensez, il repartira bredouille." % [roundi(D.TAX_RATE * 100), D.TAX_FREE], 7)
+
 ## ----------------------------------------------------------- boucle
 func update(dt: float, t: float) -> void:
 	world.step(dt, t)
+	Meteo.step(dt)
 	Fx.step_smoke(dt)
 	Fx.step_sparks(dt)
 	cave.update(dt, t)
@@ -1221,6 +2337,8 @@ func update(dt: float, t: float) -> void:
 		b.update(dt)
 	if not started or over:
 		return
+	step_study(dt)
+	step_harvest(dt)
 	if taverne() != null:
 		spawn_t -= dt
 		if spawn_t <= 0 and open_b("taverne") != null:
@@ -1252,12 +2370,14 @@ func update(dt: float, t: float) -> void:
 		v.update(dt)
 	for p in parties.duplicate():
 		p.update(dt)
+	city.update(dt)
 	step_food(dt)
+	step_pay(dt)
+	step_fronde(dt)
 	step_scenes(dt)
 	step_brawls(dt)
 	job_t -= dt
 	if job_t <= 0:
 		job_t = 1
 		assign_jobs()
-		assign_homes()
 	update_herald(dt)

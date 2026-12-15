@@ -8,36 +8,74 @@ const SUN_OFF := Vector3(-34, 60, 26)
 
 var cam: Camera3D
 var sun: DirectionalLight3D
+var env_ref: Environment
 var zoom := 60.0
 var cam_target := Vector3(20, 0, -18)
 var sim_t := 0.0
 var hud_t := 0.0
 var drag = null
 var pan := false
+## rotation de la caméra autour de sa cible (clic droit maintenu)
+var yaw := 0.0
+var rot := false
+var rot_dist := 0.0  # distance glissée : en dessous de CLICK_PX, c'est un simple clic droit
+const CLICK_PX := 8.0
+const ROT_SPEED := 0.006
 var autotest := false
 var test_t := 0.0
 var test_step := 0
 var shot_path := ""
 var shot_cam := Vector3(0, 4, 42)
 var uitest := false
+var progtest := false
+var perf := false
+var prog_t := 0.0
+var prog_seen := {}
+## --progmin=N : le joueur automatique continue jusqu'à N minutes (fin de partie) et relève l'or minute par minute
+var prog_min := 0
+var prog_min_t := 60.0
+var prog_last := {}
+var prog_rows := []
 var ui_step := 0
 
 func _ready() -> void:
-	randomize()
+	perf = OS.get_cmdline_user_args().has("--perf")
+	if perf:
+		seed(12345)
+	else:
+		randomize()
 	G.reset()
 	G.main = self
 	autotest = OS.get_cmdline_user_args().has("--autotest")
+	# --meteocycle[=id] : tous les temps à la suite, en accéléré (à partir de id)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--meteocycle"):
+			Meteo.quick = true
+			Meteo.wait = 6.0
+			var ks: Array = Meteo.ODDS.keys()
+			if arg.contains("=") and ks.has(arg.get_slice("=", 1)):
+				Meteo.last = ks[(ks.find(arg.get_slice("=", 1)) - 1 + ks.size()) % ks.size()]
 	uitest = OS.get_cmdline_user_args().has("--uitest")
+	progtest = OS.get_cmdline_user_args().has("--progtest")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--progmin="):
+			progtest = true
+			prog_min = int(a.substr(10))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_path = a.substr(7)
 			autotest = true
 		if a.begins_with("--style="):
-			Style.id = clampi(int(a.substr(8)), 0, 5)
+			Style.id = clampi(int(a.substr(8)), 0, 15)
+		if a.begins_with("--yaw="):
+			yaw = deg_to_rad(float(a.substr(6)))
 		if a.begins_with("--cam="):
 			var v := a.substr(6).split(",")
 			shot_cam = Vector3(float(v[0]), float(v[1]), float(v[2]))
+	MapGen.gen(_map_seed())
+	cam_target = U.TOWN_C.lerp(U.CAVE_POS, 0.5)
 	_setup_render()
+	Registre.init_fonts()
 	var world := World.new()
 	add_child(world)
 	G.world = world
@@ -48,22 +86,39 @@ func _ready() -> void:
 	var hud = load("res://scripts/hud.gd").new()
 	add_child(hud)
 	G.hud = hud
+	add_child(Portrait.new())
 	Fx.init_sounds(self)
 	G.build_tools()
 	G.build_roads()
 	G.cave.build()
 	Nav.init_nav()
 	G.pave_main()
+	Meteo.init(self)
 	hud.render_build()
 	hud.render_cave()
 	hud.render_hud()
-	if autotest and not uitest:
+	if (autotest or progtest or perf) and not uitest:
 		hud.start_screen.visible = false
 		G.started = true
 		G.muted = true
 
+## Graine de la carte : --seed=N, sinon celle demandée par « Autre carte », sinon au hasard.
+## Les modes de test gardent la carte classique (graine 0) pour que leurs emplacements restent valables.
+func _map_seed() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			return int(a.substr(7))
+	if U.NEXT_SEED >= 0:
+		var s := U.NEXT_SEED
+		U.NEXT_SEED = -1
+		return s
+	if autotest or uitest or progtest or perf:
+		return 0
+	return randi_range(1, 99999)
+
 func _setup_render() -> void:
 	var env := Environment.new()
+	env_ref = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -110,14 +165,35 @@ func _setup_render() -> void:
 
 func _place_cam() -> void:
 	cam.size = zoom
-	cam.position = cam_target + CAM_OFF
+	cam.position = cam_target + CAM_OFF.rotated(Vector3.UP, yaw)
+	if Style.painted():
+		# perspective : même cadrage que la vue orthographique à hauteur de la cible
+		var fov: float = Style.pv("fov", 30.0)
+		var dist := zoom / (2.0 * tan(deg_to_rad(fov) * 0.5))
+		var pitch := deg_to_rad(36.7 + Style.pv("pitch", 0.0))
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = fov
+		cam.far = 1200
+		cam.position = cam_target + Vector3(cos(pitch) * 0.7071, sin(pitch), cos(pitch) * 0.7071).rotated(Vector3.UP, yaw) * dist
+		sun.directional_shadow_max_distance = dist * 1.7
+		# vue large de la grande ville : le brouillard recule avec la caméra
+		if env_ref != null and Style.fog0 != Vector2.ZERO:
+			var back := maxf(0.0, dist - 105.0)
+			env_ref.fog_depth_begin = Style.fog0.x + back
+			env_ref.fog_depth_end = Style.fog0.y + back * 1.3
 	cam.look_at(cam_target, Vector3.UP)
-	sun.position = cam_target + SUN_OFF
+	sun.position = cam_target + Style.sun_off(SUN_OFF)
 	sun.look_at(cam_target, Vector3.UP)
 
 func _clamp_cam() -> void:
-	cam_target.x = clampf(cam_target.x, -64, 66)
-	cam_target.z = clampf(cam_target.z, -64, 64)
+	cam_target.x = clampf(cam_target.x, -U.TOWN_R - 12, U.TOWN_R + 12)
+	cam_target.z = clampf(cam_target.z, -U.TOWN_R - 12, U.TOWN_R + 12)
+
+## Centre la caméra sur un lieu et le signale au sol.
+func show_place(p: Vector3) -> void:
+	cam_target = Vector3(p.x, 0, p.z)
+	_clamp_cam()
+	_order_marker(U.flat(p))
 
 ## ----------------------------------------------------------- souris -> monde
 func ground_at(sp: Vector2):
@@ -151,14 +227,37 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_TAB:
 		G.hud.toggle_overview()
 		get_viewport().set_input_as_handled()
+	# F11 : plein écran, partout (écran d'accueil compris)
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+	# caméra en cours de déplacement ou de rotation : l'interface survolée ne doit pas l'interrompre
+	if e is InputEventMouseMotion and (pan or rot):
+		_on_motion(e)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and not e.pressed:
+		if e.button_index == MOUSE_BUTTON_MIDDLE:
+			pan = false
+		elif e.button_index == MOUSE_BUTTON_RIGHT and rot:
+			rot = false
+			if rot_dist < CLICK_PX:
+				_right_click(e.position)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
+				if G.hud.tree.visible:
+					G.hud.toggle_tree()
+					return
 				G.cancel_build()
 				G.clear_sel()
 				G.set_focus(null)
+			KEY_M:
+				G.muted = not G.muted
+				Fx.set_music(not G.muted and G.started)
+				G.message("Son coupé." if G.muted else "Son rétabli.", 2)
 			KEY_P:
 				G.hud.set_speed(0 if G.speed else 1)
 			KEY_F1:
@@ -167,6 +266,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				if G.taverne() != null: G.announce_wave()
 			KEY_F3:
 				G.gold += 500
+			KEY_F5:
+				G.tales += 50
+			KEY_F6:
+				var ks: Array = Meteo.WX.keys()
+				Meteo.force(ks[(ks.find(Meteo.id) + 1) % ks.size()])
 			KEY_F4:
 				G.force_renown = true
 				G.spawn_adventurer(1)
@@ -180,9 +284,14 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 	var sp := e.position
 	if pan:
 		var k := zoom / get_viewport().get_visible_rect().size.y
-		cam_target.x -= (e.relative.x * 0.7 + e.relative.y * 1.2) * k
-		cam_target.z -= (-e.relative.x * 0.7 + e.relative.y * 1.2) * k
+		cam_target -= Vector3(e.relative.x * 0.7 + e.relative.y * 1.2, 0, -e.relative.x * 0.7 + e.relative.y * 1.2).rotated(Vector3.UP, yaw) * k
 		_clamp_cam()
+	if rot:
+		var before := rot_dist
+		rot_dist += e.relative.length()
+		if rot_dist >= CLICK_PX:
+			# la scène suit la main dès le seuil franchi, sans à-coup
+			yaw = wrapf(yaw - e.relative.x * ROT_SPEED * (1.0 if before >= CLICK_PX else 0.0), -PI, PI)
 	if D.PAINT.has(G.build_mode):
 		var p = ground_at(sp)
 		if p != null:
@@ -207,12 +316,16 @@ func _on_button(e: InputEventMouseButton) -> void:
 	var sp := e.position
 	if e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = clampf(zoom + (3 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3), 12, 100)
+			zoom = clampf(zoom + (3 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3), 12, 140)
 			return
 		if G.over:
 			return
 		if e.button_index == MOUSE_BUTTON_MIDDLE:
 			pan = true
+			return
+		if e.button_index == MOUSE_BUTTON_RIGHT:
+			rot = true
+			rot_dist = 0.0
 			return
 		if D.PAINT.has(G.build_mode):
 			if e.button_index == MOUSE_BUTTON_LEFT:
@@ -220,31 +333,21 @@ func _on_button(e: InputEventMouseButton) -> void:
 				var p = ground_at(sp)
 				if p != null:
 					G.paint_at(G.cell_of(p), false)
-			elif e.button_index == MOUSE_BUTTON_RIGHT:
-				G.cancel_build()
 			return
 		if G.build_mode != "":
 			if e.button_index == MOUSE_BUTTON_LEFT:
 				G.try_place()
-			elif e.button_index == MOUSE_BUTTON_RIGHT:
-				G.cancel_build()
 			return
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			drag = sp
-		elif e.button_index == MOUSE_BUTTON_RIGHT and G.selected.size():
-			var p = ground_at(sp)
-			if p == null:
+			# clic maintenu sur un gisement de fer ou un bosquet : récolte à la main
+			var hp = ground_at(sp)
+			if hp != null and G.start_harvest(hp):
 				return
-			for i in G.selected.size():
-				var a := i * 2.4
-				var r := 1.1 + i * 0.25 if i else 0.0
-				G.selected[i].move_order(p + Vector3(cos(a) * r, 0, sin(a) * r))
-			_order_marker(p)
+			drag = sp
 	else:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			G.painting = false
-		if e.button_index == MOUSE_BUTTON_MIDDLE:
-			pan = false
+			G.stop_harvest()
 		if e.button_index != MOUSE_BUTTON_LEFT or drag == null:
 			return
 		G.hud.drag_rect.visible = false
@@ -259,6 +362,8 @@ func _on_button(e: InputEventMouseButton) -> void:
 			if G.selected.size():
 				var pl := "s" if G.selected.size() > 1 else ""
 				G.message("%d garde%s sélectionné%s. Clic droit pour les déplacer." % [G.selected.size(), pl, pl], 2.5)
+		elif Meteo.click(sp):
+			pass
 		else:
 			var gd = pick_at(sp, G.guards.filter(func(x): return x.active()))
 			G.clear_sel()
@@ -277,6 +382,22 @@ func _on_button(e: InputEventMouseButton) -> void:
 				G.set_focus(who)
 		drag = null
 
+## Clic droit bref (sans glisser) : annule la construction, sinon envoie les gardes sélectionnés.
+func _right_click(sp: Vector2) -> void:
+	if G.over:
+		return
+	if G.build_mode != "":
+		G.cancel_build()
+		return
+	var p = ground_at(sp)
+	if p == null or G.selected.is_empty():
+		return
+	for i in G.selected.size():
+		var a := i * 2.4
+		var r := 1.1 + i * 0.25 if i else 0.0
+		G.selected[i].move_order(p + Vector3(cos(a) * r, 0, sin(a) * r))
+	_order_marker(p)
+
 func _order_marker(p: Vector3) -> void:
 	var mk := MeshInstance3D.new()
 	var t := TorusMesh.new()
@@ -293,6 +414,8 @@ func _order_marker(p: Vector3) -> void:
 		m.albedo_color.a = 1 - k, mk.queue_free)
 
 func _pan_cam(dt: float) -> void:
+	if G.hud.tree.visible:
+		return
 	var mx := 0.0
 	var my := 0.0
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): my -= 1
@@ -302,7 +425,7 @@ func _pan_cam(dt: float) -> void:
 	var vp := get_viewport()
 	var m := vp.get_mouse_position()
 	var sz := vp.get_visible_rect().size
-	if drag == null and not pan and DisplayServer.window_is_focused() and Rect2(Vector2.ZERO, sz).has_point(m):
+	if drag == null and not pan and not rot and DisplayServer.window_is_focused() and Rect2(Vector2.ZERO, sz).has_point(m):
 		var E := 6.0
 		if m.x < E: mx -= 1
 		elif m.x > sz.x - E: mx += 1
@@ -311,18 +434,23 @@ func _pan_cam(dt: float) -> void:
 	if mx == 0 and my == 0:
 		return
 	var s := 22 * dt * zoom / 30
-	var r := Vector3(1, 0, -1).normalized()
-	var f := Vector3(-1, 0, -1).normalized()
+	var r := Vector3(1, 0, -1).normalized().rotated(Vector3.UP, yaw)
+	var f := Vector3(-1, 0, -1).normalized().rotated(Vector3.UP, yaw)
 	cam_target += r * mx * s - f * my * s
 	_clamp_cam()
 
 ## ----------------------------------------------------------- boucle
 func _process(delta: float) -> void:
 	var real := minf(delta, 0.05)
+	if perf:
+		_perf_frame(real)
+		return
 	if autotest:
 		_autotest(real)
 	if uitest:
 		_uitest(real)
+	if progtest:
+		_progtest()
 	var dt := real * G.speed
 	sim_t += dt
 	_pan_cam(real)
@@ -342,27 +470,312 @@ func _process(delta: float) -> void:
 ## ----------------------------------------------------------- partie automatique (tests)
 var grass_hits := 0
 
+## Joueur automatique partant de zéro (sans triche) : affiche l'heure de jeu de chaque étape pour régler le rythme.
+const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2],
+	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
+	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 4, -2], ["alambic", 16, -2], ["echoppe", -2, -2], ["rucher", 38, -4], ["ciergerie", 38, -10], ["temple", 28, 6]]
+const PROG_RESEARCH := ["base", "ferme", "guerrier", "ranger", "mine", "bucheron", "magicien", "clerc", "auberge", "poste"]
+## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
+const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 26, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
+	["puits", -50, -2], ["balayeur", 20, -2], ["arene", -43, 9], ["crypte", 29, -23], ["fontaine", -8, 6], ["camp", -55, 9],
+	["ogres", -50, 6], ["kiosque", -14, 6], ["faille", 39, -23], ["statue", 1, 5]]
+const PROG_LATE_RESEARCH := ["comptoir", "rats", "fripier", "guilde", "ecurie", "puits", "proprete", "arene", "crypte",
+	"embellir", "camp", "arsenal", "ogres", "faille", "agrandir"]
+
+func _progtest() -> void:
+	G.speed = 12
+	if sim_t < prog_t:
+		return
+	prog_t = sim_t + 1.0
+	var mark := func(k: String):
+		if not prog_seen.has(k):
+			prog_seen[k] = true
+			print("[progtest] %5.1f min  %s  (or %d, récits %d/%d, peu communs %d/%d, habitants %d, aventuriers %d, vagues %d)" % [sim_t / 60, k, G.gold, G.tales, G.tales_total, G.rare, G.rare_total, G.vills.size(), G.advs.size(), G.waves_won])
+	if prog_min > 0 and sim_t >= prog_min_t:
+		_prog_minute()
+	var late := prog_min > 0 and prog_seen.has("bâti %d %s" % [PROG_BUILD.size() - 1, PROG_BUILD[-1][0]])
+	for r in (PROG_RESEARCH + PROG_LATE_RESEARCH) if late else PROG_RESEARCH:
+		# la ville attend que la première chaîne de héros soit bâtie
+		if ["auberge", "poste"].has(r) and G.count_b("forgeron") == 0:
+			continue
+		if G.can_research(r) and G.do_research(r):
+			mark.call("recherche " + r)
+	var order: Array = (PROG_BUILD + PROG_LATE) if late else PROG_BUILD
+	for i in order.size():
+		var b: Array = order[i]
+		if prog_seen.has("bâti %d %s" % [i, b[0]]) or not G.bld_known(b[0]):
+			continue
+		if G.can_afford(b[0]):
+			G.start_build(b[0])
+			_ghost_at(b[1], b[2])
+			if G.ghost_ok:
+				G.try_place()
+			else:
+				print("[progtest] ERREUR : emplacement refusé ", b)
+			G.cancel_build()
+			mark.call("bâti %d %s" % [i, b[0]])
+		break
+	_prog_harvest()
+	_prog_spend(order)
+	if G.rare_total > 0:
+		mark.call("premier récit peu commun")
+	if G.first_hero:
+		mark.call("premier héros")
+	for c in G.unlocked:
+		if G.unlocked[c]:
+			mark.call("classe attirée : " + c)
+	var done: bool = sim_t > prog_min * 60 if prog_min > 0 else (sim_t > 3600 or G.unlocked.values().all(func(x): return x))
+	if G.over or done:
+		mark.call("fin (%s)" % ("défaite" if G.over else "ok"))
+		if prog_min > 0:
+			_prog_summary()
+		get_tree().quit()
+
+## Dépenses d'un joueur au-delà de la liste de construction : agrandir ce qui déborde, peupler et entraîner
+## le donjon. Une dépense par seconde de jeu au plus, et toujours une réserve pour le prochain bâtiment de la liste.
+func _prog_spend(order: Array) -> void:
+	var reserve := 150
+	for i in order.size():
+		var b: Array = order[i]
+		if not prog_seen.has("bâti %d %s" % [i, b[0]]) and G.bld_known(b[0]):
+			reserve += int(D.B[b[0]].cost)
+			break
+	var spare := G.gold - reserve
+	if spare <= 0:
+		return
+	# 1. bâtiment qui a une file d'attente (ou ferme quand les vivres baissent) : le moins cher d'abord
+	var best = null
+	for b in G.buildings:
+		var c: int = b.up_cost()
+		if c <= 0 or c > spare or b.build_k < 1.0:
+			continue
+		var need: bool = b.line_count() > 0 if b.id != "ferme" else G.food < G.advs.size() * 3
+		if b.id == "balayeur":
+			need = G.city.dirt.size() > 30
+		if need and (best == null or c < best.up_cost()):
+			best = b
+	if best != null and G.upgrade(best):
+		prog_spent["agrandir " + best.id] = prog_spent.get("agrandir " + best.id, 0) + 1
+		return
+	# 2. donjon : des monstres sur chaque niveau ouvert et fréquenté, puis entraîner ceux qu'on bat trop souvent
+	for f in G.cave.floors.size():
+		var fl: Dictionary = G.cave.floors[f]
+		if not fl.open or fl.tries < 3:
+			continue
+		if fl.m.size() < G.cave.max_per() and G.cave.recruit_cost(f) <= spare:
+			G.cave.action("recruit", f)
+			prog_spent["monstre"] = prog_spent.get("monstre", 0) + 1
+			return
+		# entraîner seulement si les héros gagnent presque toujours, et pas plus d'une fois par minute de jeu
+		if fl.tries >= 10 and float(fl.wins) / fl.tries > 0.85 and sim_t - prog_train_t > 60 and G.cave.train_cost(f) <= spare:
+			prog_train_t = sim_t
+			G.cave.action("train", f)
+			prog_spent["entraînement"] = prog_spent.get("entraînement", 0) + 1
+			return
+
+## Récolte à la main tant que la mine ou le bûcheron manquent : le bot « tient le clic » sur le gisement qui en a besoin.
+var prog_hk := 0
+## achats du bot hors liste de construction (bilan)
+var prog_spent := {}
+var prog_train_t := -999.0
+func _prog_harvest() -> void:
+	var need: Array = []
+	for k in ["fer", "bois"]:
+		var r := G.harvest_research(k)
+		var auto: String = {"fer": "mine", "bois": "bucheron"}[k]
+		if G.research.has(r) and G.count_b(auto) == 0 and G.harvest_target(k, U.TOWN_C) != null:
+			need.append(k)
+	if need.is_empty():
+		G.stop_harvest()
+		return
+	prog_hk += 1
+	var k: String = need[(prog_hk / 8) % need.size()]
+	if not G.harvest.is_empty() and G.harvest.k == k:
+		return
+	G.stop_harvest()
+	for g in U.DEPOSITS:
+		if g.k == k:
+			G.start_harvest(g.c)
+			if not prog_seen.has("récolte " + k):
+				prog_seen["récolte " + k] = true
+				print("[progtest] %5.1f min  récolte à la main : %s" % [sim_t / 60, k])
+			return
+
+## Relevé d'une minute : or en caisse, recettes et dépenses de la minute, par source.
+func _prog_minute() -> void:
+	prog_min_t += 60.0
+	var inc := {}
+	var out := {}
+	for k in G.income:
+		var d: int = G.income[k] - prog_last.get("+" + k, 0)
+		if d:
+			inc[k] = d
+		prog_last["+" + k] = G.income[k]
+	for k in G.outgo:
+		var d: int = G.outgo[k] - prog_last.get("-" + k, 0)
+		if d:
+			out[k] = d
+		prog_last["-" + k] = G.outgo[k]
+	var lv := 0.0
+	var hi := 0
+	for a in G.advs:
+		lv += a.level
+		if a.level >= 5:
+			hi += 1
+	var n := G.advs.size()
+	var tin: int = inc.values().reduce(func(a, b): return a + b, 0)
+	var tout: int = out.values().reduce(func(a, b): return a + b, 0)
+	var row := {"min": roundi(sim_t / 60), "gold": G.gold, "in": tin, "out": tout, "advs": n, "lv": lv / maxi(n, 1), "hi": hi, "inc": inc}
+	prog_rows.append(row)
+	var top := inc.keys()
+	top.sort_custom(func(a, b): return inc[a] > inc[b])
+	var parts := []
+	for k in top.slice(0, 5):
+		parts.append("%s %d" % [k, inc[k]])
+	print("[or] min %3d  caisse %6d  +%5d  -%5d  héros %3d (niv. moy. %.1f, %d niv.5+)  | %s%s" % [row.min, G.gold, tin, tout, n, row.lv, hi, ", ".join(parts), ("  || dépenses : %s" % out) if tout else ""])
+
+## Bilan : recettes totales par source et moment où le revenu décolle.
+func _prog_summary() -> void:
+	var tot: int = G.income.values().reduce(func(a, b): return a + b, 0)
+	var ks := G.income.keys()
+	ks.sort_custom(func(a, b): return G.income[a] > G.income[b])
+	print("[or] BILAN recettes %d, dépenses %d" % [tot, G.outgo.values().reduce(func(a, b): return a + b, 0)])
+	print("[or] achats du joueur automatique : %s ; dépenses par poste : %s" % [prog_spent, G.outgo])
+	for k in ks:
+		print("[or]   %-14s %7d  %4.1f %%" % [k, G.income[k], 100.0 * G.income[k] / maxi(tot, 1)])
+	for k in G.outgo:
+		print("[or]   dépense %-12s %6d" % [k, G.outgo[k]])
+	# premières minutes où le revenu dépasse 2×, 4×, 8× le revenu de la minute 5
+	if prog_rows.size() > 5:
+		var base: int = maxi(prog_rows[4].in, 1)
+		for m in [2, 4, 8, 16]:
+			for r in prog_rows:
+				if r.in >= base * m:
+					print("[or]   revenu ×%d (vs min 5, %d/min) atteint à la minute %d" % [m, base, r.min])
+					break
+
+## Vérifie l'arbre de recherche : verrous, prix croissants, déblocages.
+func _test_research() -> void:
+	var ck := func(n: String, ok: bool): print("[autotest] recherche, %s : %s" % [n, "ok" if ok else "ERREUR"])
+	ck.call("rien à bâtir au départ", D.B_ORDER.all(func(b): return not G.bld_known(b)) and G.bld_known("route") and G.bld_known("demolir"))
+	G.start_build("taverne")
+	ck.call("taverne refusée", G.build_mode == "")
+	ck.call("guerrier verrouillé", not G.can_research("guerrier"))
+	ck.call("base pour 1 récit", G.tales == 1 and G.do_research("base", true) and G.tales == 0)
+	ck.call("base débloque", ["taverne", "champ", "brasserie"].all(G.bld_known) and not G.bld_known("ferme"))
+	G.tales = 999
+	ck.call("guerrier attend un héros", not G.do_research("guerrier", true))
+	G.first_hero = true
+	ck.call("magicien après guerrier et ranger", not G.can_research("magicien"))
+	ck.call("guerrier : fonderie et forge, pas la mine", G.do_research("guerrier", true) and G.bld_known("forgeron") and G.bld_known("fonderie") and not G.bld_known("mine"))
+	ck.call("mine refusée sans récit peu commun", G.rare == 0 and not G.do_research("mine", true))
+	G.rare = 2
+	ck.call("mine pour 2 peu communs", G.do_research("mine", true) and G.bld_known("mine") and G.rare == 0)
+	G.do_research("ranger", true)
+	ck.call("bûcheron après ranger", G.bld_known("archerie") and not G.bld_known("bucheron"))
+	G.rare = 0
+	ck.call("donjon : 10 peu communs", G.research_rare("rats") == 10 and not G.do_research("rats", true))
+	G.tales = 0
+	ck.call("ville refusée sans récits", not G.do_research("ferme", true))
+	G.tales = 9999
+	G.rare = 9999
+	G.gold = 0
+	ck.call("ville sans or", G.do_research("ferme", true) and G.gold == 0)
+	ck.call("préalable exigé", not G.do_research("arene", true))
+	for r in D.RESEARCH:
+		G.do_research(r, true)
+	ck.call("tout est accessible", D.B_ORDER.all(G.bld_known) and G.research.size() == D.RESEARCH.size())
+	ck.call("aucune classe avant le premier objet", not G.unlocked.values().has(true))
+	var c1 := G.research_cost("agrandir")
+	ck.call("agrandir répétable (prix %d puis %d)" % [c1, G.research_cost("agrandir") * 2], G.research_rank("agrandir") == 1 and G.can_research("agrandir") and G.do_research("agrandir", true) and G.research_rank("agrandir") == 2 and G.research_cost("agrandir") == c1 * 2)
+	G.research["agrandir"] = 1
+	G.research.erase("ranger")
+	G.tales = G.research_cost("ranger")
+	G.rare = 0
+	var dur := G.tales * D.RESEARCH_SEC
+	G.do_research("ranger")
+	ck.call("durée %d s, une à la fois" % dur, G.studying("heros") == "ranger" and G.tales == 0 and not G.has_research("ranger") and not G.can_research("ranger"))
+	G.step_study(dur - 1)
+	var mid := not G.has_research("ranger") and G.study_k("heros") > 0.9
+	G.step_study(1.5)
+	ck.call("recherche terminée après le délai", mid and G.has_research("ranger") and G.studying("heros") == "")
+	G.research.erase("proprete")
+	G.tales = 100
+	G.rare = 100
+	G.do_research("proprete")
+	var gdur: float = G.studies.or.len
+	ck.call("recherche de ville : %d s, une à la fois" % gdur, gdur == maxf(G.research_cost("proprete") * D.RESEARCH_SEC, D.RESEARCH_MIN) and not G.has_research("proprete") and not G.can_research("agrandir"))
+	G.step_study(gdur + 0.1)
+	ck.call("recherche de ville terminée", G.has_research("proprete") and G.studies.is_empty())
+	G.rare = 0
+	G.tales = 0
+
+## Place le fantôme d'un test à un emplacement de la carte classique, transposé sur la carte tirée
+## (rangée de route, colonne et côté de la grotte), puis cherche autour si le terrain le refuse.
+func _ghost_at(x: float, z: float) -> void:
+	var p := Vector3(x, 0, z + U.RZ - 3)
+	# côté nord : la route principale n'a plus qu'une rangée (RZ), on rapproche d'une case
+	if z < 0 and x < 28:
+		p.z += 2
+	if x >= 28 and z <= -1:
+		p.x += U.RX - 33
+		if U.CAVE_POS.z > U.RZ:
+			p.z = U.RZ - 1 - (z - 2)
+	# bâtiment d'extraction : on part du gisement de sa sorte le plus proche, côté route principale
+	var k: String = D.DEPOSIT.get(G.build_mode, "")
+	if k != "" and not U.near_deposit(p, D.half_of(G.build_mode), k):
+		var best = null
+		for d in U.DEPOSITS:
+			if d.k == k and (best == null or U.fdist(d.c, p) < U.fdist(best.c, p)):
+				best = d
+		if best != null:
+			p = best.c + Vector3(0, 0, signf(U.RZ - best.c.z) * (best.r + D.half_of(G.build_mode) + 1))
+	var good := func() -> bool:
+		return G.ghost_ok and (D.WALLISH.has(G.build_mode) or D.DECOR.has(G.build_mode) or G.linked(G.ghost_pos, D.half_of(G.build_mode)))
+	G.ghost_move(p)
+	if good.call():
+		return
+	var fallback = p if G.ghost_ok else null
+	for r in range(2, 26, 2):
+		for dz in range(-r, r + 1, 2):
+			for dx in range(-r, r + 1, 2):
+				if maxi(absi(dx), absi(dz)) == r:
+					G.ghost_move(p + Vector3(dx, 0, dz))
+					if good.call():
+						return
+					if G.ghost_ok and fallback == null:
+						fallback = p + Vector3(dx, 0, dz)
+	G.ghost_move(fallback if fallback != null else p)
+
 func expected_spent() -> int:
 	var t := 0
 	for b in G.buildings:
 		t += b.d.cost
 	return t - D.B.taverne.cost - D.B.ferme.cost
 var grass_max_tav := 0
+var acc_line := {}
+## longueur maximale de file observée par type de bâtiment
+var line_seen := {}
+
+func _watch_lines() -> void:
+	for b in G.buildings:
+		if b.line.size():
+			line_seen[b.id] = maxi(line_seen.get(b.id, 0), b.line_count())
 
 ## Compte les personnages qui marchent hors des routes (devrait rester à 0).
 func _check_grass() -> void:
 	for t in G.buildings.filter(func(b): return b.id == "taverne"):
 		grass_max_tav = maxi(grass_max_tav, t.guests.size())
-		if t.guests.size() > 6:
+		if t.guests.size() > t.room():
 			print("[autotest] ERREUR : taverne à %d clients" % t.guests.size())
 	for a in G.advs + G.vills:
 		if not a.g.visible:
 			continue
-		if not a.is_v and (a.state == "inside" or a.state == "brawl" or a.state == "dazed" or a.state == "fight" or a.action == "enter" or a.action == "exit"):
+		if not a.is_v and (a.state == "inside" or a.hold or a.state == "brawl" or a.state == "dazed" or a.state == "fight" or a.action == "enter" or a.action == "exit"):
 			continue
 		if not a.is_v and a.off_ok:
 			continue
-		if a.is_v and (a.state == "work" or a.state == "sleep"):
+		if a.is_v and (a.state == "work" or a.state == "exit"):
 			continue
 		var near := false
 		for o in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
@@ -381,19 +794,60 @@ func _autotest(real: float) -> void:
 	if test_step == 0:
 		test_step = 1
 		print("[autotest] prix : taverne %d, ferme %d" % [G.cost_of("taverne"), G.cost_of("ferme")])
-		G.gold = 5000
+		_test_research()
+		G.gold = 6000
 		G.start_build("taverne")
-		G.ghost_move(Vector3(-21, 0, 7))
+		_ghost_at(-21, 7)
 		G.try_place()
-		for spot in [["maison", -14, 6], ["maison", -8, 6], ["auberge", -2, 6], ["temple", 4, 6], ["forgeron", 10, 6], ["mine", 16, 6], ["fonderie", 22, 6], ["bucheron", -20, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["echoppe", -2, -2], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["maison", 22, -2], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9]]:
+		for spot in [["auberge", -2, 6], ["temple", 4, 6], ["forgeron", 10, 6], ["mine", 16, 6], ["fonderie", 22, 6], ["bucheron", -20, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["echoppe", -2, -2], ["fripier", 26, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["scierie", -44, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["rucher", 38, -16], ["ciergerie", 30, -10], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
 			G.start_build(spot[0])
-			G.ghost_move(Vector3(spot[1], 0, spot[2]))
+			_ghost_at(spot[1], spot[2])
 			G.try_place()
 		G.cancel_build()
-		print("[autotest] or après pose : %d (attendu %d) ; prix suivants : taverne %d, ferme %d" % [G.gold, 5000 - expected_spent(), G.cost_of("taverne"), G.cost_of("ferme")])
-		for i in 16:
-			G.add_villager("Testeur %d" % i, 0x8a6a3a, U.TOWN_C + Vector3(i - 8, 0, 0), "")
+		print("[autotest] or après pose : %d (attendu %d) ; prix suivants : taverne %d, ferme %d" % [G.gold, 6000 - expected_spent(), G.cost_of("taverne"), G.cost_of("ferme")])
+		# niveaux 7 à 10 : une entrée prudente chacun, payée à part
+		for spot in [["embarcadere", -67, -2], ["galerie", -74, -2], ["bibliotheque", -68, 7], ["escalier", -75, 7]]:
+			G.gold += G.cost_of(spot[0])
+			G.start_build(spot[0])
+			_ghost_at(spot[1], spot[2])
+			G.try_place()
+		G.cancel_build()
+		print("[autotest] employés : %d bâtiments à pourvoir, %s" % [G.buildings.filter(func(b): return b.needs).size(), "tous pourvus" if G.buildings.all(func(b): return not b.needs or b.worker != null) else "ERREUR"])
 		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size())
+		var acc: Array = G.buildings.filter(func(x): return x.floor_i > 0)
+		var _near_tv: Vector3 = G.buildings.filter(func(x): return x.id == "taverne")[0].pos + Vector3(-6, 0, -11)
+		for b in G.buildings:
+			b.build_k = 1.0  # chantiers achevés d'office : on vérifie les règles, pas l'animation
+		G.cave._step_access()
+		# cabane du balayeur : un balai de plus par niveau, tous partent avec la cabane
+		var bal = G.buildings.filter(func(x): return x.id == "balayeur")
+		if bal.size():
+			var cb = bal[0]
+			G.assign_jobs()
+			var g0: int = G.gold
+			while G.upgrade(cb):
+				pass
+			G.assign_jobs()
+			var nb: int = G.vills.filter(func(v): return v.magic and v.job == cb).size()
+			var paid: int = g0 - G.gold
+			G.gold = g0
+			print("[autotest] balayeur : niveau %d, %d balais, %d or (attendu %d) : %s" % [cb.lv, nb, paid, D.B.balayeur.cost * 10, "ok" if cb.lv == 5 and nb == 5 and paid == D.B.balayeur.cost * 10 else "ERREUR"])
+		print("[autotest] accès au donjon : %d posés, reliés %s, niveaux ouverts %s, trop près d'une taverne refusé : %s" % [acc.size(), "ok" if acc.all(func(x): return x.connected) else "ERREUR", "ok" if G.cave.floors.all(func(f): return f.open and f.m.size() == 2) or G.cave.floors[0].m.size() > 2 else "ERREUR", "ok" if not G.can_place(_near_tv, "rats") and G.near_tavern(_near_tv, "rats") else "ERREUR"])
+		# gisements : chaque bâtiment d'extraction touche le sien, refusé loin de tout gisement et dessus
+		var dep_ok := true
+		for id in D.DEPOSIT:
+			var k: String = D.DEPOSIT[id]
+			var dep: Array = U.DEPOSITS.filter(func(x): return x.k == k)
+			var bs: Array = G.buildings.filter(func(x): return x.id == id)
+			if dep.is_empty() or bs.is_empty() or not bs.all(func(x): return U.near_deposit(x.pos, x.half, k)):
+				dep_ok = false
+			if G.can_place(Vector3(-60, 0, -30), id) or (dep.size() and G.can_place(G.snap(dep[0].c, id), id)):
+				dep_ok = false
+		print("[autotest] gisements : %d (%s), extraction à côté, refusée ailleurs : %s" % [U.DEPOSITS.size(), ", ".join(U.DEPOSITS.map(func(x): return x.k)), "ok" if dep_ok else "ERREUR"])
+		var g0: int = G.gold
+		var b0: int = G.beer
+		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)
+		print("[autotest] comptoir : vente %s, or %+d, bière %+d" % [ok, G.gold - g0, G.beer - b0])
 		var dist := {}
 		for i in 20000:
 			var r := G.pick_race()
@@ -413,10 +867,70 @@ func _autotest(real: float) -> void:
 				G.hud.visible = false
 			if arg == "--tab":
 				G.hud.toggle_overview()
+			if arg.begins_with("--tree="):
+				if OS.get_cmdline_user_args().has("--treestart"):
+					G.research = {"base": true, "guerrier": true, "ferme": true, "comptoir": true, "poste": true}
+					G.unlocked = {"ranger": false, "guerrier": true, "magicien": false, "clerc": false}
+					G.tales = 43
+					G.rare = 3
+					G.gold = 130
+					G.first_hero = true
+					G.do_research("ranger")
+					G.do_research("fripier")
+					G.studies.heros.t = G.studies.heros.len * 0.35
+					G.studies.or.t = G.studies.or.len * 0.6
+					G.hud.render_build()
+				G.hud.toggle_tree()
+				G.hud.set_branch(arg.substr(7))
+			if arg.begins_with("--finrecherche"):
+				# --finrecherche[=id] : bannière de fin d'une recherche (fripier par défaut)
+				var rid: String = arg.substr(15) if arg.length() > 15 else "fripier"
+				G.tales += 200
+				G.rare += 50
+				G.first_hero = true
+				G.research.erase(rid)
+				for q in D.RESEARCH[rid].req:
+					G.research[q] = true
+				G.studies.erase(G.study_slot(rid))
+				G.do_research(rid)
+				G.studies[G.study_slot(rid)].t = G.studies[G.study_slot(rid)].len - 0.3
+			if arg.begins_with("--classe="):
+				# entrée remarquée du premier héros d'une classe
+				G.unlocked[arg.substr(9)] = false
+				G.item_crafted(arg.substr(9))
 			if arg.begins_with("--focus="):
 				G.set_focus(G.find_b(arg.substr(8)))
+			if arg == "--catalogue":
+				BLook.catalogue(Vector3.ZERO)
+			if arg.begins_with("--etages="):
+				Site.planche(arg.substr(9))
+			if arg.begins_with("--planche="):
+				Entrees.planche(arg.substr(10))
+			if arg.begins_with("--meteo="):
+				Meteo.hold = true
+				Meteo.set_weather(arg.substr(8))
+			if arg == "--alt":
+				var ek := InputEventKey.new()
+				ek.keycode = KEY_ALT
+				ek.physical_keycode = KEY_ALT
+				ek.pressed = true
+				Input.parse_input_event(ek)
+			if arg == "--file":
+				_stage_line()
+			if arg == "--ecurie":
+				_stage_stable()
+			if arg.begins_with("--niveau="):
+				_stage_levels(int(arg.get_slice("=", 1)))
+			if arg == "--camp":
+				_stage_camp()
+			if arg.begins_with("--flane"):
+				_stage_stroll(arg.get_slice("=", 1) if arg.contains("=") else "lac")
+			if arg == "--balai":
+				_stage_broom()
 			if arg == "--focusadv" and G.advs.size():
 				G.set_focus(G.advs[0])
+			if arg == "--focusvil" and G.vills.size():
+				G.set_focus(G.vills[0])
 			if arg == "--races":
 				var i := 0
 				for r in D.RACES:
@@ -443,18 +957,71 @@ func _autotest(real: float) -> void:
 	if shot_path != "" and test_t > 14:
 		cam_target = Vector3(shot_cam.x, 0, shot_cam.y)
 		zoom = shot_cam.z
-		if test_t > 15:
+		if has_meta("broom"):
+			var bv = get_meta("broom")
+			shot_cam = Vector3(bv.g.position.x, bv.g.position.z + 1.5, shot_cam.z)
+			cam_target = Vector3(shot_cam.x, 0, shot_cam.y)
+		if OS.get_cmdline_user_args().has("--bestiaire") and not has_meta("bestiaire"):
+			set_meta("bestiaire", true)
+			_bestiaire(cam_target)
+		if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--gestes")):
+			if not has_meta("gestes"):
+				var pg := Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--gestes="))
+				set_meta("gestes", _gestes(cam_target, int(pg[0].substr(9)) if pg.size() else -1))
+			for h in get_meta("gestes"):
+				var mv: bool = ["marche", "ivre", "blesse"].has(h.anim.force)
+				Chars.walk_anim(h.c, test_t, mv)
+				h.anim.step(real, test_t, mv)
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--chantier=") and test_t > 14.5 and not has_meta("chantier"):
+				# chantier en cours au moment de la capture : --chantier=id,x,z
+				set_meta("chantier", true)
+				var cv: PackedStringArray = arg.substr(11).split(",")
+				G.gold += 2000
+				G.start_build(cv[0])
+				_ghost_at(float(cv[1]), float(cv[2]))
+				G.try_place()
+				G.cancel_build()
+				var cb = G.buildings[G.buildings.size() - 1]
+				shot_cam = Vector3(cb.pos.x, cb.pos.z + 2, shot_cam.z)
+				print("[autotest] chantier : %s en %s" % [cb.id, cb.pos])
+			if arg.begins_with("--poste="):
+				# employé à son poste : --poste=id cadre la façade du bâtiment, de trois quarts
+				var pb = G.find_b(arg.substr(8))
+				if pb != null:
+					shot_cam = Vector3(pb.pos.x, pb.pos.z + 0.5, shot_cam.z)
+					cam_target = Vector3(shot_cam.x, 0, shot_cam.y)
+					yaw = pb.g.rotation.y - PI / 4 + 0.35
+					var pw = pb.worker.w if pb.worker != null else null
+					if pw != null and pw.mode == "walk" and pw.after == "post" and pw.path.size():
+						pb.worker.g.position = pw.path[-1]
+						pw.path = [pw.path[-1]]
+					if test_t > 14.9 and not has_meta("poste"):
+						set_meta("poste", true)
+						var wv = pb.worker
+						print("[autotest] poste : %s, employé %s (%s)" % [pb.id, wv.first if wv != null else "aucun", wv.status_text() if wv != null else ""])
+						if wv != null and wv.w != null:
+							print("[autotest]   mode %s, après %s, chemin %s, position %s" % [wv.w.mode, wv.w.after, wv.w.path, wv.g.position])
+		if has_meta("broom") and test_t > 14.2 and int(test_t * 10) % 2 == 0 and int(test_t * 10) != int((test_t - real) * 10):
+			# --balai : quelques images intermédiaires pour juger du mouvement
+			get_viewport().get_texture().get_image().save_png(shot_path.replace(".png", "_%d.png" % int(test_t * 10)))
+		# --shotat=secondes : capture plus tardive (bannières, cartes qui volent, arrivées)
+		var at := 15.0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--shotat="):
+				at = float(arg.substr(9))
+			if arg == "--suivre" and G.focus != null and G.focus is Adventurer:
+				shot_cam = Vector3(G.focus.g.position.x, G.focus.g.position.z, shot_cam.z)
+		if test_t > at:
 			get_viewport().get_texture().get_image().save_png(shot_path)
-			print("[autotest] capture : ", shot_path)
+			print("[autotest] capture : ", shot_path, " (dernier bâtiment : %s, chantier %d %%)" % [G.buildings[-1].id, G.buildings[-1].build_k * 100] if G.buildings.size() else "")
 			get_tree().quit()
 		return
 	if test_step >= 1 and test_step < 3:
 		_check_grass()
+		_watch_lines()
 	if test_step == 1 and test_t > 10 and test_t < 10.2:
-		var h = G.find_b("maison")
-		G.set_focus(h)
-		h.upgrade()
-		h.upgrade()
+		G.set_focus(G.find_b("forgeron"))
 		for i in 2:
 			G.spawn_adventurer(3)
 		for i in 6:
@@ -462,16 +1029,90 @@ func _autotest(real: float) -> void:
 	if test_step == 1 and test_t > 20:
 		test_step = 2
 		G.recruit_guard()
+		var nv: int = G.vills.size()
+		var ng: int = G.guards.size()
+		G.demolish(G.find_b("fripier"))
+		print("[autotest] démolition : l'employé part avec le bâtiment : %s ; garde engagé : %s" % ["ok" if G.vills.size() == nv - 1 else "ERREUR", "ok" if ng == 1 else "ERREUR"])
 		G.announce_wave()
+	if test_step == 2 and test_t > 20 and not line_seen.has("personnel"):
+		# personnel à bout et héros ivres : bousculades, ardoises, pauses à la buvette, démission
+		line_seen["personnel"] = 1
+		G.research["pause"] = true
+		G.research["couvre"] = true
+		G.research["prime"] = true
+		G.gold += G.cost_of("buvette")
+		G.start_build("buvette")
+		_ghost_at(-8, 14)
+		G.try_place()
+		G.cancel_build()
+		var bv = G.find_b("buvette")
+		var bv_ok: bool = bv != null and bv.connected
+		for b in G.buildings:
+			b.build_k = 1.0
+		for i in G.advs.size():
+			if i % 2 == 0:
+				G.advs[i].tipsy = 6.0
+		var staff: Array = G.vills.filter(func(v): return not v.magic)
+		for v in staff:
+			v.morale = 30.0
+		if staff.size():
+			staff[0].morale = 0.5
+		print("[autotest] personnel : buvette posée %s, %d héros éméchés, %d habitants à bout" % ["ok" if bv_ok else "ERREUR", G.advs.filter(func(a): return a.drunk()).size(), staff.size()])
+	if test_step == 2 and test_t > 30 and not line_seen.has("fronde"):
+		line_seen["fronde"] = 1
+		G.start_fronde()
+		var fm: Array = G.fronde.get("ms", [])
+		print("[autotest] fronde : %d frondeurs, revendication « %s », panneau %s" % [fm.size(), G.fronde.ask[1] if G.fronde.size() else "?", "ok" if G.hud.fronde_p.visible else "ERREUR"])
+	if test_step == 2 and test_t > 36 and not line_seen.has("fronde_fin"):
+		line_seen["fronde_fin"] = 1
+		var fm: Array = G.fronde.get("ms", []).duplicate()
+		var on: int = fm.filter(func(v): return v.state == "fronde").size()
+		G.gold += 500
+		G.end_fronde("ceder")
+		print("[autotest] fronde : %d manifestaient, réponse « céder » : %s" % [on, "ok" if G.fronde.is_empty() and fm.all(func(v): return v.state != "fronde" and v.placard == null) else "ERREUR"])
+	if test_step == 2 and test_t > 40 and not line_seen.has("démolition") and G.find_b("archerie") != null:
+		# démolir un bâtiment devant lequel on fait la queue ne doit laisser personne en plan
+		line_seen["démolition"] = 1
+		var ar = G.find_b("archerie")
+		var q: Array = G.advs.filter(func(a): return a.party == null and a.g.visible and a.state == "walk").slice(0, 2)
+		for a in q:
+			a.enqueue(ar)
+		G.demolish(ar)
+		print("[autotest] démolition devant %d héros en file : %s" % [q.size(), "ok" if q.all(func(a): return not G.advs.has(a) or a.action != "queue" or G.buildings.has(a.tb)) else "ERREUR"])
+	if test_step == 2:
+		for b in G.buildings:
+			if b.floor_i > 0:
+				acc_line[b.id] = maxi(acc_line.get(b.id, 0), b.line_count())
+				if b.guests.size() > b.room():
+					print("[autotest] ERREUR : %s à %d héros" % [b.id, b.guests.size()])
+		var full: Array = G.buildings.filter(func(b): return b.floor_i > 0 and b.guests.any(func(a): return a.state == "dungeon" or a.state == "dungeonWait"))
+		if test_t > 50 and not has_meta("demoli") and full.size():
+			set_meta("demoli", true)
+			var fb = full[0]
+			var fi: int = fb.floor_i
+			var inn: Array = fb.guests.duplicate()
+			var nm: int = G.cave.floors[fi].m.size()
+			G.demolish(fb)
+			G.cave._step_access()
+			print("[autotest] accès démoli (%s) avec %d héros : sortis %s, niveau fermé %s, monstres gardés %s" % [fb.id, inn.size(), "ok" if inn.all(func(a): return not G.advs.has(a) or (a.g.visible and a.state != "dungeon" and a.state != "dungeonWait")) else "ERREUR", "ok" if not G.cave.floors[fi].open else "ERREUR", "ok" if G.cave.floors[fi].m.size() == nm else "ERREUR"])
 	if test_step == 2 and test_t > 60:
+		print("[autotest] donjon, plus longues files : %s ; niveaux des héros : %s" % [acc_line, G.advs.map(func(a): return a.level)])
 		test_step = 3
 		for e in G.enemies:
 			print("[autotest] ennemi en ", e.g.position, " pv ", e.hp)
 		print("[autotest] taverne pv : ", G.taverne().hp if G.taverne() != null else -1, " ; bâtiments : ", G.buildings.size(), " ; stocks : ", G.buildings.map(func(b): return "%s %d/%d" % [b.id, b.inp, b.out]))
 		var cv: Cave = G.cave
-		print("[autotest] bière=%d nourriture=%d maison niv.%d cap %d ; étages : %s ; hors route : %d" % [G.beer, G.food, G.find_b("maison").lvl, G.find_b("maison").res_cap(), cv.floors.map(func(f): return "%d/%d" % [f.wins, f.tries]), grass_hits])
-		print("[autotest] guild_tried=" + str(G.advs.filter(func(a): return a.guild_tried).size()) + " solos=" + str(G.advs.filter(func(a): return a.party == null).size()) + " ; place des bagarres : %d combats ; guilde : %d inscrits, %d groupes formés ; groupes : %d ; drapeaux : %s" % [G.find_b("arene").fights, G.find_b("guilde").queue.size(), G.find_b("guilde").formed, G.parties.size(), G.buildings.filter(func(b): return b.needs).map(func(b): return b.flag_state.substr(0, 1))])
-		print("[autotest] t=%.0f s  or=%d  gagné=%d  aventuriers=%d  habitants=%d  gardes=%d  ennemis=%d  vagues=%d  grotte niv.%d  rep=%.1f" % [sim_t, G.gold, G.earned, G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), G.waves_won, G.cave.lvl, G.rep])
+		print("[autotest] bière=%d nourriture=%d niveaux du donjon : %s ; hors route : %d" % [G.beer, G.food, cv.floors.map(func(f): return "%d/%d" % [f.wins, f.tries]), grass_hits])
+		var stuck: Array = G.advs.filter(func(a): return a.state == "queue" and (a.tb == null or not a.tb.line.any(func(e): return e.ms.has(a))))
+		print("[autotest] files d'attente : longueurs max %s ; héros perdus hors file : %d" % [line_seen, stuck.size()])
+		print("[autotest] flâneries : %d au lac, %d dans les prés ; saynètes au grand air : %d à deux, %d en solo" % [G.outings.lac, G.outings.pre, G.outings.sayn, G.outings.solo])
+		print("[autotest] saletés : %d en ville, %d balayées, propreté %d %%, charme %d %%" % [G.city.dirt.size(), G.city.swept, G.city.cleanliness(), G.city.charm()])
+		print("[autotest] doléances (%d au total) : %s" % [G.city.gripes_total, G.city.top_gripes()])
+		var cy: City = G.city
+		print("[autotest] personnel : moral moyen %.0f (min %.0f), bousculades %d (chargements perdus %d), ardoises %d (%d or), démissions %d, pauses %d, arrestations %d, frondes %d, héros éméchés %d/%d ; moral, 5 dernières min : %s" % [cy.staff_morale(), G.vills.filter(func(v): return not v.magic).reduce(func(m, v): return minf(m, v.morale), 100.0), cy.bumps, cy.spilled, cy.tabs, cy.unpaid, cy.quits, cy.breaks, cy.arrests, cy.frondes, G.advs.filter(func(a): return a.drunk()).size(), G.advs.size(), cy.staff_sums().map(func(x): return "%s %+.0f" % [x[0], x[1]])])
+		print("[autotest] récits=%d (total %d) ; classes attirées : %s" % [G.tales, G.tales_total, G.unlocked])
+		print("[autotest] guild_tried=" + str(G.advs.filter(func(a): return a.guild_tried).size()) + " solos=" + str(G.advs.filter(func(a): return a.party == null).size()) + " ; camp : %d séances, %d héros entraînés ; place des bagarres : %d combats ; guilde : %d inscrits, %d groupes formés ; groupes : %d ; drapeaux : %s" % [G.find_b("camp").fights if G.find_b("camp") != null else -1, G.advs.filter(func(a): return a.trained > 0).size(), G.find_b("arene").fights, G.find_b("guilde").queue.size(), G.find_b("guilde").formed, G.parties.size(), G.buildings.filter(func(b): return b.needs).map(func(b): return b.flag_state.substr(0, 1))])
+		print("[autotest] t=%.0f s  or=%d  gagné=%d  aventuriers=%d  habitants=%d  gardes=%d  ennemis=%d  vagues=%d  donjon rang %d  rep=%.1f" % [sim_t, G.gold, G.earned, G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), G.waves_won, G.cave.lvl, G.rep])
 		get_tree().quit()
 
 ## ----------------------------------------------------------- test des entrées (souris simulée)
@@ -498,12 +1139,60 @@ func _btn_center(c: Control) -> Vector2:
 func _bld_btn(id: String) -> Button:
 	return G.hud.cards[id].b
 
+## Boutons de la caméra, envoyés au gestionnaire d'entrées comme le ferait la souris.
+func _test_camera() -> void:
+	var ck := func(n: String, ok: bool): print("[uitest] caméra, %s : %s" % [n, "ok" if ok else "ERREUR"])
+	var send := func(btn: int, pressed: bool, rel: Vector2):
+		var e: InputEventMouse
+		if btn:
+			e = InputEventMouseButton.new()
+			e.button_index = btn
+			e.pressed = pressed
+		else:
+			e = InputEventMouseMotion.new()
+			e.relative = rel
+		e.position = Vector2(700, 450)
+		e.global_position = e.position
+		get_viewport().push_input(e)
+	var drag_with := func(btn: int, rel: Vector2):
+		send.call(btn, true, Vector2.ZERO)
+		for i in 10:
+			send.call(0, false, rel / 10)
+		send.call(btn, false, Vector2.ZERO)
+	var t0 := cam_target
+	var y0 := yaw
+	G.start_build("taverne")
+	drag_with.call(MOUSE_BUTTON_RIGHT, Vector2(260, 0))
+	ck.call("droit maintenu pivote sans annuler la pose", absf(yaw - y0) > 1.0 and cam_target == t0 and G.build_mode == "taverne" and not rot)
+	_place_cam()
+	var under: Vector3 = ground_at(Vector2(700, 450))
+	drag_with.call(MOUSE_BUTTON_MIDDLE, Vector2(120, 0))
+	_place_cam()
+	ck.call("milieu maintenu déplace (le sol suit la souris)", cam_target != t0 and not pan and cam.unproject_position(under).distance_to(Vector2(820, 450)) < 12)
+	drag_with.call(MOUSE_BUTTON_RIGHT, Vector2.ZERO)
+	ck.call("clic droit bref annule la pose", G.build_mode == "")
+	var z0 := zoom
+	send.call(MOUSE_BUTTON_WHEEL_UP, true, Vector2.ZERO)
+	var z1 := zoom
+	send.call(MOUSE_BUTTON_WHEEL_DOWN, true, Vector2.ZERO)
+	ck.call("molette", z1 < z0 and zoom == z0)
+	yaw = y0
+
 func _uitest(real: float) -> void:
 	test_t += real
 	var steps := [
 		func(): _click(_btn_center(G.hud.start_screen.find_children("*", "Button", true, false)[0])),
+		func(): print("[uitest] arbre ouvert=%s, onglets=%d" % [G.hud.tree.visible, G.hud.tab_btns.filter(func(b): return b.visible).size()]),
+		func(): _click(_btn_center(G.hud.tree_nodes.base.btn)),
+		func():
+			print("[uitest] recherche en cours : %s" % ("ok" if G.studying("heros") == "base" and G.hud.study_chips.heros.p.visible and not G.research.has("base") else "ERREUR"))
+			G.studies.heros.t = G.studies.heros.len,
 		func(): _click(cam.unproject_position(Vector3(-20, 0, 6))),
-		func(): _click(_btn_center(_bld_btn("maison"))),
+		func():
+			G.gold = 1000
+			for r in ["ferme", "poste", "carriere", "tour"]:
+				G.do_research(r, true),
+		func(): _click(_btn_center(_bld_btn("taverne"))),
 		func(): _click(cam.unproject_position(Vector3(-14, 0, 6))),
 		func():
 			var e := InputEventKey.new()
@@ -516,16 +1205,32 @@ func _uitest(real: float) -> void:
 			for z in [7, 9, 11]:
 				_mouse(cam.unproject_position(Vector3(-8, 0, z)), 0, false)
 			_mouse(cam.unproject_position(Vector3(-8, 0, 11)), MOUSE_BUTTON_LEFT, false),
-		func(): _click(_btn_center(G.hud.tab_btns[3])),
+		func(): _click(_btn_center(G.hud.tab_btns[4])),
 		func(): _mouse(_btn_center(_bld_btn("tour")), 0, false),
 		func(): print("[uitest] onglet=%d fiche='%s' (%s)" % [G.hud.cat, G.hud.h_title.text, G.hud.h_why.text]),
 		func(): _click(_btn_center(G.hud.tab_btns[0])),
-		func(): _click(_btn_center(_bld_btn("maison"))),
+		func(): _click(_btn_center(_bld_btn("taverne"))),
 		func(): _click(cam.unproject_position(Vector3(-4, 0, 10))),
 		func():
 			print("[uitest] démarré=%s taverne=%s bâtiments=%s routes=%d or=%d mode='%s'" % [G.started, G.taverne() != null, G.buildings.map(func(b): return "%s%s" % [b.id, "" if b.connected else "(isolé)"]), G.ROADS.size(), G.gold, G.build_mode])
+			_test_camera()
 			cam_target = Vector3(-10, 0, 6)
 			zoom = 30,
+		func():
+			# doléance : un clic montre le lieu, L replie le registre
+			G.spawn_adventurer(1)
+			G.advs[0].gripe("taverne_pleine", G.buildings[1])
+			G.hud.render_hud(),
+		func(): _click(_btn_center(G.hud.book_rows[0].b)),
+		func():
+			print("[uitest] doléance, le clic montre le bâtiment : %s" % ("ok" if G.focus == G.buildings[1] and U.fdist(cam_target, G.buildings[1].pos) < 0.1 else "ERREUR"))
+			var e := InputEventKey.new()
+			e.physical_keycode = KEY_L
+			e.pressed = true
+			Input.parse_input_event(e),
+		func():
+			print("[uitest] doléance, L replie le registre : %s" % ("ok" if not G.hud.book_body.visible else "ERREUR"))
+			G.hud.toggle_book(),
 		func():
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--uishot="):
@@ -535,3 +1240,244 @@ func _uitest(real: float) -> void:
 	if test_t > 1.0 + ui_step * 0.7 and ui_step < steps.size():
 		steps[ui_step].call()
 		ui_step += 1
+
+
+## Capture de contrôle (« --file ») : taverne comble, file d'attente dans la rue et saletés.
+## Capture de contrôle (« --niveau=N ») : chaque bâtiment qui a des niveaux passe au niveau N.
+func _stage_levels(n: int) -> void:
+	for b in G.buildings:
+		if b.max_lv() > 1 and b.build_k >= 1.0:
+			b.lv = clampi(n, 1, b.max_lv())
+			Site.grow(b, false)
+			b.draw_stock()
+
+## Capture de contrôle (« --ecurie ») : chaque écurie garée complet.
+func _stage_stable() -> void:
+	for b in G.buildings:
+		if b.id != "ecurie":
+			continue
+		for sp in b.g.get_meta("stalls"):
+			var h := Chars.make_horse(U.pick([0x8a5a32, 0x5a3a22, 0xd8d0c0, 0x3a3a3a, 0xb07a40]))
+			h.position = Vector3(sp[0], 0.2, sp[1])
+			h.rotation.y = sp[2]
+			h.scale = Vector3.ONE * 0.78
+			b.g.add_child(h)
+
+func _stage_line() -> void:
+	var tv = G.taverne()
+	G.force_mount = false
+	for i in 28:
+		G.spawn_adventurer(1)
+		var a = G.advs[G.advs.size() - 1]
+		a.entered = true
+		a.purse = 99
+		a.g.position = tv.door()
+		if tv.has_room(1):
+			a.service(tv)
+		else:
+			a.enqueue(tv)
+			a.g.position = a.slot
+	G.force_mount = null
+	for i in 9:
+		G.city.add_dirt(tv.door() + Vector3(U.rnd(-4, 9), 0, U.rnd(-3, 0.5)), ["chope", "crottin", "os"][i % 3])
+
+## Capture de contrôle (« --balai ») : saletés autour du balai enchanté, caméra qui le suit.
+func _stage_broom() -> void:
+	var bv = null
+	for v in G.vills:
+		if v.magic:
+			bv = v
+	if bv == null:
+		print("[autotest] --balai : pas de balai enchanté")
+		return
+	set_meta("broom", bv)
+	var n0: int = G.city.dirt.size()
+	for i in 24:
+		G.city.add_dirt(bv.g.position + Vector3(U.rnd(-6, 6), 0, U.rnd(-6, 6)), ["chope", "crottin", "os"][i % 3])
+	print("[autotest] --balai : %s en %s, %d saletés posées" % [bv.name, bv.g.position, G.city.dirt.size() - n0])
+
+## Capture de contrôle (« --camp ») : un débutant de chaque classe à l'entraînement, caméra sur le camp.
+func _stage_camp() -> void:
+	var cp = G.find_b("camp")
+	if cp == null:
+		print("[autotest] --camp : pas de camp")
+		return
+	print("[autotest] --camp : camp en %s, ouvert %s" % [cp.pos, cp.is_open()])
+	G.force_mount = false
+	for i in 6:
+		G.spawn_adventurer(1, ["guerrier", "ranger", "magicien", "clerc", "apprenti", "guerrier"][i])
+		var a = G.advs[G.advs.size() - 1]
+		a.entered = true
+		a.purse = 99
+		a.g.position = cp.door()
+		a.service(cp)
+	G.force_mount = null
+	shot_cam = Vector3(cp.pos.x, cp.pos.z + 2, shot_cam.z)
+
+## Capture de contrôle (« --flane=lac », « --flane=pre ») : trois héros flânent au bord d'un lac
+## ou dans un pré, l'un d'eux lance une saynète (ricochets, papillon) ; caméra sur eux.
+func _stage_stroll(kind: String) -> void:
+	var sp: Dictionary = G._lake_spot(U.TOWN_C) if kind == "lac" else G._meadow_spot(U.TOWN_C)
+	if sp.is_empty():
+		var from: Array = U.LAKES.map(func(l): return l.c)
+		for i in 40:
+			from.append(Vector3(U.rnd(-90, 90), 0, U.rnd(-90, 90)))
+		for c in from:
+			sp = G._lake_spot(c) if kind == "lac" else G._meadow_spot(c)
+			if not sp.is_empty():
+				break
+	if sp.is_empty():
+		print("[autotest] --flane : aucun coin trouvé (%s)" % kind)
+		return
+	G.force_mount = false
+	var fw: Vector3 = U.flat(sp.look - sp.p).normalized()
+	var rt := Vector3(fw.z, 0, -fw.x)
+	var who := []
+	for i in 3:
+		G.spawn_adventurer(1, ["guerrier", "ranger", "magicien"][i])
+		var a = G.advs[G.advs.size() - 1]
+		a.entered = true
+		var q: Vector3 = sp.p + rt * (i - 1) * 1.5 - fw * absf(i - 1) * 0.6
+		a.g.position = Vector3(q.x, U.height_at(q.x, q.z), q.z)
+		a.stroll({"p": q, "kind": sp.kind, "look": sp.look})
+		a.arrive()
+		a.wait = 99
+		who.append(a)
+	G.force_mount = null
+	var lines: Array = D.SCENES[sp.kind][0 if kind == "lac" else 3]
+	G._start_scene([who[1], who[0]], lines, true)
+	shot_cam = Vector3(sp.p.x, sp.p.z + 1.5, shot_cam.z)
+	print("[autotest] --flane : %s en %s, regarde %s" % [sp.kind, sp.p, sp.look])
+
+## Capture de contrôle (« --bestiaire ») : monstres, gobelin et chevaux alignés devant la caméra.
+func _bestiaire(at: Vector3) -> void:
+	for i in D.FLOORS.size():
+		var m := Monster.new(i, 1 + i / 2, "Témoin", at + Vector3(-3.2 + (i % 3) * 2.6 - (i / 3) * 1.9, 0, 1.6 - (i % 3) * 2.6 - (i / 3) * 1.9))
+		m.g.visible = true
+		m.g.rotation.y = 0.9
+	var e := Enemy.new(at + Vector3(-3.4, 0, -1.2), 1)
+	e.g.rotation.y = 0.9
+	for i in 2:
+		var h := Chars.make_horse([0x8a5a32, 0xe8e0d0][i])
+		h.position = at + Vector3(1.2 + i * 2.2, 0, 3.4 - i * 2.2)
+		h.rotation.y = -0.5 + i * 2.6
+		G.world.add_child(h)
+
+## Capture de contrôle (« --gestes ») : un héros par pose de HAnim.NAMES, alignés face à la caméra
+## (avec « --alt » : le nom de la pose dans la bulle) ; « --gestes=n » : page n, 8 poses de près
+## (caméra conseillée : --cam=60,60,6).
+func _gestes(at: Vector3, page: int = -1) -> Array:
+	var hs := []
+	var ids := range(HAnim.NAMES.size()) if page < 0 else range(page * 8, mini(page * 8 + 8, HAnim.NAMES.size()))
+	var ncol := 6 if page < 0 else 4
+	var right := Vector3(1, 0, -1).normalized() * 1.7
+	var near := Vector3(1, 0, 1).normalized() * 2.2
+	var nrow := ceili(ids.size() / float(ncol))
+	for j in ids.size():
+		var i: int = ids[j]
+		var e: Array = HAnim.NAMES[i]
+		var col := j % ncol
+		var row := j / ncol
+		G.force_mount = e[0] == "cheval"
+		var h := Adventurer.new(1, 10, at + right * (col - (ncol - 1) / 2.0) + near * (row - (nrow - 1) / 2.0), e[1])
+		G.force_mount = null
+		h.entered = true
+		h.g.rotation.y = PI / 4
+		if e[2] != "":
+			h.wep = {"id": e[2], "tier": 0}
+		if e[0] in ["garde", "attend"]:
+			h.shield = "bois"
+		h.naked = e[0] == "honte"
+		h.injured = e[0] == "blesse"
+		h.rebuild_equip()
+		h.set_shame()
+		if e[0] == "assomme":
+			h.state = "dazed"
+		h.anim.force = e[0]
+		h.say(e[0], 999)
+		hs.append(h)
+	return hs
+
+## ----------------------------------------------------------- mesure de performance (« --perf »)
+## Ville complète, hasard fixé ; à lancer avec « --fixed-fps 30 --disable-vsync » pour une partie reproductible.
+const PERF_WARM := 600
+const PERF_FRAMES := 600
+var perf_n := 0
+var perf_acc := {}
+var perf_frames: Array = []
+var perf_last := 0
+
+func _perf_frame(real: float) -> void:
+	var vp := get_viewport().get_viewport_rid()
+	if perf_n == 0:
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		test_t = 0.0
+		G.gold = 9999
+		for r in D.RESEARCH:
+			G.research[r] = true
+		for spot in PERF_TOWN:
+			G.start_build(spot[0])
+			_ghost_at(spot[1], spot[2])
+			G.try_place()
+		G.cancel_build()
+		G.hud.render_build()
+		for c in G.unlocked:
+			G.unlocked[c] = true
+		for i in 8:
+			G.spawn_adventurer(3)
+		G.recruit_guard()
+		cam_target = Vector3(-5, 0, 2)
+	if perf_n == PERF_WARM - 150:
+		G.announce_wave()
+	perf_n += 1
+	var rec := perf_n > PERF_WARM
+	var now := Time.get_ticks_usec()
+	if rec:
+		perf_frames.append(now - perf_last)
+	perf_last = now
+	var t := now
+	var lap := func(k: String, t0: int) -> int:
+		var n := Time.get_ticks_usec()
+		if rec:
+			perf_acc[k] = perf_acc.get(k, 0.0) + n - t0
+		return n
+	sim_t += real
+	G.update(real, sim_t)
+	t = lap.call("update", t)
+	G.step_anims(real)
+	G.step_timers(real)
+	t = lap.call("anims", t)
+	G.hud.step(real)
+	t = lap.call("hud.step", t)
+	hud_t -= real
+	if hud_t <= 0:
+		hud_t = 0.2
+		G.hud.render_hud()
+	t = lap.call("render_hud", t)
+	_place_cam()
+	Lbl.update_all(cam)
+	t = lap.call("labels", t)
+	if rec:
+		var mon := {"rendu cpu": RenderingServer.viewport_get_measured_render_time_cpu(vp) * 1000.0,
+			"rendu gpu": RenderingServer.viewport_get_measured_render_time_gpu(vp) * 1000.0,
+			"draw calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			"objets": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+			"primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)}
+		for k in mon:
+			perf_acc[k] = perf_acc.get(k, 0.0) + mon[k]
+	if perf_n < PERF_WARM + PERF_FRAMES:
+		return
+	perf_frames.sort()
+	var sum := 0
+	for f in perf_frames:
+		sum += f
+	print("[perf] image : moyenne %.2f ms, médiane %.2f, 99e centile %.2f, max %.2f" % [sum / 1000.0 / perf_frames.size(), perf_frames[perf_frames.size() / 2] / 1000.0, perf_frames[int(perf_frames.size() * 0.99)] / 1000.0, perf_frames[-1] / 1000.0])
+	for k in perf_acc:
+		print("[perf] %-12s %10.1f" % [k, perf_acc[k] / PERF_FRAMES])
+	print("[perf] bâtiments %d, aventuriers %d, habitants %d, gardes %d, ennemis %d, étiquettes %d, nœuds %d, or %d" % [G.buildings.size(), G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), Lbl.all.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), G.gold])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--perfshot="):
+			get_viewport().get_texture().get_image().save_png(a.substr(11))
+	get_tree().quit()
+
+const PERF_TOWN := [["taverne", -21, 7], ["auberge", -2, 6], ["temple", 4, 6], ["forgeron", 10, 6], ["mine", 16, 6], ["fonderie", 22, 6], ["bucheron", -20, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["echoppe", -2, -2], ["fripier", 26, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["scierie", -44, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["rucher", 38, -16], ["ciergerie", 30, -10]]

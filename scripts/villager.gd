@@ -1,12 +1,12 @@
 class_name Villager
 extends RefCounted
-## Habitant : ancien aventurier qui travaille, livre, dort.
+## Habitant : employé d'un bâtiment, ou transporteur entre les bâtiments.
+## Sans transporteur, l'employé d'un bâtiment de chaîne porte lui-même sa production au bâtiment suivant.
 
 var name: String
 var first: String
 var is_v := true
 var job = null
-var home = null
 var state := "idle"
 var pjob = null
 var carry := 0
@@ -15,30 +15,62 @@ var t := 0.0
 var speed := 3.3
 var scene = null
 var wait := 0.5
-var fatigue := 0.0
-var sleep_t := 0.0
 var tunic: int
 var c: Dictionary
 var g: Node3D
 var pack: Node3D
-var bed: MeshInstance3D
 var bub: Lbl
 var bt := 0.0
 var tag: Lbl
 var ring: MeshInstance3D
 var idle_to = null
-var bed_pos := Vector3.ZERO
+## balayeur : saleté visée, temps de balayage, balai
+var sweep = null
+var sweep_t := 0.0
+var broom: Node3D = null
+## balai enchanté (employé de la cabane du balayeur) : pas de personnage, un balai magique de la taille d'un héros
+var magic := false
+## animation du balai : pivot (poignée), botte de paille, phase et amplitudes lissées
+var bpiv: Node3D
+var bbr: Node3D
+var bph := 0.0
+var bamp := 0.0
+var bfreq := 0.0
+var blean := 0.0
+var bhov := 0.0
+var btw := 0.0
+var bspark := 0.0
+const BROOM_L := 1.68
+const SWEEP_DUR := 1.6
 ## profil d'aventurier conservé : race, classe, niveau, équipement, palmarès
 var prof := {}
+## gestes de travail au poste (métiers en plein air, voir Work.POSTS)
+var w: Work = null
+## moral (0 à 100, voir D.MORALE_*) et dernière cause notable de variation
+var morale := D.MORALE_START
+var morale_why := ""
+## prochaines sensations (horloge de City) : saleté, bousculade ; pause : délai, buvette visée
+var dirt_cd := 0.0
+var bump_cd := 0.0
+var break_cd := 0.0
+var brk = null
+var feel_t := 0.0
+## démission : à traiter au prochain pas (quit), puis départ vers la sortie (gone)
+var quit := false
+var gone := false
+## état repris une fois sorti du poste (livraison ou pause)
+var after_exit := "pick"
+## Fronde des Tabliers : place devant la taverne, pancarte
+var fronde_p := Vector3.ZERO
+var placard: Node3D = null
 
-const WORKS_OUTSIDE := ["mine", "bucheron", "carriere", "ferme", "champ"]
+const WORKS_OUTSIDE := ["mine", "bucheron", "carriere", "ferme", "champ", "mandragore", "rucher", "balayeur", "camp"]
 
-func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null) -> void:
+func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb: bool = false) -> void:
 	name = nm
 	first = nm.split(" ")[0]
 	tunic = tun
 	t = U.rnd(0, 9)
-	fatigue = U.rnd(0, 50)
 	if from != null:
 		prof = {"race": from.race, "cls": from.cls, "level": from.level, "power": from.power(), "equip": from.equip_text(),
 			"aff": from.aff, "exped": from.exped, "wins": from.wins, "losses": from.losses, "purse": from.purse,
@@ -46,20 +78,26 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null) ->
 	else:
 		prof = {"race": "humain", "cls": "apprenti", "level": 1, "power": 1.5, "equip": "une fourche", "aff": U.pick(D.WEAPONS.keys()),
 			"exped": 0, "wins": 0, "losses": 0, "purse": U.rndi(3, 15), "skin": U.pick(D.RACES.humain.skin), "horse": "", "xp": 0}
-	c = Chars.make_char(tun, prof.skin, D.RACES[prof.race].sc * 0.95)
-	Adventurer.race_parts(c.b, prof.race, prof.skin)
-	g = c.g
-	g.position = p
-	G.world.add_child(g)
-	var hat := Gfx.part(c.b, Gfx.cyl(0.5, 0.5, 0.05, 16), 0xe0c070, 0, 1.38, 0)
-	Gfx.part(hat, Gfx.cyl(0.24, 0.3, 0.24, 14), 0xe0c070, 0, 0.13, 0)
-	Gfx.part(hat, Gfx.cyl(0.305, 0.305, 0.06, 14), 0xc84a3a, 0, 0.05, 0, {"outline": false})
-	Gfx.part(c.b, Gfx.box(0.42, 0.42, 0.06), 0xf3ead6, 0, 0.5, 0.29, {"outline": false})
+	magic = mb
+	if magic:
+		prof.equip = "sa propre paille"
+		c = _make_magic_broom()
+		g = c.g
+		g.position = p
+		G.world.add_child(g)
+	else:
+		c = Chars.make_char(tun, prof.skin, D.RACES[prof.race].sc * 0.95)
+		Adventurer.race_parts(c.b, prof.race, prof.skin)
+		g = c.g
+		g.position = p
+		G.world.add_child(g)
+		var hat := Gfx.part(c.b, Gfx.cyl(0.5, 0.5, 0.05, 16), 0xe0c070, 0, 1.38, 0)
+		Gfx.part(hat, Gfx.cyl(0.24, 0.3, 0.24, 14), 0xe0c070, 0, 0.13, 0)
+		Gfx.part(hat, Gfx.cyl(0.305, 0.305, 0.06, 14), 0xc84a3a, 0, 0.05, 0, {"outline": false})
+		Gfx.part(c.b, Gfx.box(0.42, 0.42, 0.06), 0xf3ead6, 0, 0.5, 0.29, {"outline": false})
 	pack = Node3D.new()
 	pack.position = Vector3(0, 1.0, -0.36)
 	c.b.add_child(pack)
-	bed = Gfx.part(g, Gfx.box(0.7, 0.1, 1.5), 0x8a5a8a, 0, 0.05, 0, {"cast": false})
-	bed.visible = false
 	bub = Lbl.bubble(g, 2.6)
 	tag = Lbl.tag(g, -0.35, nm)
 	tag.show = false
@@ -69,7 +107,120 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null) ->
 		say(intro, 4)
 
 func spd() -> float:
-	return speed * (1.0 if G.on_road(g.position) else 0.67)
+	return speed * (1.0 if G.on_road(g.position) else 0.67) * work_k()
+
+## Variation du moral, consignée avec sa cause (clé de D.STAFF_MOODS). Le balai enchanté ne se plaint jamais.
+func mood(d: float, why: String) -> void:
+	if magic or gone:
+		return
+	var m0 := morale
+	morale = clampf(morale + d, 0, 100)
+	G.city.staff_mood(why, morale - m0)
+	if absf(d) >= 1:
+		morale_why = why
+	if morale <= 0:
+		quit = true
+
+## Note une plainte du personnel dans le registre des doléances.
+func gripe(kind: String) -> void:
+	G.city.gripe(kind, self, job)
+
+## Cadence de travail : pleine au-dessus de D.MORALE_SLOW, jusqu'à D.MORALE_SLOW_K quand le moral est à zéro.
+func work_k() -> float:
+	if magic or morale >= D.MORALE_SLOW:
+		return 1.0
+	return lerpf(D.MORALE_SLOW_K, 1.0, morale / D.MORALE_SLOW)
+
+## Bousculé par un ivrogne : une pièce du chargement tombe et se perd.
+func spill() -> void:
+	if carry <= 0 or pjob == null or state != "drop":
+		return
+	carry -= 1
+	G.city.spilled += 1
+	Lbl.float_text(g.position + Vector3(0, 2.2, 0), "−1 %s" % D.KIND[kind][0], "r")
+	Fx.puff(g.position, "", 0xd8c8a0, 3)
+	show_load()
+	if carry == 0:
+		pjob.to.res_in = maxi(0, pjob.to.res_in - pjob.n)
+		pjob = null
+		state = "idle"
+		wait = 0.5
+
+## Moral en berne : part souffler à la buvette la plus proche s'il y a de la place.
+func _try_break() -> bool:
+	if magic or break_cd > G.city.clock or morale >= D.BREAK_BELOW or carry > 0:
+		return false
+	var best = null
+	var bd := 1e9
+	for b in G.buildings:
+		if b.id == "buvette" and b.build_k >= 1.0 and b.connected and b.guests.size() < D.BREAK_ROOM:
+			var l := U.fdist(b.pos, g.position)
+			if l < bd:
+				bd = l
+				best = b
+	if best == null:
+		return false
+	brk = best
+	best.guests.append(self)
+	best.draw_stock()
+	g.visible = true
+	c.b.rotation.x = 0
+	if randf() < 0.5:
+		say(U.pick(["Je fais une pause. Une vraie.", "Je reviens dans cinq minutes. Peut-être.", "Si on me cherche, je suis à la buvette.", "Ils m'ont usé, ces héros."]), 2.5)
+	if w != null:
+		state = "exit"
+		after_exit = "toBreak"
+		w.leave()
+	else:
+		state = "toBreak"
+	return true
+
+## Fronde des Tabliers : pose tout, pancarte à la main, et file manifester devant la taverne.
+func join_fronde(p: Vector3) -> void:
+	release()
+	carry = 0
+	show_load()
+	if brk != null:
+		_end_break()
+	g.visible = true
+	c.b.rotation.x = 0
+	fronde_p = p
+	if w != null:
+		# il quitte son poste par la porte, pas à travers champs
+		state = "exit"
+		after_exit = "fronde"
+		w.leave()
+	else:
+		state = "fronde"
+	if placard == null:
+		placard = Node3D.new()
+		placard.position = Vector3(0.3, 0, 0.15)
+		c.b.add_child(placard)
+		Gfx.part(placard, Gfx.cyl(0.035, 0.035, 2.1, 6), 0x7a5030, 0, 1.05, 0)
+		Gfx.sign_board(placard, U.pick(["GRÈVE !", "DES PAUSES !", "À BAS LES IVROGNES", "NOS TABLIERS VALENT DE L'OR", "RESPECT !"]), 1.2, 0.5, 0, 2.05, 0.05, 0, "#8a2a1a")
+	say(U.pick(["On pose les outils !", "Tous à la taverne !", "Assez !"]), 2.5)
+
+func leave_fronde() -> void:
+	if placard != null:
+		placard.queue_free()
+		placard = null
+	if after_exit == "fronde":
+		after_exit = "idle"
+	if state == "fronde":
+		state = "idle"
+		wait = U.rnd(0.2, 1.5)
+
+func _end_break() -> void:
+	if brk != null and G.buildings.has(brk):
+		brk.guests.erase(self)
+		brk.draw_stock()
+		g.position = brk.door()
+	brk = null
+	g.visible = true
+	g.set_meta("nav", {})
+	break_cd = G.city.clock + D.BREAK_CD
+	state = "idle"
+	wait = 0.3
 
 func say(text: String, dur: float = 2.5, cls: String = "") -> void:
 	bub.say(text, cls)
@@ -88,6 +239,17 @@ func show_load() -> void:
 			Gfx.part(pack, Gfx.cyl(0.1, 0.12, 0.45, 8), 0xf0cc50, 0, i * 0.2, 0)
 		elif kind == "wood":
 			Gfx.part(pack, Gfx.cyl(0.08, 0.08, 0.55, 8), 0x8a5a2a, 0, i * 0.15, 0).rotation.z = PI / 2
+		elif kind == "plank":
+			Gfx.part(pack, Gfx.box(0.8, 0.06, 0.18), 0xd8a860, 0, i * 0.08, 0)
+		elif kind == "mandra":
+			Gfx.part(pack, Gfx.sph(0.12, 8), 0xc89a6a, (i % 2) * 0.22 - 0.11, (i / 2) * 0.2, 0)
+			Gfx.part(pack, Gfx.cone(0.08, 0.2, 5), 0x4f9a3a, (i % 2) * 0.22 - 0.11, (i / 2) * 0.2 + 0.18, 0)
+		elif kind == "ess":
+			Gfx.part(pack, Gfx.cyl(0.04, 0.1, 0.28, 8), 0, i * 0.2 - 0.2, 0.05, 0, {"mat": Gfx.glow(Color(1.1, 0.6, 2.0)), "cast": false})
+		elif kind == "wax":
+			Gfx.part(pack, Gfx.cyl(0.15, 0.15, 0.12, 6), 0xf2c040, 0, i * 0.13, 0)
+		elif kind == "candle":
+			Gfx.part(pack, Gfx.cyl(0.05, 0.06, 0.4, 8), 0xf6ecd0, i * 0.14 - 0.14, 0.05, 0)
 		else:
 			Gfx.part(pack, Gfx.box(0.36, 0.11, 0.16), 0xd8dce6, 0, i * 0.12, 0, {"em": 0x8aa0ff, "emi": 0.2})
 
@@ -121,7 +283,10 @@ func find_job(only = null):
 				if r <= 0:
 					continue
 				var n := mini(3, mini(a, r))
-				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if ch[2] != "ore" and tb.inp < 4 else 0)
+				# transporteur : on attend un chargement complet (3), sauf stock plein ou destination à sec
+				if only == null and n < 3 and f.out < f.cap("out") and tb.inp + tb.res_in > 0:
+					continue
+				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.inp < (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4) else 0)
 				if sc > bs:
 					bs = sc
 					bj = {"from": f, "to": tb, "n": n, "kind": ch[2]}
@@ -132,10 +297,14 @@ func find_job(only = null):
 	return bj
 
 func role() -> String:
+	if gone:
+		return "ancien employé, en partance"
+	if magic:
+		return "balai enchanté : %s" % job.d.name if job != null else "balai enchanté au chômage"
 	if job != null:
 		var fem := first.ends_with("e") or first.ends_with("ette") or first.ends_with("ille")
 		return "employé%s : %s" % ["e" if fem else "", job.d.name]
-	return "transporteur (pas de poste libre)"
+	return "transporteur"
 
 func race_name() -> String:
 	return D.RACES[prof.race].n
@@ -145,79 +314,249 @@ func cls_name() -> String:
 
 func status_text() -> String:
 	match state:
-		"sleep": return "Dort à la maison" if home != null else "Dort dehors"
-		"work": return "Au travail"
+		"work":
+			if w != null:
+				return w.status()
+			return "Guette la moindre miette" if job != null and job.id == "balayeur" else "Au travail"
+		"exit": return "Part livrer"
+		"sweep": return ("Fsht ! Fsht ! Balaie la rue" if sweep_t > 0 else "File vers une saleté") if magic else "Balaie les rues"
 		"toWork": return "Va au travail"
 		"pick": return "Va chercher une livraison"
 		"drop": return "Livre"
-		"toSleep": return "Va se coucher"
+		"toBreak": return "Va souffler à la buvette"
+		"break": return "En pause à la buvette"
+		"gone": return "A rendu son tablier"
+		"fronde": return "Manifeste devant la taverne"
 	return "Attend"
+
+func _make_broom() -> void:
+	if magic:
+		return
+	broom = Node3D.new()
+	broom.position = Vector3(0.36, 0, 0.34)
+	broom.rotation.x = 0.35
+	c.b.add_child(broom)
+	Gfx.part(broom, Gfx.cyl(0.03, 0.03, 1.3, 6), 0x8a5a2a, 0, 0.75, 0)
+	Gfx.part(broom, Gfx.cyl(0.06, 0.2, 0.36, 8), 0xe0c070, 0, 0.1, 0)
+
+## Balai magique à hauteur de héros : manche, pommeau lumineux, ligature, botte de paille souple et deux yeux.
+## Il pivote autour de sa poignée (bpiv), la paille (bbr) suit le mouvement avec un temps de retard.
+func _make_magic_broom() -> Dictionary:
+	var root := Node3D.new()
+	var b := Node3D.new()
+	root.add_child(b)
+	bpiv = Node3D.new()
+	bpiv.position.y = BROOM_L
+	b.add_child(bpiv)
+	var wood := 0x8a5a2a
+	# manche (du haut de la paille au pommeau) et pommeau orné
+	Gfx.part(bpiv, Gfx.cyl(0.075, 0.095, 1.3, 8), wood, 0, -0.27, 0)
+	Gfx.part(bpiv, Gfx.cyl(0.11, 0.09, 0.12, 8), 0x5a3a1e, 0, 0.42, 0)
+	Gfx.part(bpiv, Gfx.sph(0.14, 10), 0, 0, 0.57, 0, {"mat": Gfx.glow(Color(1.6, 0.8, 2.6)), "cast": false})
+	# filet d'étoiles en spirale le long du manche
+	for i in 5:
+		var a := i * 1.3
+		Gfx.part(bpiv, Gfx.sph(0.03, 5), 0, cos(a) * 0.09, -0.75 + i * 0.22, sin(a) * 0.09, {"mat": Gfx.glow(Color(2.4, 1.8, 0.6)), "outline": false, "cast": false})
+	# botte de paille : ligature rouge, cône évasé, brins qui dépassent
+	bbr = Node3D.new()
+	bbr.position.y = -0.88
+	bpiv.add_child(bbr)
+	Gfx.part(bbr, Gfx.cyl(0.2, 0.2, 0.14, 12), 0xc84a3a, 0, 0.03, 0)
+	Gfx.part(bbr, Gfx.cyl(0.205, 0.205, 0.05, 12), 0x7a2a20, 0, -0.08, 0, {"outline": false})
+	Gfx.part(bbr, Gfx.cyl(0.2, 0.46, 0.62, 14), 0xe0c070, 0, -0.38, 0).scale = Vector3(1, 1, 0.6)
+	for i in 11:
+		var x := -0.4 + i * 0.08
+		var st := Gfx.part(bbr, Gfx.box(0.05, 0.2, 0.05), 0xc8a050 if i % 2 else 0xf0d080, x, -0.72, U.rnd(-0.1, 0.1), {"outline": false})
+		st.rotation.z = x * 0.7
+	# deux yeux ronds au-dessus de la ligature : il voit très bien la saleté
+	for x in [-0.08, 0.08]:
+		Gfx.part(bbr, Gfx.sph(0.08, 10), 0xffffff, x, 0.2, 0.1, {"outline": false, "cast": false})
+		Gfx.part(bbr, Gfx.sph(0.04, 8), 0x161010, x, 0.21, 0.165, {"outline": false, "cast": false})
+	if Style.painted():
+		root.scale = Vector3.ONE * 1.1
+	return {"g": root, "b": b}
+
+## Animation continue du balai : vol stationnaire, déplacement penché, coups de balai.
+## Toutes les grandeurs suivent leur cible en douceur pour qu'aucun changement d'état ne saccade.
+func _broom_anim(dt: float, moving: bool) -> void:
+	if not g.visible:
+		return
+	var sweeping := state == "sweep" and sweep_t > 0
+	var t_amp := 0.0
+	var t_freq := 1.6
+	var t_lean := 0.0
+	var t_hov := 0.12 + sin(t * 1.8) * 0.05
+	if sweeping:
+		t_amp = 0.5
+		t_freq = 9.5
+		t_lean = -0.32
+		t_hov = 0.0
+	elif moving:
+		t_amp = 0.07
+		t_freq = 4.0
+		t_lean = 0.38
+		t_hov = 0.32 + sin(t * 3.2) * 0.07
+	else:
+		t_amp = 0.06
+	var k := 1.0 - exp(-dt * 7.0)
+	bamp = lerpf(bamp, t_amp, k)
+	bfreq = lerpf(bfreq, t_freq, k)
+	blean = lerpf(blean, t_lean, k)
+	bhov = lerpf(bhov, t_hov, 1.0 - exp(-dt * 5.0))
+	var prev := cos(bph)
+	bph += bfreq * dt
+	var sw := bamp * sin(bph)
+	bpiv.rotation = Vector3(blean, 0, sw)
+	# la paille traîne derrière le manche et ploie au retour
+	var flex := -cos(bph) * bamp * 0.55
+	if moving and not sweeping:
+		flex += sin(t * 9.0) * 0.12
+	bbr.rotation = Vector3(-blean * 0.35 + (0.12 if moving and not sweeping else 0.0), 0, flex)
+	# la poignée descend d'autant que le balai s'incline : la paille reste au ras du sol
+	var drop := BROOM_L * (1.0 - cos(sw) * cos(blean))
+	bpiv.position.y = BROOM_L - drop
+	btw = lerpf(btw, sin(bph) * 0.22 if sweeping else 0.0, k)
+	c.b.rotation.y = btw
+	c.b.position.y = bhov
+	var tip: Vector3 = bbr.to_global(Vector3(0, -0.75, 0))
+	if sweeping:
+		# fin de coup : petit nuage de poussière, la saleté glisse et rapetisse
+		if signf(prev) != signf(cos(bph)):
+			Fx.smoke(tip + Vector3(0, 0.1, 0), 0xd8c8a0, 0.35)
+			if sweep != null and is_instance_valid(sweep.n):
+				var n: Node3D = sweep.n
+				var side := g.global_transform.basis.x * signf(sin(bph)) * 0.18
+				n.position += side
+				n.scale = Vector3.ONE * clampf(1.0 - sweep_t / SWEEP_DUR, 0.15, 1.0)
+	bspark -= dt
+	if bspark <= 0 and (moving or sweeping):
+		bspark = U.rnd(0.12, 0.3)
+		Fx.spark(tip + Vector3(U.rnd(-0.15, 0.15), 0.1, U.rnd(-0.15, 0.15)), true)
+
+## Va à la saleté visée, la balaie, puis cherche la suivante.
+func _sweep_step(dt: float) -> bool:
+	if sweep == null or not G.city.dirt.has(sweep):
+		sweep = G.city.claim_dirt(self)
+		sweep_t = 0.0
+		if not magic:
+			c.b.rotation.y = 0
+		if sweep == null:
+			state = "toWork"
+			return false
+	# le balai magique s'arrête un peu avant : sa paille tombe pile sur la saleté
+	var reach := 0.55 if magic else 0.0
+	if sweep_t <= 0 and U.fdist(g.position, sweep.p) > reach and not Nav.move_to(g, sweep.p, spd() * (1.35 if magic else 1.2), dt):
+		return true
+	if U.fdist(g.position, sweep.p) > 1.5:
+		# aucune route n'y mène : on réessaiera plus tard
+		sweep.skip = G.city.clock + 30
+		sweep.by = null
+		sweep = null
+		return false
+	if magic and sweep_t <= 0:
+		U.face(g, sweep.p)
+	sweep_t += dt
+	if not magic:
+		c.b.rotation.y = sin(sweep_t * 9) * 0.45
+	if sweep_t > (SWEEP_DUR if magic else 1.2):
+		if magic:
+			Fx.smoke(sweep.n.global_position + Vector3(0, 0.15, 0), 0xe8dcc0, 0.6)
+		else:
+			Fx.puff(g.position, "", 0xd8c8a0, 3)
+		G.city.remove_dirt(sweep)
+		G.city.swept += 1
+		sweep = null
+		sweep_t = 0.0
+		if randf() < 0.12:
+			if magic:
+				say(U.pick(["Fsht ! Fsht !", "*frotte frotte*", "Pas un brin de paille de travers.", "Personne ne me tient, et pourtant je balaie mieux que vous.", "Du crottin. Encore. Du. Crottin."]))
+			else:
+				say(U.pick(["Qui a encore fait ça ?", "C'était propre il y a deux minutes !", "Du crottin. Encore du crottin.", "Je balaie, donc je suis."]))
+	return false
+
+## L'employé part livrer sa production : toujours s'il n'y a aucun transporteur,
+## sinon seulement quand le stock déborde et qu'aucun transporteur n'est libre.
+func _self_haul() -> void:
+	var avail: int = job.out - job.res_out
+	var haulers: Array = G.vills.filter(func(v): return v.job == null and not v.gone)
+	var go := false
+	if haulers.is_empty():
+		go = avail >= 3 or (avail >= 1 and job.out >= job.cap("out"))
+	else:
+		go = avail >= 6 and not haulers.any(func(v): return v.state == "idle")
+	if not go:
+		return
+	var pj = find_job(job)
+	if pj == null:
+		return
+	if pj.from != job:
+		pj.from.res_out -= pj.n
+		pj.to.res_in -= pj.n
+		return
+	pjob = pj
+	kind = pj.kind
+	state = "pick"
+	if w != null:
+		# il quitte son poste et regagne la porte avant de partir
+		state = "exit"
+		w.leave()
+	g.visible = true
+	c.b.rotation.x = 0
+	if not haulers.is_empty():
+		say("Personne pour livrer ? J'y vais moi-même.", 2.5)
+	elif randf() < 0.35:
+		say(U.pick(["Je porte ça à : %s." % pj.to.d.name, "Si on veut que ce soit bien fait…", "Pas de transporteur, pas de pause."]), 2.5)
+	job.draw_stock()
 
 func _ok(b) -> bool:
 	return b != null and G.buildings.has(b)
 
 func update(dt: float) -> void:
 	t += dt
+	if quit:
+		quit = false
+		G.quit_job(self)
+		return
 	var moving := false
+	if not magic and not gone:
+		feel_t -= dt
+		if feel_t <= 0:
+			feel_t = 1.0
+			G.city.feel_staff(self)
+			if morale < D.MORALE_RUDE and bt <= 0 and g.visible and randf() < 0.06:
+				say(U.pick(["Encore un ivrogne et je rends mon tablier.", "Ils boivent, et c'est moi qui trinque.", "Héros, mon œil.", "Je mérite une augmentation. Ou une sieste."]), 3, "sad")
+		if state in ["work", "sweep", "pick", "drop", "exit"]:
+			mood(-D.MORALE_WEAR * dt, "usure")
 	if bt > 0:
 		bt -= dt
 		if bt <= 0:
 			bub.show = false
 	if job != null and not _ok(job): job = null
-	if home != null and not _ok(home): home = null
-	if state != "sleep":
-		fatigue += dt * 0.75
+	if brk != null and not G.buildings.has(brk) and (state == "toBreak" or state == "break"):
+		_end_break()
+	if w != null and (job == null or (state != "work" and state != "exit")):
+		_end_work()
 	if pjob != null and ((not _ok(pjob.from) and state == "pick") or not _ok(pjob.to)):
 		release()
 		carry = 0
 		show_load()
 		state = "idle"
-	# fatigue : on va dormir (sauf en pleine livraison)
-	if fatigue > 100 and not carry and state != "sleep" and state != "toSleep":
-		release()
-		state = "toSleep"
-		bed_pos = home.door() if home != null else U.TOWN_C + Vector3(U.rnd(-5, 5), 0, U.rnd(4, 8))
-		if home == null:
-			say("Pas de maison… je dors dehors.", 3)
 	match state:
-		"toSleep":
-			moving = not Nav.move_to(g, bed_pos, spd(), dt)
-			if not moving:
-				state = "sleep"
-				sleep_t = 10 if home != null else 14
-				if home != null:
-					g.visible = false
-				else:
-					c.b.rotation.z = PI / 2
-					c.b.position = Vector3(0.6, 0.3, 0)
-					bed.visible = true
-					say("Zzz… (dehors, il fait froid)", 4)
-		"sleep":
-			sleep_t -= dt
-			if home == null and randf() < dt * 0.3:
-				say("Zzz…", 2)
-			if sleep_t <= 0:
-				fatigue = 0
-				g.visible = true
-				c.b.rotation.z = 0
-				c.b.position = Vector3.ZERO
-				bed.visible = false
-				state = "idle"
-				wait = 0.2
 		"idle":
 			if job != null:
 				state = "toWork"
 			else:
 				wait -= dt
-				if wait <= 0 and scene == null:
+				if wait <= 0 and scene == null and _try_break():
+					pass
+				elif wait <= 0 and scene == null:
 					pjob = find_job()
 					if pjob != null:
 						state = "pick"
 						kind = pjob.kind
 					else:
 						wait = 1.5
-						var base: Vector3 = home.door() if home != null else U.TOWN_C
-						var dd := base + Vector3(U.rnd(-2.5, 2.5), 0, U.rnd(0.3, 2.5))
+						var dd := U.TOWN_C + Vector3(U.rnd(-2.5, 2.5), 0, U.rnd(0.3, 2.5))
 						if U.fdist(dd, g.position) > 2:
 							idle_to = dd
 				if idle_to != null and scene == null:
@@ -231,30 +570,87 @@ func update(dt: float) -> void:
 				moving = not Nav.move_to(g, job.door(), spd(), dt)
 				if not moving:
 					state = "work"
-					if not WORKS_OUTSIDE.has(job.id):
+					if Work.POSTS.has(job.id):
+						w = Work.new(self, job)
+					elif not WORKS_OUTSIDE.has(job.id):
 						g.visible = false
+					if job.id == "balayeur" and broom == null:
+						_make_broom()
 					job.draw_stock()
 		"work":
 			if job == null:
 				g.visible = true
 				state = "idle"
 			else:
-				if WORKS_OUTSIDE.has(job.id):
+				if w != null:
+					moving = w.step(dt)
+				elif WORKS_OUTSIDE.has(job.id):
 					U.face(g, job.pos)
-					c.b.rotation.x = -0.4 if sin(t * 6) > 0.6 else 0.0
-				if (job.id == "mine" or job.id == "fonderie" or job.id == "bucheron" or job.id == "champ") and job.out - job.res_out >= 3 and randf() < dt and not G.vills.any(func(v): return v.job == null):
-					var pj = find_job(job)
-					if pj != null and pj.from == job:
-						pjob = pj
-						kind = pj.kind
-						state = "pick"
-						g.visible = true
-						c.b.rotation.x = 0
-						say("Personne pour livrer ? J'y vais moi-même.", 2.5)
-						job.draw_stock()
-					elif pj != null:
-						pj.from.res_out -= pj.n
-						pj.to.res_in -= pj.n
+				if job.id == "balayeur":
+					wait -= dt
+					if wait <= 0:
+						wait = 0.8
+						sweep = G.city.claim_dirt(self)
+						if sweep != null:
+							sweep_t = 0.0
+							state = "sweep"
+				if randf() < dt and (w == null or w.can_leave()) and D.CHAINS.any(func(ch): return ch[0] == job.id):
+					_self_haul()
+				if state == "work" and randf() < dt * 0.5 and (w == null or w.can_leave()):
+					_try_break()
+		"exit":
+			if w == null:
+				state = after_exit
+				after_exit = "pick"
+			else:
+				moving = w.step(dt)
+				if w.mode == "done":
+					_end_work()
+					state = after_exit
+					after_exit = "pick"
+		"toBreak":
+			if brk == null:
+				_end_break()
+			else:
+				moving = not Nav.move_to(g, brk.door(), spd(), dt)
+				if not moving:
+					state = "break"
+					wait = D.BREAK_DUR
+					g.visible = false
+					G.city.breaks += 1
+					if G.beer > 0:
+						G.beer -= 1
+						mood(D.BREAK_GAIN, "pause")
+						Lbl.float_text(brk.pos + Vector3(0, 3.2, 0.6), U.pick(["Pause !", "Santé, les collègues !", "Ahhh…"]), "g")
+					else:
+						mood(D.BREAK_GAIN * 0.5, "pause")
+						Lbl.float_text(brk.pos + Vector3(0, 3.2, 0.6), "Même pas une bière…", "w")
+		"break":
+			wait -= dt
+			if wait <= 0:
+				_end_break()
+				if randf() < 0.4:
+					say(U.pick(["Requinqué !", "Allez, on y retourne.", "Ça va mieux. Pourvu qu'ils ne boivent pas trop."]), 2.5, "win")
+		"fronde":
+			moving = not Nav.move_to(g, fronde_p, spd(), dt)
+			if not moving:
+				var tv = G.taverne()
+				if tv != null:
+					U.face(g, tv.pos)
+				if bt <= 0 and randf() < dt * 0.15:
+					say(U.pick(["Des pauses ! Des pauses !", "À bas les ivrognes !", "Nos tabliers valent de l'or !", "On bosse, ils boivent !", "Patron, on veut vous parler !"]), 2.5)
+		"gone":
+			moving = not Nav.move_to(g, U.SPAWN, spd() * 1.1, dt)
+			if not moving:
+				G.remove_villager(self)
+				return
+		"sweep":
+			if job == null:
+				if not magic:
+					c.b.rotation.y = 0
+				state = "idle"
+			else:
+				moving = _sweep_step(dt)
 		"pick":
 			moving = not Nav.move_to(g, pjob.from.door(), spd(), dt)
 			if not moving:
@@ -275,6 +671,11 @@ func update(dt: float) -> void:
 						if kind == "ore": say(U.pick(["Ouf, c'est lourd.", "Du bon caillou !"]))
 						elif kind == "wood": say(U.pick(["Attention, ça pique !", "Du bon bois sec."]))
 						elif kind == "orge": say(U.pick(["De quoi brasser une bonne cuvée !", "Ça gratte, l'orge."]))
+						elif kind == "plank": say(U.pick(["Planches toutes fraîches !", "Attention à la tête !"]))
+						elif kind == "mandra": say(U.pick(["Elle crie encore !", "Chut, petite, chut…"]))
+						elif kind == "ess": say(U.pick(["Ne pas secouer…", "Ça pétille. C'est normal ?"]))
+						elif kind == "wax": say(U.pick(["Une abeille m'a suivi.", "Ça colle !"]))
+						elif kind == "candle": say(U.pick(["Qui a du feu ?", "Livraison de lumière !"]))
 						else: say(U.pick(["Livraison de lingots !", "Attention, ça brille."]))
 		"drop":
 			moving = not Nav.move_to(g, pjob.to.door(), spd() * (0.85 if kind == "ore" else 1.0), dt)
@@ -289,7 +690,15 @@ func update(dt: float) -> void:
 				pjob = null
 				state = "idle"
 				wait = 0.3
-	if state != "sleep":
-		Chars.walk_anim(c, t, moving)
-		if carry and moving:
-			c.b.rotation.x = 0.12
+	if magic:
+		_broom_anim(dt, moving)
+		return
+	Chars.walk_anim(c, t, moving)
+	if carry and moving:
+		c.b.rotation.x = 0.12
+	if w != null:
+		w.apply(dt)
+
+func _end_work() -> void:
+	w.finish()
+	w = null

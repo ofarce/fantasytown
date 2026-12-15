@@ -1,9 +1,10 @@
 class_name Cave
 extends RefCounted
-## La grotte : étages, monstres, XP et niveau, résolution des expéditions.
+## Le donjon, unique, sous la ville : niveaux, monstres, XP et rang, résolution des expéditions.
+## La grotte est son entrée naturelle (niveau 1) ; chaque bâtiment d'accès mène droit à un niveau plus profond.
 
-## tries / wins : aventuriers entrés à cet étage et ressortis victorieux
-var floors: Array = [{"on": true, "m": [], "tries": 0, "wins": 0}, {"on": false, "m": [], "tries": 0, "wins": 0}, {"on": false, "m": [], "tries": 0, "wins": 0}]
+## niveaux : K (données), on (déjà ouvert une fois), open (accès en service), ent (sortie), tries / wins (passages, victoires)
+var floors: Array = []
 var fwd := Vector3.ZERO
 var right := Vector3.ZERO
 var spont := 50.0
@@ -16,9 +17,12 @@ var lvl := 1
 var entrance := Vector3.ZERO
 
 func _init() -> void:
+	for i in D.FLOORS.size():
+		floors.append({"K": D.FLOORS[i], "on": i == 0, "open": i == 0, "m": [], "tries": 0, "wins": 0, "ent": Vector3.ZERO})
 	fwd = U.flat(U.TOWN_C - U.CAVE_POS).normalized()
 	right = Vector3(fwd.z, 0, -fwd.x)
 	entrance = U.CAVE_POS + fwd * 7.4
+	floors[0].ent = entrance
 
 func build() -> void:
 	g = Node3D.new()
@@ -65,17 +69,11 @@ func build() -> void:
 		for x in [-0.12, 0.12]:
 			Gfx.part(eg, Gfx.sph(0.06, 8), 0, x, 0, 0, {"mat": em, "cast": false})
 		eyes.append({"eg": eg, "ph": U.rnd(0, 9)})
-	# rails
-	for i in 6:
-		Gfx.part(e, Gfx.box(1.3, 0.08, 0.18), 0x6b4424, 0, 0.04, 0.6 + i * 0.6, {"outline": false})
-	for x in [-0.42, 0.42]:
-		Gfx.part(e, Gfx.box(0.07, 0.07, 3.8), 0x8a8a92, x, 0.1, 2.0, {"outline": false})
-	# wagonnet
-	Gfx.part(e, Gfx.box(0.9, 0.55, 1.1), 0x6e5a48, 1.0, 0.45, 2.8)
-	Gfx.part(e, Gfx.box(0.75, 0.2, 0.95), 0xffc531, 1.0, 0.72, 2.8, {"em": 0xffa000, "emi": 0.25})
+	# façade « Guichet » : la grotte en attraction payante (scripts/entrees.gd)
+	Entrees.guichet_front(e, 0.0)
 	# pancarte de note
 	var sg := Node3D.new()
-	sg.position = Vector3(3.3, 0, 1.3)
+	sg.position = Vector3(4.6, 0, 0.9)
 	sg.rotation.y = -0.35
 	e.add_child(sg)
 	Gfx.part(sg, Gfx.box(0.14, 2.4, 0.14), 0x5a3720, -0.9, 1.2, -0.05)
@@ -83,7 +81,7 @@ func build() -> void:
 	Gfx.part(sg, Gfx.box(2.3, 1.2, 0.08), 0x3a2314, 0, 2.0, -0.03)
 	Gfx.part(sg, Gfx.box(2.2, 1.1, 0.02), 0xc99b62, 0, 2.0, 0.02, {"outline": false})
 	sign_label = Label3D.new()
-	sign_label.font = G.title_font
+	sign_label.font = Registre.tit
 	sign_label.font_size = 64
 	sign_label.pixel_size = 0.0045
 	sign_label.modulate = Color("#2a160a")
@@ -103,23 +101,57 @@ func build() -> void:
 	draw_sign()
 
 func home(f: int, j: int) -> Vector3:
+	if f > 0:
+		return floors[f].ent + Vector3((j % 3 - 1) * 0.6, 0, 0.35 if j > 2 else -0.35)
 	var side := -1 if j % 2 == 0 else 1
-	var col := j / 2
-	return entrance + right * (side * (2.6 + col * 1.4)) + fwd * (0.6 + f * 1.5)
+	return entrance + right * (side * (2.6 + j / 2 * 1.4)) + fwd * 0.6
+
+## Accès en service vers un niveau (vide pour la grotte, toujours ouverte).
+func accesses(f: int) -> Array:
+	return G.buildings.filter(func(b): return b.floor_i == f and b.is_open())
+
+## Suit les bâtiments d'accès : un premier accès révèle le niveau, sans accès les monstres attendent en bas.
+func _step_access() -> void:
+	for i in range(1, floors.size()):
+		var fl: Dictionary = floors[i]
+		var ac := accesses(i)
+		var was: bool = fl.open
+		fl.open = ac.size() > 0
+		if fl.open and fl.ent != ac[0].door():
+			fl.ent = ac[0].door()
+			for j in fl.m.size():
+				fl.m[j].home = home(i, j)
+				if not fl.m[j].g.visible:
+					fl.m[j].g.position = fl.m[j].home
+		if fl.open and not fl.on:
+			fl.on = true
+			for k in 2:
+				add_monster(i, fl.K.base)
+			G.hud.sel_floor = i
+			G.hud.reward("Accès ouvert : niveau %d" % (i + 1), [[fl.K.n, "ouvert"], ["Monstres", "niveau %d" % fl.K.base], ["Accès", ac[0].name]], 6)
+			Fx.sfx("magic")
+		if fl.open != was:
+			if not fl.open:
+				for m in fl.m:
+					m.g.visible = false
+			draw_sign()
+			G.hud.render_cave()
 
 func add_monster(f: int, level: int):
 	var L: Array = floors[f].m
 	if L.size() >= max_per():
 		return null
-	var m := Monster.new(f, level, U.pick(D.MON_NAMES), home(f, L.size()))
+	var m := Monster.new(f, level, U.pick(floors[f].K.mons), home(f, L.size()))
 	L.append(m)
 	draw_sign()
 	return m
 
+## Monstres des niveaux accessibles.
 func all() -> Array:
 	var out := []
 	for f in floors:
-		out.append_array(f.m)
+		if f.open:
+			out.append_array(f.m)
 	return out
 
 func total_level() -> int:
@@ -129,64 +161,61 @@ func total_level() -> int:
 	return s
 
 func rating() -> int:
-	return clampi(1 + total_level() / 6, 1, 5)
+	# progression amortie : ouvrir un niveau profond compte, sans donner cinq étoiles d'un coup
+	return clampi(1 + int(sqrt(total_level() / 5.0)), 1, 5)
 
 func power(f: int) -> int:
 	var s := 0
 	for m in floors[f].m:
 		if m.alive:
 			s += m.level
-	return s
+	# monstres en grève : à moitié de leur force (et le butin avec)
+	return ceili(s * 0.5) if G.strike else s
 
-func choose_floor(level: int) -> int:
-	var b := 0
-	for i in floors.size():
-		if floors[i].on and floors[i].m.size() and D.FLOOR_BASE[i] <= level + 1:
-			b = i
-	return b
+## Puissance d'un héros à ce niveau (une classe peut y être chez elle).
+func power_of(a, f: int) -> float:
+	var K: Dictionary = floors[f].K
+	return a.power() * (K.cls_pow if a.cls == K.get("cls", "") else 1.0)
 
 func _alive(f: int) -> Array:
 	return floors[f].m.filter(func(m): return m.alive)
 
-func resolve(a) -> Dictionary:
-	var f := choose_floor(a.level)
+## bonus : réussite ajoutée par l'entrée empruntée (G.access_bonus).
+func resolve(a, f: int, bonus: float = 0.0) -> Dictionary:
 	var p := power(f)
 	if p == 0:
 		return {"win": true, "loot": 2, "empty": true}
-	var chance := solo_chance(a.power(), p)
+	var chance := clampf(solo_chance(power_of(a, f), p) + bonus, 0.05, 0.95)
 	var win := randf() < chance
 	floors[f].tries += 1
 	if win:
 		floors[f].wins += 1
-	gain_xp(chance, 1)
+	gain_xp(chance, 1, f)
 	var loot := 0
 	if win:
-		loot = p * 6 + U.rndi(0, 6)
+		loot = roundi((p * floors[f].K.loot + U.rndi(0, 6)) * Meteo.loot_k())
 		var al := _alive(f)
 		if al.size():
 			U.pick(al).defeat()
 	return {"win": win, "loot": loot, "empty": false}
 
-func resolve_party(ms: Array) -> Dictionary:
+func resolve_party(ms: Array, f: int, bonus: float = 0.0) -> Dictionary:
 	var n := ms.size()
-	var sl := 0.0
 	var sp := 0.0
 	for m in ms:
-		sl += m.level
-		sp += m.power()
-	var f := choose_floor(roundi(sl / n))
+		sp += power_of(m, f)
 	var p := power(f)
 	if p == 0:
 		return {"win": true, "loot": 2, "empty": true}
-	var chance := party_chance(sp, p)
+	var chance := clampf(party_chance(sp, p) + bonus + Meteo.chance_bonus(ms), 0.05, 0.95)
 	var win := randf() < chance
 	floors[f].tries += n
 	if win:
 		floors[f].wins += n
-	gain_xp(chance, n)
+	gain_xp(chance, n, f)
 	var loot := 0
 	if win:
-		loot = ceili((p * 6 * (1 + 0.3 * (n - 1)) + U.rndi(0, 6)) / float(n))
+		loot = ceili((p * floors[f].K.loot * (1 + 0.3 * (n - 1)) + U.rndi(0, 6)) / float(n) * Meteo.loot_k())
 		var al := _alive(f)
 		al.shuffle()
 		for i in mini(al.size(), 1 + n / 2):
@@ -199,21 +228,23 @@ static func solo_chance(pw: float, p: int) -> float:
 static func party_chance(sp: float, p: int) -> float:
 	return clampf(0.5 + (sp * 1.1 - p) * 0.1, 0.15, 0.92)
 
-## Chance théorique de victoire d'un héros (ou de son groupe) s'il entrait maintenant.
-## Renvoie {f: étage, chance: 0..1, empty: grotte vide}
-func chance_for(a) -> Dictionary:
-	if a.party != null and a.party.ms.size() > 1:
-		var sl := 0.0
-		var sp := 0.0
-		for m in a.party.ms:
-			sl += m.level
-			sp += m.power()
-		var f := choose_floor(roundi(sl / a.party.ms.size()))
-		var p := power(f)
-		return {"f": f, "chance": party_chance(sp, p) if p > 0 else 1.0, "empty": p == 0, "group": true}
-	var f := choose_floor(a.level)
+## Chance théorique de victoire d'un héros ou d'une compagnie au niveau f.
+## Renvoie {f: niveau, chance: 0..1, empty: niveau vide, group: en compagnie}
+func chance_at(ms: Array, f: int, bonus: float = 0.0) -> Dictionary:
+	var sp := 0.0
+	for m in ms:
+		sp += power_of(m, f)
 	var p := power(f)
-	return {"f": f, "chance": solo_chance(a.power(), p) if p > 0 else 1.0, "empty": p == 0, "group": false}
+	var c := 1.0 if p == 0 else clampf((party_chance(sp, p) if ms.size() > 1 else solo_chance(sp, p)) + bonus + Meteo.chance_bonus(ms), 0.05, 0.95)
+	return {"f": f, "chance": c, "empty": p == 0, "group": ms.size() > 1}
+
+## Pronostic pour un héros : au niveau où il va, sinon à celui qui lui convient le mieux.
+func chance_for(a) -> Dictionary:
+	var ms: Array = a.party.ms if a.party != null else [a]
+	if a.going_floor():
+		return chance_at(ms, a.floor_i(), G.access_bonus(a.tb, ms) if a.floor_i() > 0 else 0.0)
+	var ac: Dictionary = G.pick_access(ms, true, 0.0)
+	return chance_at(ms, ac.f, G.access_bonus(ac.b, ms))
 
 func need() -> int:
 	return 25 * lvl
@@ -223,7 +254,7 @@ func max_per(l: int = -1) -> int:
 		l = lvl
 	return mini(6, 3 + (l - 1) / 2)
 
-func gain_xp(chance: float, n: int) -> void:
+func gain_xp(chance: float, n: int, f: int) -> void:
 	var close := 1 - absf(chance - 0.5) * 2
 	var x := roundi((2 + 8 * close) * (1 + 0.2 * (n - 1)))
 	var why := "combat serré !" if close > 0.6 else ""
@@ -233,8 +264,9 @@ func gain_xp(chance: float, n: int) -> void:
 	elif chance <= 0.2:
 		x = 1
 		why = "trop dur"
+	x = roundi(x * Meteo.loot_k())
 	xp += x
-	Lbl.float_text(entrance + Vector3(0, 3.6, 0), "+%d XP grotte%s" % [x, (" (%s)" % why) if why != "" else ""], "lvl")
+	Lbl.float_text(floors[f].ent + Vector3(0, 3.6, 0), "+%d XP donjon%s" % [x, (" (%s)" % why) if why != "" else ""], "lvl")
 	while xp >= need():
 		xp -= need()
 		level_up()
@@ -245,23 +277,16 @@ func level_up() -> void:
 	lvl += 1
 	var lines := []
 	if max_per() > before:
-		lines.append(["Places de monstres", "%d par étage" % max_per()])
-	var fi: int = D.FLOOR_LVL.find(lvl)
-	if fi > 0:
-		lines.append(["Étage %d" % (fi + 1), "peut être ouvert"])
-	for l in D.FLOOR_LVL:
-		if l > lvl:
-			lines.append(["Prochain étage", "au niveau %d" % l])
-			break
-	lines.append(["Prochain niveau", "%d XP" % need()])
-	G.hud.reward("La grotte passe au niveau %d !" % lvl, lines, 6)
-	Fx.sfx("horn")
+		lines.append(["Places de monstres", "%d par niveau" % max_per()])
+	lines.append(["Prochain rang", "%d XP" % need()])
+	G.hud.reward("Le donjon passe au rang %d !" % lvl, lines, 6)
+	Fx.sfx("fanfare")
 	Fx.puff(entrance, "", 0xcdb8ff, 14)
 	for i in 30:
 		Fx.spark(entrance + Vector3(U.rnd(-2, 2), U.rnd(0.5, 3), U.rnd(-2, 2)), true)
 
 func recruit_cost(f: int) -> int:
-	return 40 * (f * 2 + 1)
+	return floors[f].K.cost
 
 func train_target(f: int):
 	var b = null
@@ -276,40 +301,32 @@ func train_cost(f: int) -> int:
 
 func action(kind: String, f: int) -> void:
 	var fl: Dictionary = floors[f]
-	if not fl.on:
-		if lvl < D.FLOOR_LVL[f]:
-			G.message("L'étage %d se débloque au niveau %d de la grotte." % [f + 1, D.FLOOR_LVL[f]])
-			return
-		if G.spend(D.FLOOR_UNLOCK[f]):
-			fl.on = true
-			add_monster(f, D.FLOOR_BASE[f])
-			G.message("Étage %d ouvert ! Des monstres plus costauds, des héros plus riches." % (f + 1))
-		G.hud.render_cave()
+	if not fl.open:
 		return
 	if kind == "recruit":
 		if fl.m.size() >= max_per():
-			G.message("L'étage %d est plein. La grotte doit monter de niveau pour accueillir plus de monstres." % (f + 1))
+			G.message("Le niveau %d est plein. Le donjon doit monter en rang pour accueillir plus de monstres." % (f + 1))
 			return
-		if not G.spend(recruit_cost(f)):
+		if not G.spend(recruit_cost(f), "monstres"):
 			return
-		var m = add_monster(f, D.FLOOR_BASE[f])
-		G.message("%s rejoint l'étage %d. Il a l'air ravi (non)." % [m.name, f + 1])
+		var m = add_monster(f, floors[f].K.base)
+		G.message("Nouvelle recrue au niveau %d : %s. Enthousiasme modéré." % [f + 1, m.name])
 	else:
 		var m = train_target(f)
-		if m == null or not G.spend(train_cost(f)):
+		if m == null or not G.spend(train_cost(f), "monstres"):
 			return
 		m.level += 1
 		m.rebuild()
 		draw_sign()
-		Lbl.float_text(entrance + Vector3(0, 3.2, 0), "%s : niveau %d !" % [m.name, m.level], "lvl")
-		G.message("%s (étage %d) passe au niveau %d." % [m.name, f + 1, m.level], 3)
+		Lbl.float_text(fl.ent + Vector3(0, 3.2, 0), "%s : niveau %d !" % [m.name, m.level], "lvl")
+		G.message("%s (niveau %d du donjon) est maintenant de niveau %d." % [m.name, f + 1, m.level], 3)
 	G.hud.render_cave()
 
 func draw_sign() -> void:
 	if sign_label == null:
 		return
 	var r := rating()
-	sign_label.text = "Grotte certifiée\ndangereuse\n" + "★".repeat(r) + "☆".repeat(5 - r)
+	sign_label.text = "Donjon certifié\ndangereux\n" + "★".repeat(r) + "☆".repeat(5 - r)
 	if G.hud != null:
 		G.hud.set_stars(r)
 
@@ -323,6 +340,7 @@ func update(dt: float, t: float) -> void:
 		e.eg.position.x += sin(t * 0.3 + e.ph) * 0.002
 	if randf() < dt * 3:
 		Fx.spark(entrance + Vector3(U.rnd(-1.5, 1.5), U.rnd(0.2, 1.8), U.rnd(-0.5, 0.5)), true)
+	_step_access()
 	for m in all():
 		m.update(dt)
 	if not G.started or G.taverne() == null:
@@ -332,11 +350,11 @@ func update(dt: float, t: float) -> void:
 		spont = U.rnd(45, 70)
 		var opts := []
 		for i in floors.size():
-			if floors[i].on and floors[i].m.size() < max_per():
+			if floors[i].open and floors[i].m.size() < max_per():
 				opts.append(i)
 		if opts.size():
 			var f: int = U.pick(opts)
-			var m = add_monster(f, D.FLOOR_BASE[f])
+			var m = add_monster(f, floors[f].K.base)
 			if m != null:
-				G.message("Un %s s'est installé tout seul à l'étage %d. Gratuit !" % [m.name, f + 1])
+				G.message("Un monstre s'est installé tout seul au niveau %d : %s. Gratuit !" % [f + 1, m.name])
 			G.hud.render_cave()
