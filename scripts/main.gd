@@ -832,6 +832,16 @@ func _autotest(real: float) -> void:
 			var paid: int = g0 - G.gold
 			G.gold = g0
 			print("[autotest] balayeur : niveau %d, %d balais, %d or (attendu %d) : %s" % [cb.lv, nb, paid, D.B.balayeur.cost * 10, "ok" if cb.lv == 5 and nb == 5 and paid == D.B.balayeur.cost * 10 else "ERREUR"])
+			# zone de 20 cases : une saleté juste au-delà est ignorée, une autre juste en deçà est prise
+			var old_dirt: Array = G.city.dirt
+			var far := {"p": cb.pos + Vector3(D.BROOM_R + 1, 0, 0), "by": null, "skip": 0.0}
+			var near := {"p": cb.pos - Vector3(D.BROOM_R - 1, 0, 0), "by": null, "skip": 0.0}
+			G.city.dirt = [far]
+			var none = G.city.claim_dirt(cb.worker)
+			G.city.dirt = [far, near]
+			var got = G.city.claim_dirt(cb.worker)
+			G.city.dirt = old_dirt
+			print("[autotest] zone du balai : %s" % ("ok" if none == null and got != null and got.p == near.p else "ERREUR"))
 		print("[autotest] accès au donjon : %d posés, reliés %s, niveaux ouverts %s, trop près d'une taverne refusé : %s" % [acc.size(), "ok" if acc.all(func(x): return x.connected) else "ERREUR", "ok" if G.cave.floors.all(func(f): return f.open and f.m.size() == 2) or G.cave.floors[0].m.size() > 2 else "ERREUR", "ok" if not G.can_place(_near_tv, "rats") and G.near_tavern(_near_tv, "rats") else "ERREUR"])
 		# gisements : chaque bâtiment d'extraction touche le sien, refusé loin de tout gisement et dessus
 		var dep_ok := true

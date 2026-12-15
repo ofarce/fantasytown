@@ -56,7 +56,7 @@ const B := {
 	"arene": {"name": "Place des Bagarres", "cost": 180, "hp": 400, "price": 3, "roof": "#c89a5a", "desc": "Grande place de 5×5 cases. Les groupes rivaux viennent s'y battre (3 or d'entrée chacun) au lieu de cogner dans la rue."},
 	"camp": {"name": "Camp d'entraînement", "cost": 210, "hp": 260, "price": 6, "roof": "#a8452a", "desc": "Grand terrain de 5×5 cases. Un maître d'armes y fait taper les héros sur des mannequins (6 à la fois, 6 or la séance) : +1 expérience par séance, jusqu'au niveau 5. Au-delà, seul le donjon enseigne."},
 	"buvette": {"name": "Buvette du personnel", "cost": 105, "hp": 140, "price": 0, "roof": "#5a7a3a", "desc": "Interdit aux aventuriers. Les employés à bout y soufflent (4 à la fois) : une chope de bière locale et ils repartent requinqués. Leur poste ferme le temps de la pause."},
-	"balayeur": {"name": "Cabane du balayeur", "cost": 90, "hp": 120, "price": 0, "roof": "#6a8a4a", "desc": "Un balai enchanté, grand comme un héros, en sort tout seul et balaie chopes, os de poulet et crottin. Les héros détestent marcher dedans."},
+	"balayeur": {"name": "Cabane du balayeur", "cost": 90, "hp": 120, "price": 0, "roof": "#6a8a4a", "desc": "Un balai enchanté, grand comme un héros, en sort tout seul et balaie chopes, os de poulet et crottin, à 20 cases au plus de sa cabane. Les héros détestent marcher dedans."},
 	"fleurs": {"name": "Parterre de fleurs", "cost": 10, "hp": 40, "price": 0, "roof": "#e0608a", "amb": 0.4, "r": 7.0, "desc": "Quelques fleurs, arrosées à la bière éventée. Les héros qui passent à côté retrouvent le sourire."},
 	"lampion": {"name": "Réverbère", "cost": 15, "hp": 50, "price": 0, "roof": "#f2c230", "amb": 0.5, "r": 8.0, "desc": "Un réverbère à lucioles. Personne n'a demandé leur avis aux lucioles."},
 	"fontaine": {"name": "Fontaine", "cost": 90, "hp": 160, "price": 0, "roof": "#5aa8d8", "amb": 1.2, "r": 10.0, "desc": "De l'eau fraîche que personne ne boit. Embellit tout le quartier."},
@@ -160,6 +160,8 @@ const PUBLIC_MAX_LV := 5
 const PUBLIC_LV_CAP := 0.5
 ## Cabane du balayeur : 5 niveaux, un balai enchanté de plus par niveau (prix : coût × niveau actuel).
 const BROOM_MAX_LV := 5
+## zone nettoyée : rayon autour de la cabane (20 cases de 2)
+const BROOM_R := 40.0
 ## file d'attente : longueur maximale, seuil d'agacement et patience (secondes)
 const LINE_MAX := 10
 const LINE_CALM := 8.0

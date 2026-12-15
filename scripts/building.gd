@@ -281,7 +281,7 @@ func draw_stock() -> void:
 	if id == "camp": rows.append(["Élèves %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "auberge": rows.append(["Clients %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if line.size(): rows.append(["File d'attente : %d" % line_count(), "away"])
-	if id == "balayeur": rows.append(["Saletés en ville : %d" % G.city.dirt.size(), "ok"])
+	if id == "balayeur": rows.append(["Saletés dans la zone : %d" % G.city.dirt_near(self).size(), "ok"])
 	if id == "buvette": rows.append(["En pause %d/%d" % [guests.size(), D.BREAK_ROOM], "away" if guests.size() >= D.BREAK_ROOM else "ok"])
 	if needs and worker != null and not worker.magic and worker.morale < D.MORALE_SLOW: rows.append(["Moral de %s : %d %%" % [worker.first, roundi(worker.morale)], "no" if worker.morale < D.MORALE_RUDE else "away"])
 	if floor_i > 0: rows.append(["Niveau %d · %d/%d héros" % [floor_i + 1, guests.size(), room()], "away" if guests.size() >= room() else "ok"])

@@ -246,11 +246,17 @@ func remove_dirt(d: Dictionary) -> void:
 		filth.erase(d.k)
 	d.n.queue_free()
 
-## Saleté libre la plus proche, réservée au balayeur v (null s'il n'y en a pas).
+## Saletés dans la zone de la cabane de balayeur b (rayon `D.BROOM_R`).
+func dirt_near(b) -> Array:
+	return dirt.filter(func(d): return U.fdist(d.p, b.pos) <= D.BROOM_R)
+
+## Saleté libre la plus proche dans la zone de sa cabane, réservée au balayeur v (null s'il n'y en a pas).
 func claim_dirt(v):
+	if v.job == null:
+		return null
 	var best = null
 	var bd := 1e9
-	for d in dirt:
+	for d in dirt_near(v.job):
 		if d.by != null or d.skip > clock:
 			continue
 		var l := U.fdist(d.p, v.g.position)

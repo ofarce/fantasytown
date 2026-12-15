@@ -2203,6 +2203,8 @@ func _render_building(b: Building) -> void:
 		more.append(["En pause", "%d / %d employés" % [b.guests.size(), D.BREAK_ROOM]])
 		more.append(["Pauses prises", str(G.city.breaks)])
 	if b.id == "balayeur":
+		more.append(["Zone", "%d cases autour" % roundi(D.BROOM_R / 2)])
+		more.append(["Dans la zone", str(G.city.dirt_near(b).size())])
 		more.append(["En ville", "%d saleté%s" % [G.city.dirt.size(), "s" if G.city.dirt.size() > 1 else ""]])
 		more.append(["Ramassées", str(G.city.swept)])
 	if b.floor_i > 0:
