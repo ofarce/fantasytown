@@ -1755,6 +1755,9 @@ func _card_info(id: String) -> Dictionary:
 				r.note = "Ne demande ni route ni employé. Rayon d'effet : %d cases." % roundi(d.r / 2)
 			if D.needs_worker(id):
 				r.note = "Livré avec son employé. Doit toucher une route reliée."
+			var pl := Chaland.rule(id)
+			if pl != "" and not d.desc.contains("Se bâtit"):
+				r.note = pl + " " + r.note
 			if id != "taverne" and G.taverne() == null:
 				r.why = "Posez d'abord la taverne."
 	if r.why == "":
@@ -2092,11 +2095,17 @@ func render_info() -> void:
 		return
 	if a.is_v:
 		var P: Dictionary = a.prof
-		info_cls.text = "Habitant · ancien %s %s" % [D.RACES[P.race].n.to_lower(), D.CLASSES[P.cls].n.to_lower()]
-		_info_tiles([[str(P.level), "niveau"], [_dec(P.power), "puissance"], ["%d or" % P.purse, "économies"], [str(P.exped), "expéditions"]])
-		var vrows := [["Rôle", a.role()], ["État", a.status_text()], [],
-			["Équipement", P.equip], ["Affinité", D.WEAPONS[P.aff].aff], ["Atout", D.RACES[P.race].atout], [],
-			["Carrière", _exped_text(P.wins, P.losses)]]
+		var flame := "Haute et claire" if a.morale >= D.MORALE_SLOW else ("Pâlotte, elle vacille" if a.morale >= D.MORALE_RUDE else "Presque éteinte")
+		var vrows := [["Rôle", a.role()], ["État", a.status_text()], ["Flamme", flame]]
+		if P.has("born"):
+			info_cls.text = "Feu follet · né d'une braise de la ville"
+			var pay: int = (G.payroll().salaire if a.job != null else D.PAY.transporteur) + (D.PRIME_PAY if G.has_research("prime") else 0)
+			_info_tiles([["%d %%" % roundi(a.morale), "moral"], ["%d %%" % roundi(a.work_k() * 100), "cadence"], ["%d or" % pay, "salaire"], ["%d or" % P.purse, "économies"]])
+		else:
+			info_cls.text = "Feu follet · ancien %s %s" % [D.RACES[P.race].n.to_lower(), D.CLASSES[P.cls].n.to_lower()]
+			_info_tiles([[str(P.level), "niveau"], [_dec(P.power), "puissance"], ["%d or" % P.purse, "économies"], [str(P.exped), "expéditions"]])
+			vrows.append_array([[], ["Équipement", P.equip], ["Affinité", D.WEAPONS[P.aff].aff], ["Atout", D.RACES[P.race].atout], [],
+				["Carrière", _exped_text(P.wins, P.losses)]])
 		if P.horse != "":
 			vrows.append(["Monture", "%s (vendue)" % P.horse])
 		if a.morale_why != "":
@@ -2149,6 +2158,8 @@ func _building_alert(b: Building) -> String:
 		return "sans employé"
 	if G.strike and b.needs:
 		return "en grève"
+	if b.inp == 0 and Chaland.supplier(b.id) != "" and G.bld_known(Chaland.supplier(b.id)) and Chaland.suppliers_of(b).is_empty():
+		return "aucun fournisseur à portée"
 	if D.SHOPS.has(b.id) and b.out == 0:
 		return "rayon vide"
 	return ""
@@ -2165,6 +2176,13 @@ func _render_building(b: Building) -> void:
 		var full: bool = l[2] > 0 and l[1] >= l[2]
 		var q := ("%d / %d" % [l[1], l[2]]) if l[2] > 0 else str(l[1])
 		more.append([l[0], "%s%s · %s" % [q, " (plein)" if full else "", l[3]], red if full else INK])
+	if Chaland.supplier(b.id) != "":
+		var sup: Array = Chaland.suppliers_of(b)
+		more.append(["Fournisseurs", "%d à portée" % sup.size() if sup.size() else "aucun à portée", INK if sup.size() else red])
+	if Chaland.client(b.id) != "":
+		var cli: Array = Chaland.clients_of(b)
+		more.append(["Chalandise", "%d cases autour" % roundi(D.REACH / 2)])
+		more.append(["Livre", "%d × %s" % [cli.size(), D.B[Chaland.client(b.id)].name.to_lower()] if cli.size() else "personne : pas de %s dans la zone" % D.B[Chaland.client(b.id)].name.to_lower(), INK if cli.size() else red])
 	if b.id == "comptoir":
 		more.append(["À vendre", "%d bières · %d vivres" % [G.beer, G.food]])
 		if not b.connected:

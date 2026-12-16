@@ -6,6 +6,8 @@ var clouds: Array = []
 var fireflies: Array = []
 var duck: Node3D
 var grass_mat: ShaderMaterial
+## sol peint (null hors des styles peints) : reçoit la carte des terres fertiles (Fertile)
+var ground_mat: ShaderMaterial = null
 var fauna: Wildlife
 
 const GRASS_SHADER := """
@@ -90,6 +92,8 @@ func build_terrain() -> void:
 				c = c.lerp(rock, clampf((hh - 1.2) / 3.5, 0, 0.55))
 			if sd < 1.6 and not Style.painted():
 				c = c.lerp(sand, clampf((1.6 - sd) / 1.4, 0, 0.85))
+			if not Style.painted() and U.fert_sd(x, z) < 0:
+				c = c.lerp(U.col(0x6a4a26), 0.45)
 			var d := U.on_path(x, z)
 			var dk := 0.0
 			if Style.painted():
@@ -117,7 +121,10 @@ func build_terrain() -> void:
 	var sh := Shader.new()
 	sh.code = Style.shader_code(VCOL_SHADER)
 	sm.shader = sh
-	_ground_chunks(st.commit_to_arrays(), N, Style.ground_material() if Style.painted() else sm)
+	if Style.painted():
+		ground_mat = Style.ground_material()
+		Fertile.build_mask(ground_mat)
+	_ground_chunks(st.commit_to_arrays(), N, ground_mat if ground_mat != null else sm)
 	# sol lointain
 	var far := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -334,15 +341,18 @@ func build_flora() -> void:
 		var s := U.rnd(0.6, 1.4)
 		if Style.painted() and U.on_path(x, z) < (2.5 if absf(x) < U.TOWN_R + 16 else 8.5):
 			continue
-		grass.append({"p": Vector3(x, U.height_at(x, z) - 0.05, z), "r": Vector3(U.rnd(-0.2, 0.2), U.rnd(0, 6.3), 0), "s": Vector3(s, s * U.rnd(0.7, 1.4), s), "c": Style.blade(U.hsl(U.rnd(0.24, 0.3), U.rnd(0.55, 0.7), U.rnd(0.2, 0.3)))})
+		var bc = Fertile.blade(x, z, Style.blade(U.hsl(U.rnd(0.24, 0.3), U.rnd(0.55, 0.7), U.rnd(0.2, 0.3))))
+		if bc != null:
+			grass.append({"p": Vector3(x, U.height_at(x, z) - 0.05, z), "r": Vector3(U.rnd(-0.2, 0.2), U.rnd(0, 6.3), 0), "s": Vector3(s, s * U.rnd(0.7, 1.4), s), "c": bc})
 	if Style.grass():
 		instanced(bm, grass_mat, grass, false, false)
+	Fertile.flora(self, bm)
 	# fleurs
 	var fl := []
 	for i in 4200:
 		var x := U.rnd(-U.TOWN_R - 20, U.TOWN_R + 20)
 		var z := U.rnd(-U.TOWN_R - 20, U.TOWN_R + 20)
-		if U.blocked(x, z):
+		if U.blocked(x, z) or U.fert_sd(x, z) < 0:
 			continue
 		fl.append({"p": Vector3(x, U.height_at(x, z) + (0.16 if Style.painted() else 0.28), z), "s": Vector3.ONE * (0.6 if Style.painted() else 1.0), "c": U.col(U.pick([0xff6b6b, 0xffd447, 0xffffff, 0xb48cff, 0xff9ad5]))})
 	instanced(Gfx.sph(0.11, 6), vcol_mat(), fl, false, false)
@@ -412,7 +422,7 @@ func build_flora() -> void:
 			var r := U.rnd(14, U.TOWN_R * 1.4)
 			var x := 2 + cos(a) * r
 			var z := sin(a) * r
-			if U.blocked(x, z, 1) or U.on_path(x, z) < 9.5 or U.fbm(x * 0.07 + 3, z * 0.07) < 0.5:
+			if U.blocked(x, z, 1) or U.fert_sd(x, z) < 1.0 or U.on_path(x, z) < 9.5 or U.fbm(x * 0.07 + 3, z * 0.07) < 0.5:
 				continue
 			var y := U.height_at(x, z)
 			var fc := Style.flora(Color.WHITE, "crown").darkened(0.12)
@@ -484,7 +494,7 @@ func build_flora() -> void:
 		var r := U.rnd(20, U.WORLD_R - 20)
 		var x := 2 + cos(a) * r
 		var z := sin(a) * r
-		if U.blocked(x, z) or (r < U.TOWN_R and randf() < 0.7):
+		if U.blocked(x, z) or U.fert_sd(x, z) < 1.0 or (r < U.TOWN_R and randf() < 0.7):
 			continue
 		var s := U.rnd(0.3, 1.1)
 		rocks.append({"p": Vector3(x, U.height_at(x, z) + 0.1, z), "s": Vector3(s * U.rnd(1, 1.6), s, s), "r": Vector3(0, U.rnd(0, 6), 0), "c": U.hsl(0.1, 0.06, U.rnd(0.5, 0.65))})

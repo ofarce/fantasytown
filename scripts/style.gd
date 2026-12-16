@@ -704,6 +704,10 @@ uniform sampler2D dirt_t : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform vec3 dirt_col : source_color;
 uniform float patch_k = 0.15;
+// terres fertiles (Fertile) : distance au bord codée (0,5 au bord), apparence, mise en valeur pendant la pose
+uniform sampler2D fert : filter_linear, repeat_disable;
+uniform int fert_style = 0;
+uniform float fert_hi = 0.0;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -718,11 +722,38 @@ void fragment() {
 	g *= mix(1.0, 1.0 - patch_k, smoothstep(0.5, 0.515, n * 0.6 + n2 * 0.4));
 	g *= mix(1.0, 1.0 + patch_k * 0.9, smoothstep(0.585, 0.6, n2 * 0.5 + n3 * 0.5));
 	g.rg *= mix(vec2(1.0), vec2(1.1, 1.04), smoothstep(0.55, 0.7, n));
+	float fi = (texture(fert, (p + 176.0) / 352.0).r - 0.5) * 16.0;
+	if (fert_style > 0 && fi > -2.0) {
+		float f = smoothstep(-0.1, 0.12, fi + (n3 - 0.5) * 1.3);
+		float gt = texture(grass_t, p * 0.11).r * 1.12;
+		vec3 soil = vec3(0.062, 0.034, 0.018) * texture(dirt_t, p * 0.2).r * 1.15 * mix(0.8, 1.25, n2);
+		vec3 k = g;
+		if (fert_style == 1) {
+			k = vec3(0.030, 0.165, 0.020) * gt * mix(0.8, 1.2, n2);
+		} else if (fert_style == 2) {
+			k = mix(soil, g * vec3(0.6, 0.95, 0.6), smoothstep(0.62, 0.66, n3));
+		} else if (fert_style == 3) {
+			float s = sin((p.y + (n2 - 0.5) * 0.5) * 6.28318 / 1.5);
+			k = mix(soil * 0.75, mix(soil * 2.4, g * vec3(0.8, 1.15, 0.7), 0.35), smoothstep(-0.25, 0.15, s));
+		} else if (fert_style == 4) {
+			k = vec3(0.42, 0.245, 0.05) * gt * mix(0.75, 1.2, n2);
+		} else if (fert_style == 5) {
+			k = vec3(0.020, 0.170, 0.125) * gt * mix(0.75, 1.3, n2);
+		} else {
+			k = vec3(0.085, 0.235, 0.030) * gt * mix(0.9, 1.1, step(0.0, sin(p.x * 6.28318 / 3.0)));
+		}
+		g = mix(g * (1.0 - 0.3 * smoothstep(-0.9, 0.0, fi)), k, f);
+	}
 	float a = COLOR.a + (n3 - 0.5) * 0.7 + (n2 - 0.5) * 0.3;
 	float m = smoothstep(0.47, 0.5, a);
 	vec3 d = dirt_col * texture(dirt_t, p * 0.16).r * 1.12 * mix(0.86, 1.08, n2);
 	g *= 1.0 - (smoothstep(0.36, 0.47, a) - m) * 0.3;
 	ALBEDO = mix(g, d, m);
+	if (fert_hi > 0.0) {
+		// exactement la limite de la règle : liseré net et lueur à l'intérieur
+		float pu = 0.6 + 0.4 * sin(TIME * 3.0);
+		EMISSION = vec3(0.16, 0.9, 0.22) * fert_hi * (smoothstep(0.28, 0.16, abs(fi)) * 0.9 + step(0.0, fi) * 0.10 * pu);
+	}
 }
 """
 

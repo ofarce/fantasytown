@@ -1,0 +1,165 @@
+class_name Chaland
+## Zones de chalandise : un bâtiment qui produit une matière ne la livre qu'à moins de D.REACH (centre à centre),
+## et le bâtiment qui la reçoit (D.CHAINS) ne se pose que dans la zone d'un de ses fournisseurs.
+## Tant que le fournisseur n'est pas débloqué et que sa matière se récolte à la main (D.HARVEST), les gisements
+## en tiennent lieu, sur un rayon réduit (D.REACH_HAND) : la mine posée ensuite du même côté du gisement couvre la fonderie
+## (à l'opposé, elle peut être trop loin : l'anneau doré le montre pendant la pose).
+
+## nom avec article, pour les messages
+const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une fonderie", "bucheron": "un bûcheron", "scierie": "une scierie",
+	"mandragore": "un jardin de mandragores", "alambic": "un alambic", "rucher": "un rucher", "ciergerie": "une ciergerie"}
+
+## anneau du bâtiment sélectionné, et celui qui suit le fantôme de pose
+static var focus_ring: MeshInstance3D = null
+static var ghost_ring: MeshInstance3D = null
+static var _mat: StandardMaterial3D = null
+
+## Fournisseur d'un bâtiment ("" : aucun) et bâtiment qu'il livre ("" : aucun).
+static func supplier(id: String) -> String:
+	for ch in D.CHAINS:
+		if ch[1] == id:
+			return ch[0]
+	return ""
+
+static func client(id: String) -> String:
+	for ch in D.CHAINS:
+		if ch[0] == id:
+			return ch[1]
+	return ""
+
+## Rayon de la zone à montrer autour du bâtiment id : livraisons, ou terrain du balai enchanté (0 : aucune zone).
+static func radius(id: String) -> float:
+	if id == "balayeur":
+		return D.BROOM_R
+	return D.REACH if client(id) != "" else 0.0
+
+static func in_reach(a: Vector3, b: Vector3) -> bool:
+	return U.fdist(a, b) <= D.REACH
+
+## Sorte de gisement qui remplace le fournisseur pas encore débloqué ("" : aucun).
+static func hand_kind(src: String) -> String:
+	var k: String = D.DEPOSIT.get(src, "")
+	return k if D.HARVEST.has(k) and not G.bld_known(src) else ""
+
+## Zones où le bâtiment id peut être livré : [[centre, rayon]].
+static func zones(id: String) -> Array:
+	var src := supplier(id)
+	if src == "":
+		return []
+	var out: Array = G.buildings.filter(func(b): return b.id == src).map(func(b): return [b.pos, D.REACH])
+	var k := hand_kind(src)
+	if k != "":
+		for d in U.DEPOSITS:
+			if d.k == k:
+				out.append([d.c, D.REACH_HAND])
+	return out
+
+## Le bâtiment id, posé en p, serait-il livré ? (vrai s'il n'a pas de fournisseur)
+static func covered(p: Vector3, id: String) -> bool:
+	return supplier(id) == "" or zones(id).any(func(z): return U.fdist(z[0], p) <= z[1])
+
+## Bâtiments que b livre, ou qui le livrent.
+static func clients_of(b) -> Array:
+	var c := client(b.id)
+	return G.buildings.filter(func(x): return x.id == c and in_reach(x.pos, b.pos))
+
+static func suppliers_of(b) -> Array:
+	var s := supplier(b.id)
+	return G.buildings.filter(func(x): return x.id == s and in_reach(x.pos, b.pos))
+
+## Où bâtir id : une phrase pour la fiche et les messages (vide : n'importe où).
+static func rule(id: String) -> String:
+	if D.FERTILE.has(id):
+		return "Se bâtit sur une terre fertile."
+	if D.DEPOSIT.has(id):
+		return "Se bâtit à côté d'%s." % D.DEPOSIT_N[D.DEPOSIT[id]]
+	var s := supplier(id)
+	if s == "":
+		return ""
+	var k := hand_kind(s)
+	return "Se bâtit près d'%s." % D.DEPOSIT_N[k] if k != "" else "Se bâtit dans la zone de chalandise d'%s." % NOMS[s]
+
+## Pourquoi l'emplacement p est refusé, côté chalandise.
+static func why(id: String) -> String:
+	var s := supplier(id)
+	var k := hand_kind(s)
+	if k != "":
+		return "%s : trop loin. À bâtir près d'%s (zone cerclée de vert) : c'est là que viendra s'installer %s." % [D.B[id].name, D.DEPOSIT_N[k], NOMS[s]]
+	if zones(id).is_empty():
+		return "%s : il faut d'abord bâtir %s. On ne livre que dans sa zone de chalandise." % [D.B[id].name, NOMS[s]]
+	return "%s : hors de la zone de chalandise (cerclée de vert) d'%s. Personne ne livrera jusqu'ici." % [D.B[id].name, NOMS[s]]
+
+## ----------------------------------------------------------- anneaux au sol
+## Bande qui épouse le relief : trait net au bord, voile qui s'efface vers l'intérieur.
+static func ring(c: Vector3, r: float, col: Color) -> MeshInstance3D:
+	if _mat == null:
+		_mat = StandardMaterial3D.new()
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.vertex_color_use_as_albedo = true
+		_mat.vertex_color_is_srgb = true
+		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := MeshInstance3D.new()
+	m.material_override = _mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.mesh = _ring_mesh(c, r, col)
+	G.world.add_child(m)
+	return m
+
+static func _ring_mesh(c: Vector3, r: float, col: Color) -> ArrayMesh:
+	const N := 120
+	# [rayon, opacité] de l'intérieur vers le bord
+	var rows := [[r - 4.0, 0.0], [r - 0.45, 0.22], [r - 0.45, 0.85], [r, 0.85]]
+	var v := PackedVector3Array()
+	var cs := PackedColorArray()
+	var ix := PackedInt32Array()
+	for i in N + 1:
+		var a := TAU * i / N
+		for q in rows:
+			var x: float = c.x + cos(a) * q[0]
+			var z: float = c.z + sin(a) * q[0]
+			v.append(Vector3(x, maxf(U.height_at(x, z), -0.1) + 0.16, z))
+			cs.append(Color(col, q[1]))
+	var w := rows.size()
+	for i in N:
+		for j in [0, 2]:
+			var a: int = i * w + j
+			ix.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+const VERT := Color("#7dff86")
+const OR := Color("#ffd24a")
+
+## Pose de id : zones des fournisseurs en vert (sous parent).
+static func mark(parent: Node3D, id: String) -> void:
+	for z in zones(id):
+		ring(z[0], z[1], VERT).reparent(parent)
+
+## Zone qu'aura le bâtiment en cours de pose, en or, autour du fantôme (p nul : on la retire).
+static func follow(id: String, p) -> void:
+	var r := radius(id)
+	if p == null or r <= 0.0:
+		if ghost_ring != null and is_instance_valid(ghost_ring):
+			ghost_ring.queue_free()
+		ghost_ring = null
+		return
+	if ghost_ring == null or not is_instance_valid(ghost_ring):
+		ghost_ring = ring(p, r, OR)
+	elif ghost_ring.get_meta("p", Vector3.INF) != p:
+		ghost_ring.mesh = _ring_mesh(p, r, OR)
+	ghost_ring.set_meta("p", p)
+
+## Zone du bâtiment sélectionné.
+static func focus(a) -> void:
+	if focus_ring != null and is_instance_valid(focus_ring):
+		focus_ring.queue_free()
+	focus_ring = null
+	if a is Building and radius(a.id) > 0.0:
+		focus_ring = ring(a.pos, radius(a.id), OR)

@@ -67,6 +67,8 @@ func _ready() -> void:
 			autotest = true
 		if a.begins_with("--style="):
 			Style.id = clampi(int(a.substr(8)), 0, 15)
+		if a.begins_with("--fertile="):
+			Fertile.style = clampi(int(a.substr(10)), 1, Fertile.STYLES.size() - 1)
 		if a.begins_with("--yaw="):
 			yaw = deg_to_rad(float(a.substr(6)))
 		if a.begins_with("--cam="):
@@ -473,10 +475,10 @@ var grass_hits := 0
 ## Joueur automatique partant de zéro (sans triche) : affiche l'heure de jeu de chaque étape pour régler le rythme.
 const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2],
 	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
-	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 4, -2], ["alambic", 16, -2], ["echoppe", -2, -2], ["rucher", 38, -4], ["ciergerie", 38, -10], ["temple", 28, 6]]
+	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 28, 6]]
 const PROG_RESEARCH := ["base", "ferme", "guerrier", "ranger", "mine", "bucheron", "magicien", "clerc", "auberge", "poste"]
 ## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
-const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 26, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
+const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 16, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
 	["puits", -50, -2], ["balayeur", 20, -2], ["arene", -43, 9], ["crypte", 29, -23], ["fontaine", -8, 6], ["camp", -55, 9],
 	["ogres", -50, 6], ["kiosque", -14, 6], ["faille", 39, -23], ["statue", 1, 5]]
 const PROG_LATE_RESEARCH := ["comptoir", "rats", "fripier", "guilde", "ecurie", "puits", "proprete", "arene", "crypte",
@@ -721,15 +723,27 @@ func _ghost_at(x: float, z: float) -> void:
 		p.x += U.RX - 33
 		if U.CAVE_POS.z > U.RZ:
 			p.z = U.RZ - 1 - (z - 2)
-	# bâtiment d'extraction : on part du gisement de sa sorte le plus proche, côté route principale
+	# bâtiment d'extraction : on part du gisement de sa sorte le plus proche de la route principale, côté route
+	var off_road := func(c: Vector3) -> float:
+		return absf(c.z - U.RZ) + maxf(0.0, c.x - U.RX) + 0.05 * absf(c.x - p.x)
 	var k: String = D.DEPOSIT.get(G.build_mode, "")
 	if k != "" and not U.near_deposit(p, D.half_of(G.build_mode), k):
 		var best = null
 		for d in U.DEPOSITS:
-			if d.k == k and (best == null or U.fdist(d.c, p) < U.fdist(best.c, p)):
+			if d.k == k and (best == null or off_road.call(d.c) < off_road.call(best.c)):
 				best = d
 		if best != null:
 			p = best.c + Vector3(0, 0, signf(U.RZ - best.c.z) * (best.r + D.half_of(G.build_mode) + 1))
+	# ferme ou champ : au besoin, la terre fertile la plus proche, côté route principale ; ailleurs : près du fournisseur
+	if D.FERTILE.has(G.build_mode) and not U.fertile_ok(p, D.half_of(G.build_mode)) and U.FERTILE.size():
+		var fl: Array = U.FERTILE.duplicate()
+		fl.sort_custom(func(a, b): return absf(a.c.z - U.RZ) - a.r < absf(b.c.z - U.RZ) - b.r)
+		p = Vector3(fl[0].c.x, 0, fl[0].c.z + signf(U.RZ - fl[0].c.z) * 4.0)
+	elif not Chaland.covered(p, G.build_mode):
+		var zs: Array = Chaland.zones(G.build_mode)
+		zs.sort_custom(func(a, b): return off_road.call(a[0]) < off_road.call(b[0]))
+		if zs.size():
+			p = Vector3(zs[0][0].x, 0, U.RZ + (3 if zs[0][0].z > U.RZ else -3))
 	var good := func() -> bool:
 		return G.ghost_ok and (D.WALLISH.has(G.build_mode) or D.DECOR.has(G.build_mode) or G.linked(G.ghost_pos, D.half_of(G.build_mode)))
 	G.ghost_move(p)
@@ -799,7 +813,7 @@ func _autotest(real: float) -> void:
 		G.start_build("taverne")
 		_ghost_at(-21, 7)
 		G.try_place()
-		for spot in [["auberge", -2, 6], ["temple", 4, 6], ["forgeron", 10, 6], ["mine", 16, 6], ["fonderie", 22, 6], ["bucheron", -20, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["echoppe", -2, -2], ["fripier", 26, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["scierie", -44, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["rucher", 38, -16], ["ciergerie", 30, -10], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
+		for spot in [["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
 			G.start_build(spot[0])
 			_ghost_at(spot[1], spot[2])
 			G.try_place()
@@ -813,7 +827,7 @@ func _autotest(real: float) -> void:
 			G.try_place()
 		G.cancel_build()
 		print("[autotest] employés : %d bâtiments à pourvoir, %s" % [G.buildings.filter(func(b): return b.needs).size(), "tous pourvus" if G.buildings.all(func(b): return not b.needs or b.worker != null) else "ERREUR"])
-		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size())
+		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size(), " ; isolés : ", G.buildings.filter(func(b): return not b.connected).map(func(b): return "%s %s" % [b.id, b.pos]))
 		var acc: Array = G.buildings.filter(func(x): return x.floor_i > 0)
 		var _near_tv: Vector3 = G.buildings.filter(func(x): return x.id == "taverne")[0].pos + Vector3(-6, 0, -11)
 		for b in G.buildings:
@@ -854,6 +868,21 @@ func _autotest(real: float) -> void:
 			if G.can_place(Vector3(-60, 0, -30), id) or (dep.size() and G.can_place(G.snap(dep[0].c, id), id)):
 				dep_ok = false
 		print("[autotest] gisements : %d (%s), extraction à côté, refusée ailleurs : %s" % [U.DEPOSITS.size(), ", ".join(U.DEPOSITS.map(func(x): return x.k)), "ok" if dep_ok else "ERREUR"])
+		# terres fertiles : fermes et champs dessus, refusés ailleurs ; chaque bâtiment de chaîne a un fournisseur à portée
+		var fer_ok: bool = G.buildings.any(func(x): return x.id == "champ") and G.buildings.all(func(x): return not D.FERTILE.has(x.id) or U.fertile_ok(x.pos, x.half)) and D.FERTILE.all(func(x): return not G.can_place(Vector3(-60, 0, -30), x))
+		print("[autotest] terres fertiles : %d, fermes et champs dessus, refusés ailleurs : %s" % [U.FERTILE.size(), "ok" if fer_ok else "ERREUR"])
+		var lone := []
+		for ch in D.CHAINS:
+			var rs: Array = G.buildings.filter(func(x): return x.id == ch[1])
+			if rs.is_empty() or rs.any(func(x): return Chaland.suppliers_of(x).is_empty()):
+				lone.append(ch[1])
+		var far_ok := true
+		for ch in D.CHAINS:
+			for sx in range(-100, 101, 20):
+				var q := Vector3(sx, 0, 100)
+				if not G.buildings.any(func(b): return b.id == ch[0] and Chaland.in_reach(b.pos, q)) and G.can_place(q, ch[1]):
+					far_ok = false
+		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)
@@ -916,6 +945,8 @@ func _autotest(real: float) -> void:
 				Site.planche(arg.substr(9))
 			if arg.begins_with("--planche="):
 				Entrees.planche(arg.substr(10))
+			if arg.begins_with("--villageois="):
+				VLook.planche(arg.substr(13))
 			if arg.begins_with("--meteo="):
 				Meteo.hold = true
 				Meteo.set_weather(arg.substr(8))
@@ -995,6 +1026,13 @@ func _autotest(real: float) -> void:
 				var cb = G.buildings[G.buildings.size() - 1]
 				shot_cam = Vector3(cb.pos.x, cb.pos.z + 2, shot_cam.z)
 				print("[autotest] chantier : %s en %s" % [cb.id, cb.pos])
+			if arg.begins_with("--pose=") and test_t > 14.5 and not has_meta("pose"):
+				# fantôme de pose tel que le joueur le voit (terres fertiles, zones de chalandise) : --pose=id,x,z
+				set_meta("pose", true)
+				var pv: PackedStringArray = arg.substr(7).split(",")
+				G.start_build(pv[0])
+				G.ghost_move(Vector3(float(pv[1]), 0, float(pv[2])))
+				print("[autotest] pose de %s : %s" % [pv[0], "permise" if G.ghost_ok else "refusée"])
 			if arg.begins_with("--poste="):
 				# employé à son poste : --poste=id cadre la façade du bâtiment, de trois quarts
 				var pb = G.find_b(arg.substr(8))
@@ -1490,4 +1528,4 @@ func _perf_frame(real: float) -> void:
 			get_viewport().get_texture().get_image().save_png(a.substr(11))
 	get_tree().quit()
 
-const PERF_TOWN := [["taverne", -21, 7], ["auberge", -2, 6], ["temple", 4, 6], ["forgeron", 10, 6], ["mine", 16, 6], ["fonderie", 22, 6], ["bucheron", -20, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["echoppe", -2, -2], ["fripier", 26, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["scierie", -44, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["rucher", 38, -16], ["ciergerie", 30, -10]]
+const PERF_TOWN := [["taverne", -21, 7], ["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6]]

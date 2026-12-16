@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planche des terres fertiles</title>
+<meta name="claude:search" content="Planche de conception pour un jeu de gestion en 3D : six façons de dessiner les terres fertiles où se bâtissent fermes et champs, captures en jeu à l'appui, puis les règles de pose des bâtiments producteurs et les zones de chalandise. Ressemble à un dossier de direction artistique de jeu vidéo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* une seule ambiance, sombre, comme les autres planches du jeu ; images d'abord, texte court */
+:root{color-scheme:dark;--bg:#171a14;--band:#1f241a;--card:#293021;--ink:#f3efe0;--mute:#bcbca8;--line:#3b4430;--ble:#eebb4a;--vert:#8ff08f;--bad:#ff9a80}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:clamp(27px,3.4vw,36px)}h3{font-size:25px}
+p{margin:.5em 0;max-width:66ch}
+img{display:block;width:100%;height:auto;border-radius:8px}
+a[data-z]{display:block;cursor:zoom-in;border-radius:8px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ble);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:38px 0 30px}
+section{padding:42px 0;border-top:1px solid var(--line)}section.alt{background:var(--band)}
+.lead,.note{color:var(--mute)}.note{font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:24px}
+.w{background:var(--card);border-radius:12px;padding:10px 10px 16px;display:grid;gap:8px;align-content:start}
+.w p,.w dl,.hd{margin:0 6px}
+.rec{outline:2px solid var(--ble)}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+.n{font:800 25px/1 Alegreya,serif;color:var(--ble)}
+.tag{font-size:14px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--ble);color:#241a04}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:16px}dd{margin:0}dt{font-weight:700}
+.b{color:var(--vert)}.m{color:var(--bad)}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:20px}
+figure{margin:0}figcaption{color:var(--mute);font-size:15px;margin-top:8px}
+.tbl{overflow-x:auto;margin-top:18px}table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
+@media(max-width:820px){.grid,.duo{grid-template-columns:minmax(0,1fr)}}
+dialog{border:0;padding:0;background:none;max-width:97vw;max-height:97vh}dialog::backdrop{background:rgba(8,10,6,.9)}
+dialog img{width:auto;max-width:97vw;max-height:95vh;cursor:zoom-out}
+</style>
+</head>
+<body>
+<header class="wrap">
+<h1>Où la terre est-elle fertile ?</h1>
+<p class="lead">Fermes et champs d'orge ne se bâtissent plus que sur une terre fertile. Chaque carte en a quatre, dont une au bord de la route principale. Voici six façons de les dessiner, toutes capturées dans le jeu.</p>
+<p>Style retenu : le <a href="#style-4" style="color:var(--ble)">n° 4, les blés sauvages</a>, celui qu'on repère le mieux sans ouvrir de menu.</p>
+</header>
+<section class="alt"><div class="wrap"><h2>Les six propositions</h2>
+<p class="note">En haut, la ville vue de loin. En dessous, la même terre avec une ferme et un champ. Cliquez pour agrandir.</p>
+<div class="grid"><article class="w" id="style-1">
+<a href="loin1.jpg" data-z><img src="loin1.jpg" alt="L'herbe grasse, vue de la ville" width="1400" height="788"></a>
+<a href="pres1.jpg" data-z><img src="pres1.jpg" alt="L'herbe grasse, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">1</b><h3>L'herbe grasse</h3></div>
+<p>Plus haute, plus sombre, piquée de trèfles blancs.</p><dl><dt class="b">Pour</dt><dd>Naturelle, elle se fond dans le décor.</dd><dt class="m">Contre</dt><dd>De loin, c'est du vert sur du vert : on peut la manquer.</dd></dl></article><article class="w" id="style-2">
+<a href="loin2.jpg" data-z><img src="loin2.jpg" alt="La terre noire, vue de la ville" width="1400" height="788"></a>
+<a href="pres2.jpg" data-z><img src="pres2.jpg" alt="La terre noire, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">2</b><h3>La terre noire</h3></div>
+<p>Un sol brun nu, des plaques d'herbe, des pousses et des cailloux.</p><dl><dt class="b">Pour</dt><dd>Dit « bonne terre » sans ambiguïté, fort contraste.</dd><dt class="m">Contre</dt><dd>Se confond un peu avec la terre battue qui entoure les bâtiments.</dd></dl></article><article class="w" id="style-3">
+<a href="loin3.jpg" data-z><img src="loin3.jpg" alt="Les vieux sillons, vue de la ville" width="1400" height="788"></a>
+<a href="pres3.jpg" data-z><img src="pres3.jpg" alt="Les vieux sillons, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">3</b><h3>Les vieux sillons</h3></div>
+<p>Un ancien labour, des rangs de choux retournés à l'état sauvage.</p><dl><dt class="b">Pour</dt><dd>Le plus lisible comme terrain agricole.</dd><dt class="m">Contre</dt><dd>On peut croire à un champ déjà bâti et déjà productif.</dd></dl></article><article class="w rec" id="style-4">
+<a href="loin4.jpg" data-z><img src="loin4.jpg" alt="Les blés sauvages, vue de la ville" width="1400" height="788"></a>
+<a href="pres4.jpg" data-z><img src="pres4.jpg" alt="Les blés sauvages, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">4</b><h3>Les blés sauvages</h3><span class="tag">Retenu</span></div>
+<p>Une tache dorée d'épis et de coquelicots qui ondule au vent.</p><dl><dt class="b">Pour</dt><dd>Se voit d'un bout à l'autre de la ville et annonce l'orge.</dd><dt class="m">Contre</dt><dd>Même famille de couleur que le champ d'orge, une fois bâti.</dd></dl></article><article class="w" id="style-5">
+<a href="loin5.jpg" data-z><img src="loin5.jpg" alt="L'herbe enchantée, vue de la ville" width="1400" height="788"></a>
+<a href="pres5.jpg" data-z><img src="pres5.jpg" alt="L'herbe enchantée, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">5</b><h3>L'herbe enchantée</h3></div>
+<p>Brins turquoise, fleurs pâles et lueurs qui flottent.</p><dl><dt class="b">Pour</dt><dd>Va bien avec la contrée enchantée et les feux follets.</dd><dt class="m">Contre</dt><dd>Évoque la magie plus que les légumes ; proche de la couleur des lacs.</dd></dl></article><article class="w" id="style-6">
+<a href="loin6.jpg" data-z><img src="loin6.jpg" alt="Le terroir borné, vue de la ville" width="1400" height="788"></a>
+<a href="pres6.jpg" data-z><img src="pres6.jpg" alt="Le terroir borné, vue rapprochée avec une ferme et un champ" width="1400" height="788"></a>
+<div class="hd"><b class="n">6</b><h3>Le terroir borné</h3></div>
+<p>Herbe claire, muret ébréché, bornes à ruban rouge et épouvantail.</p><dl><dt class="b">Pour</dt><dd>Raconte une histoire : quelqu'un cultivait ici.</dd><dt class="m">Contre</dt><dd>Le sol seul se distingue mal ; le muret disparaît par morceaux sous les bâtiments.</dd></dl></article></div></div></section>
+<section><div class="wrap"><h2>Pendant la pose</h2>
+<p>Quel que soit le style, les terres fertiles s'éclairent dès qu'on choisit la ferme ou le champ. Le liseré vert suit la limite de la règle : le bâtiment doit tenir tout entier dedans.</p>
+<div class="duo"><figure><a href="pose_champ.jpg" data-z><img src="pose_champ.jpg" alt="Champ posé sur une terre fertile" width="1400" height="788"></a><figcaption>Emplacement permis. Le fantôme est orange parce qu'aucune route n'y mène encore.</figcaption></figure>
+<figure><a href="pose_refus.jpg" data-z><img src="pose_refus.jpg" alt="Champ refusé hors de la terre fertile" width="1400" height="788"></a><figcaption>Dans l'herbe ordinaire : refusé, en rouge, avec l'explication au clic.</figcaption></figure></div></div></section>
+<section class="alt"><div class="wrap"><h2>Chaque producteur a son terrain</h2>
+<div class="duo"><figure><a href="gisements.jpg" data-z><img src="gisements.jpg" alt="Un rond de sorcière et un pré fleuri" width="1400" height="788"></a><figcaption>Deux nouveaux gisements : le rond de sorcière, devant, et le pré fleuri, à droite.</figcaption></figure>
+<div class="tbl" style="margin-top:0"><table><tr><th>Bâtiment</th><th>Où le bâtir</th></tr>
+<tr><td>Ferme, champ d'orge</td><td>Sur une terre fertile</td></tr>
+<tr><td>Mine</td><td>À côté d'un affleurement de fer</td></tr>
+<tr><td>Bûcheron</td><td>À côté d'un bosquet</td></tr>
+<tr><td>Carrière</td><td>À côté d'un gisement de pierre</td></tr>
+<tr><td>Rucher <span class="b">nouveau</span></td><td>À côté d'un pré fleuri</td></tr>
+<tr><td>Jardin de mandragores <span class="b">nouveau</span></td><td>À côté d'un rond de sorcière</td></tr>
+<tr><td>Taverne</td><td>Aucun terrain imposé</td></tr></table></div></div></div></section>
+<section><div class="wrap"><h2>Les zones de chalandise</h2>
+<p>Un producteur livre à 11 cases autour de lui, pas plus loin. Le bâtiment qui reçoit sa marchandise doit être posé dans cette zone.</p>
+<div class="duo"><figure><a href="zone_forge.jpg" data-z><img src="zone_forge.jpg" alt="Zone verte autour de la fonderie pendant la pose d'une forge" width="1400" height="788"></a><figcaption>En vert, pendant la pose d'une forge : la zone de la fonderie, où elle sera livrée.</figcaption></figure>
+<figure><a href="zone_mine.jpg" data-z><img src="zone_mine.jpg" alt="Zone dorée autour de la mine sélectionnée" width="1400" height="788"></a><figcaption>En or, quand on sélectionne la mine : jusqu'où elle livre. La fiche compte les clients à portée.</figcaption></figure></div>
+<div class="tbl"><table><tr><th>Chaîne</th><th>Chaque étape dans la zone de la précédente</th></tr>
+<tr><td>Bière</td><td>champ → brasserie</td></tr><tr><td>Guerrier</td><td>mine → fonderie → forge</td></tr><tr><td>Ranger</td><td>bûcheron → scierie → archerie</td></tr><tr><td>Magicien</td><td>mandragores → alambic → échoppe</td></tr><tr><td>Prêtre</td><td>rucher → ciergerie → temple</td></tr></table></div>
+<p><b>Une exception en début de partie.</b> La fonderie se débloque avant la mine, quand le minerai se ramasse encore à la main. Elle se pose alors à 7 cases au plus d'un affleurement de fer. Une mine bâtie ensuite du même côté de l'affleurement la couvrira. Même principe pour la scierie et les bosquets.</p>
+</div></section>
+<dialog id="zoom"><img id="zoomi" src="loin4.jpg" alt=""></dialog>
+<script>
+const d=document.getElementById('zoom'),i=document.getElementById('zoomi');
+document.querySelectorAll('a[data-z]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();i.src=a.getAttribute('href');i.alt=a.firstElementChild.alt;d.showModal()}));
+d.addEventListener('click',()=>d.close());
+</script>
+</body>
+</html>

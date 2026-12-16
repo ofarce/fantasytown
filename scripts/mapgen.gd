@@ -9,6 +9,7 @@ static func gen(seed_v: int) -> void:
 	U.LAKES = []
 	U.HILLS = []
 	U.DEPOSITS = []
+	U.FERTILE = []
 	U.OFF = Vector2.ZERO
 	if seed_v == 0:
 		_layout(3, Vector3(38, 0, -38), 34)
@@ -18,16 +19,22 @@ static func gen(seed_v: int) -> void:
 		rng.seed = 7
 		var fixed := [[U.POND, 6.8]]
 		# gisements fixes, juste derrière les emplacements des tests (mine, bûcheron, carrière)
-		for g in [["fer", Vector3(16, 0, 12.5), 2.5], ["bois", Vector3(-20, 0, -7.5), 3.5], ["pierre", Vector3(-8, 0, -7.5), 3.0]]:
+		for g in [["fer", Vector3(16, 0, 12.5), 2.5], ["bois", Vector3(-20, 0, -7.5), 3.5], ["pierre", Vector3(-8, 0, -7.5), 3.0],
+				["sorciere", Vector3(43, 0, -4), 2.6], ["fleurs", Vector3(43.5, 0, -16), 3.0]]:
 			_add_deposit(g[0], g[1], g[2], fixed)
+		# terres fertiles : sous la ferme et le champ des tests, et une libre plus au sud
+		_add_fertile(Vector3(-31, 0, -9), [[Vector2.ZERO, 9.0], [Vector2(3.5, 6.5), 6.0], [Vector2(-3, 6.5), 6.5]], fixed)
+		_add_fertile(Vector3(-6, 0, 27), [[Vector2.ZERO, 8.5], [Vector2(8, 2), 6.5]], fixed)
 		for i in 7:
 			_try_hill(fixed, true)
 		for i in 2:
 			_try_lake(fixed, true, true)
 		for i in 4:
 			_try_lake(fixed, false)
-		for k in ["pierre", "bois", "bois", "fer"]:
+		for k in ["pierre", "bois", "bois", "fer", "fleurs", "sorciere"]:
 			_try_deposit(k, fixed, false)
+		for i in 2:
+			_try_fertile(fixed, false)
 		return
 	rng.seed = seed_v
 	U.OFF = Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))
@@ -44,10 +51,13 @@ static func gen(seed_v: int) -> void:
 	var spots := []
 	for i in rng.randi_range(3, 5):
 		_try_lake(spots, true)
-	# gisements : le premier de chaque sorte près de la route principale
-	for k in ["fer", "bois", "pierre"]:
+	# terres fertiles et gisements : le premier de chaque sorte près de la route principale
+	_try_fertile(spots, true)
+	for k in ["fer", "bois", "pierre", "sorciere", "fleurs"]:
 		_try_deposit(k, spots, true)
-	for k in ["pierre", "bois", "bois", "fer"]:
+	for i in 3:
+		_try_fertile(spots, false)
+	for k in ["pierre", "bois", "bois", "fer", "fleurs", "sorciere"]:
 		_try_deposit(k, spots, false)
 	for i in rng.randi_range(8, 12):
 		_try_hill(spots)
@@ -149,7 +159,38 @@ static func _try_hill(spots: Array, outer: bool = false) -> void:
 		spots.append([c, r])
 		return
 
-const DEPOSIT_R := {"pierre": [2.8, 3.6], "bois": [3.2, 4.4], "fer": [2.3, 2.9]}
+const DEPOSIT_R := {"pierre": [2.8, 3.6], "bois": [3.2, 4.4], "fer": [2.3, 2.9], "fleurs": [2.8, 3.6], "sorciere": [2.4, 3.0]}
+
+static func _add_fertile(c: Vector3, lobes: Array, spots: Array) -> void:
+	var r := 0.0
+	for lb in lobes:
+		r = maxf(r, lb[0].length() + lb[1])
+	U.FERTILE.append({"c": c, "lobes": lobes, "wob": 1.2, "bb": _bb(c, r + 1.2), "r": r})
+	spots.append([c, r])
+
+## Terre fertile : deux ou trois lobes, de quoi poser quatre à huit fermes ou champs ; near : au bord de la route principale.
+static func _try_fertile(spots: Array, near: bool) -> void:
+	for t in 240:
+		var c := _pos(true)
+		var r0 := rng.randf_range(7.5, 10.0)
+		var a := rng.randf_range(0, TAU)
+		var lobes := [[Vector2.ZERO, r0]]
+		for i in rng.randi_range(1, 2):
+			a += rng.randf_range(1.2, 2.6)
+			lobes.append([Vector2.from_angle(a) * r0 * rng.randf_range(0.6, 0.9), r0 * rng.randf_range(0.6, 0.8)])
+		var r := 0.0
+		for lb in lobes:
+			r = maxf(r, lb[0].length() + lb[1])
+		if near:
+			var side := -1.0 if rng.randf() < 0.5 else 1.0
+			c = Vector3(rng.randf_range(U.ROAD_W.x + 22, U.ROAD_E.x - 26), 0, U.RZ + side * (r0 + rng.randf_range(0.0, 2.0)))
+		var m := U.TOWN_R - r - 1
+		if maxf(absf(c.x), absf(c.z)) > m or U.fdist(c, U.CAVE_POS) < r + 13 or (not near and not _clear(c, r - 3.0, spots, true)):
+			continue
+		if spots.any(func(s): return U.fdist(c, s[0]) < r + s[1] + 1.5):
+			continue
+		_add_fertile(c, lobes, spots)
+		return
 
 static func _add_deposit(k: String, c: Vector3, r: float, spots: Array) -> void:
 	U.DEPOSITS.append({"k": k, "c": c, "r": r})
@@ -161,9 +202,10 @@ static func _try_deposit(k: String, spots: Array, near: bool) -> void:
 		var c := _pos(true)
 		var r := rng.randf_range(DEPOSIT_R[k][0], DEPOSIT_R[k][1])
 		if near and t < 120:
+			# récoltés à la main : assez près pour que la fonderie ou la scierie tienne au bord de la route (D.REACH_HAND)
 			# de part et d'autre de la route principale, à quelques pas
 			var side := -1.0 if rng.randf() < 0.5 else 1.0
-			c = Vector3(rng.randf_range(U.ROAD_W.x + 12, U.ROAD_E.x - 4), 0, U.RZ + side * (r + rng.randf_range(9.5, 18.0)))
+			c = Vector3(rng.randf_range(U.ROAD_W.x + 12, U.ROAD_E.x - 4), 0, U.RZ + side * (r + rng.randf_range(9.5, 12.0 if D.HARVEST.has(k) else 18.0)))
 		if not _clear(c, r + 3.0, spots, true) or U.rough(c.x, c.z, r + 4.0) or U.hill_h(c.x, c.z) > 0:
 			continue
 		_add_deposit(k, c, r, spots)

@@ -21,8 +21,10 @@ static var POND := Vector3(-30, 0, -26)
 ## lacs : {c, lobes: [[Vector2 décalage, rayon]], wob, bb: Rect2} ; collines : {c, r, h, ax (Vector2), k (étirement), bb}
 static var LAKES: Array = []
 static var HILLS: Array = []
-## gisements : {k: "pierre" | "bois" | "fer", c, r} ; ni bâtiment ni route dessus, carrière, bûcheron et mine à côté
+## gisements : {k: "pierre" | "bois" | "fer" | "fleurs" | "sorciere", c, r} ; ni bâtiment ni route dessus, D.DEPOSIT à côté
 static var DEPOSITS: Array = []
+## terres fertiles (fermes et champs d'orge), même format que les lacs
+static var FERTILE: Array = []
 ## décalage du bruit des reliefs lointains
 static var OFF := Vector2.ZERO
 ## graine demandée pour la prochaine partie (bouton « Autre carte ») ; -1 = au hasard
@@ -102,8 +104,24 @@ static func on_path(x: float, z: float) -> float:
 
 ## Distance signée au bord du lac le plus proche (négative dans l'eau, 99 au loin).
 static func lake_sd(x: float, z: float) -> float:
+	return _blob_sd(LAKES, x, z)
+
+## Idem pour les terres fertiles (négative dedans).
+static func fert_sd(x: float, z: float) -> float:
+	return _blob_sd(FERTILE, x, z)
+
+## Le carré centré en p de demi-côté h tient-il tout entier sur une terre fertile ?
+static func fertile_ok(p: Vector3, h: float) -> bool:
+	var n := ceili(h)
+	for j in range(-n, n + 1):
+		for i in range(-n, n + 1):
+			if fert_sd(p.x + h * i / n, p.z + h * j / n) > 0.3:
+				return false
+	return true
+
+static func _blob_sd(list: Array, x: float, z: float) -> float:
 	var d := 99.0
-	for l in LAKES:
+	for l in list:
 		if not l.bb.has_point(Vector2(x, z)):
 			continue
 		for lb in l.lobes:

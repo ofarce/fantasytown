@@ -145,8 +145,13 @@ const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", 
 ## Places de chevaux par écurie.
 const STABLE_SLOTS := 20
 ## bâtiments à poser à côté d'un gisement (U.DEPOSITS) : sorte et nom
-const DEPOSIT := {"carriere": "pierre", "bucheron": "bois", "mine": "fer"}
-const DEPOSIT_N := {"pierre": "un gisement de pierre", "bois": "un bosquet", "fer": "un affleurement de fer"}
+const DEPOSIT := {"carriere": "pierre", "bucheron": "bois", "mine": "fer", "rucher": "fleurs", "mandragore": "sorciere"}
+const DEPOSIT_N := {"pierre": "un gisement de pierre", "bois": "un bosquet", "fer": "un affleurement de fer", "fleurs": "un pré fleuri", "sorciere": "un rond de sorcière"}
+## bâtiments à poser sur une terre fertile (U.FERTILE)
+const FERTILE := ["ferme", "champ"]
+## zone de chalandise (voir Chaland) : rayon où un producteur livre, et rayon autour d'un gisement récolté à la main
+const REACH := 22.5
+const REACH_HAND := 15.0
 const HALF := {"tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
 ## places simultanées
 const ROOM := {"taverne": 20, "auberge": 10, "camp": 6,

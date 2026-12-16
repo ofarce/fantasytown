@@ -1328,7 +1328,8 @@ func settle() -> void:
 	if G.focus == self:
 		G.set_focus(null)
 	G.add_villager(name, tunic, p, "J'arrête l'aventure. Je ferai des livraisons !", self)
-	G.message("%s raccroche sa fourche et s'installe en ville." % name, 4)
+	Fx.puff(p, "", 0x9fdcff, 8)
+	G.message("%s s'est endormi trop près de l'âtre : le voilà feu follet, et transporteur de la ville." % name, 5)
 
 func status_text() -> String:
 	if state == "walk" and going_floor() and action != "queue":

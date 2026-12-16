@@ -1893,6 +1893,7 @@ func start_build(id: String) -> void:
 	_ghostify(ghost)
 	world.add_child(ghost)
 	_mark_deposits(D.DEPOSIT.get(id, ""))
+	_mark_zones(id)
 	var h := D.half_of(id) * 2
 	foot.scale = Vector3(h + 0.3, 1, h + 0.3)
 	foot.visible = true
@@ -1924,6 +1925,18 @@ func _mark_deposits(k: String) -> void:
 		m.scale = Vector3(1, 0.3, 1)
 		dep_marks.add_child(m)
 
+## Où poser id : terres fertiles éclairées, zones de chalandise des fournisseurs cerclées de vert.
+func _mark_zones(id: String) -> void:
+	Fertile.highlight(D.FERTILE.has(id))
+	if Chaland.supplier(id) == "":
+		return
+	if dep_marks == null:
+		dep_marks = Node3D.new()
+		world.add_child(dep_marks)
+	Chaland.mark(dep_marks, id)
+	if dep_marks.get_child_count() == 0:
+		message(Chaland.why(id), 5)
+
 func _ghostify(n: Node) -> void:
 	for c in n.get_children():
 		if c is MeshInstance3D:
@@ -1944,6 +1957,8 @@ func cancel_build() -> void:
 		ghost.queue_free()
 	ghost = null
 	_mark_deposits("")
+	Fertile.highlight(false)
+	Chaland.follow("", null)
 	foot.visible = false
 	build_mode = ""
 	grid.visible = false
@@ -1980,6 +1995,10 @@ func can_place(p: Vector3, id: String) -> bool:
 	if near_tavern(p, id):
 		return false
 	if D.DEPOSIT.has(id) and not U.near_deposit(p, h, D.DEPOSIT[id]):
+		return false
+	if D.FERTILE.has(id) and not U.fertile_ok(p, h):
+		return false
+	if not Chaland.covered(p, id):
 		return false
 	if id != "porte":
 		for k in ROADS:
@@ -2109,6 +2128,7 @@ func ghost_move(p: Vector3) -> void:
 	if ghost == null:
 		return
 	ghost_pos = snap(p, build_mode)
+	Chaland.follow(build_mode, ghost_pos)
 	ghost_ok = can_place(ghost_pos, build_mode)
 	var gm: Material = ghost_bad_m
 	if ghost_ok:
@@ -2131,6 +2151,10 @@ func try_place() -> void:
 			why = "On ne bâtit ni dans l'eau ni à flanc de colline."
 		elif D.DEPOSIT.has(build_mode) and not U.near_deposit(ghost_pos, D.half_of(build_mode), D.DEPOSIT[build_mode]):
 			why = "%s : à bâtir à côté d'%s (cerclé de vert)." % [D.B[build_mode].name, D.DEPOSIT_N[D.DEPOSIT[build_mode]]]
+		elif D.FERTILE.has(build_mode) and not U.fertile_ok(ghost_pos, D.half_of(build_mode)):
+			why = "%s : rien ne pousse ici. À bâtir entièrement sur une terre fertile (éclairée en vert)." % D.B[build_mode].name
+		elif not Chaland.covered(ghost_pos, build_mode):
+			why = Chaland.why(build_mode)
 		message(why)
 		return
 	var id := build_mode
@@ -2164,6 +2188,7 @@ func set_focus(a) -> void:
 	if focus != null:
 		focus.focus(false)
 	focus = a
+	Chaland.focus(a)
 	if a != null:
 		a.focus(true)
 	if hud:

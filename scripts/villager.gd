@@ -1,6 +1,6 @@
 class_name Villager
 extends RefCounted
-## Habitant : employé d'un bâtiment, ou transporteur entre les bâtiments.
+## Habitant, un feu follet (voir Follet) : employé d'un bâtiment, ou transporteur entre les bâtiments.
 ## Sans transporteur, l'employé d'un bâtiment de chaîne porte lui-même sa production au bâtiment suivant.
 
 var name: String
@@ -42,6 +42,9 @@ var btw := 0.0
 var bspark := 0.0
 const BROOM_L := 1.68
 const SWEEP_DUR := 1.6
+## métier dont il porte la coiffe et la couleur (Follet.JOBS), coiffe gardée de sa vie de héros
+var look := ""
+var keep := ""
 ## profil d'aventurier conservé : race, classe, niveau, équipement, palmarès
 var prof := {}
 ## gestes de travail au poste (métiers en plein air, voir Work.POSTS)
@@ -76,7 +79,7 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb
 			"aff": from.aff, "exped": from.exped, "wins": from.wins, "losses": from.losses, "purse": from.purse,
 			"skin": from.skin, "horse": from.horse_name if from.horse != null else "", "xp": from.xp}
 	else:
-		prof = {"race": "humain", "cls": "apprenti", "level": 1, "power": 1.5, "equip": "une fourche", "aff": U.pick(D.WEAPONS.keys()),
+		prof = {"race": "humain", "cls": "apprenti", "born": true, "level": 1, "power": 1.5, "equip": "une fourche", "aff": U.pick(D.WEAPONS.keys()),
 			"exped": 0, "wins": 0, "losses": 0, "purse": U.rndi(3, 15), "skin": U.pick(D.RACES.humain.skin), "horse": "", "xp": 0}
 	magic = mb
 	if magic:
@@ -86,17 +89,17 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb
 		g.position = p
 		G.world.add_child(g)
 	else:
-		c = Chars.make_char(tun, prof.skin, D.RACES[prof.race].sc * 0.95)
-		Adventurer.race_parts(c.b, prof.race, prof.skin)
+		# un héros reconverti devient follet à son tour : il garde sa carrure et la coiffe de sa classe
+		c = Follet.make("", D.RACES[prof.race].sc * 0.95)
+		if from != null:
+			keep = Follet.SOUVENIR.get(prof.cls, "seau")
+			Follet.dress(c, "", keep)
 		g = c.g
 		g.position = p
 		G.world.add_child(g)
-		var hat := Gfx.part(c.b, Gfx.cyl(0.5, 0.5, 0.05, 16), 0xe0c070, 0, 1.38, 0)
-		Gfx.part(hat, Gfx.cyl(0.24, 0.3, 0.24, 14), 0xe0c070, 0, 0.13, 0)
-		Gfx.part(hat, Gfx.cyl(0.305, 0.305, 0.06, 14), 0xc84a3a, 0, 0.05, 0, {"outline": false})
-		Gfx.part(c.b, Gfx.box(0.42, 0.42, 0.06), 0xf3ead6, 0, 0.5, 0.29, {"outline": false})
 	pack = Node3D.new()
-	pack.position = Vector3(0, 1.0, -0.36)
+	# chargement porté devant, à bout de bras (la flamme est derrière)
+	pack.position = Vector3(0, 0.24, 0.5)
 	c.b.add_child(pack)
 	bub = Lbl.bubble(g, 2.6)
 	tag = Lbl.tag(g, -0.35, nm)
@@ -194,7 +197,7 @@ func join_fronde(p: Vector3) -> void:
 		state = "fronde"
 	if placard == null:
 		placard = Node3D.new()
-		placard.position = Vector3(0.3, 0, 0.15)
+		placard.position = Vector3(0.5, 0, 0.08)
 		c.b.add_child(placard)
 		Gfx.part(placard, Gfx.cyl(0.035, 0.035, 2.1, 6), 0x7a5030, 0, 1.05, 0)
 		Gfx.sign_board(placard, U.pick(["GRÈVE !", "DES PAUSES !", "À BAS LES IVROGNES", "NOS TABLIERS VALENT DE L'OR", "RESPECT !"]), 1.2, 0.5, 0, 2.05, 0.05, 0, "#8a2a1a")
@@ -277,7 +280,7 @@ func find_job(only = null):
 			if a <= 0:
 				continue
 			for tb in G.buildings:
-				if tb.id != ch[1] or not tb.connected:
+				if tb.id != ch[1] or not tb.connected or not Chaland.in_reach(f.pos, tb.pos):
 					continue
 				var r: int = tb.cap("inp") - tb.inp - tb.res_in
 				if r <= 0:
@@ -518,6 +521,10 @@ func update(dt: float) -> void:
 		G.quit_job(self)
 		return
 	var moving := false
+	var jid: String = job.id if job != null else ""
+	if not magic and not gone and jid != look:
+		look = jid
+		Follet.dress(c, look, keep)
 	if not magic and not gone:
 		feel_t -= dt
 		if feel_t <= 0:
@@ -693,9 +700,7 @@ func update(dt: float) -> void:
 	if magic:
 		_broom_anim(dt, moving)
 		return
-	Chars.walk_anim(c, t, moving)
-	if carry and moving:
-		c.b.rotation.x = 0.12
+	Follet.anim(c, t, dt, moving, 0.0 if gone else morale, w != null, carry > 0)
 	if w != null:
 		w.apply(dt)
 
