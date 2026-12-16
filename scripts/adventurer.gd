@@ -788,6 +788,7 @@ func arrive() -> void:
 				turn = true
 			if tb.floor_i > 0:
 				g.visible = false
+				G.entry_pay(self, tb.pos + Vector3(0, 3, 0))
 				G.access_enter(tb, self)
 				if party != null:
 					state = "dungeonWait"
@@ -845,6 +846,7 @@ func arrive() -> void:
 			mood(3, "balade")
 		"cave":
 			g.visible = false
+			G.entry_pay(self, G.cave.entrance + Vector3(0, 3, 0))
 			if party != null:
 				state = "dungeonWait"
 				party.enter(self)
@@ -1130,6 +1132,9 @@ func decide(fin: bool = true) -> void:
 		if not sp.is_empty():
 			stroll(sp)
 			return
+	if exped < max_exp and not G.fee_accepts(self):
+		refuse_fee()
+		return
 	if exped < max_exp:
 		var ac: Dictionary = G.pick_access([self], line_cd <= 0)
 		if ac.b == null:
@@ -1142,6 +1147,17 @@ func decide(fin: bool = true) -> void:
 			say(U.pick(["À l'aventure !", "Cette fois, c'est la bonne.", "J'ai même pas peur."]))
 		return
 	leave("J'ai eu ma dose d'aventure. Salut !")
+
+## Refuse le droit d'entrée du donjon : il râle et quitte la ville (silent : la compagnie parle pour lui).
+func refuse_fee(silent: bool = false) -> void:
+	mood(-6, "entree")
+	var poor := purse < G.entry_fee
+	if not silent:
+		say(U.pick(["%d or ? Je n'ai pas ça sur moi." % G.entry_fee, "Même pas de quoi payer l'entrée…"]) if poor else U.pick(["%d or l'entrée ?! Il y a des grottes gratuites, ailleurs." % G.entry_fee, "À ce prix-là, les monstres pourraient venir me chercher.", "%d or pour se faire taper dessus ? Non merci." % G.entry_fee]), 3, "sad")
+	gripe("entree")
+	left_why = "entree"
+	if not silent:
+		depart(U.SPAWN)
 
 ## Quitte la route pour flâner au bord d'un lac ou dans un pré (sp : G.stroll_spot).
 func stroll(sp: Dictionary) -> void:

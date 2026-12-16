@@ -73,6 +73,7 @@ const GRIPES := {
 	"pas_auberge": ["a dormi dans la paille", "ont dormi dans la paille", "Bâtissez une auberge."],
 	"rayon_vide": ["a trouvé un rayon vide", "ont trouvé un rayon vide", "Vérifiez la chaîne qui fournit cet atelier."],
 	"cher": ["n'avait pas de quoi payer", "n'avaient pas de quoi payer", "Un donjon mieux noté attire des héros plus riches."],
+	"entree": ["a trouvé l'entrée du donjon trop chère", "ont trouvé l'entrée du donjon trop chère", "Baissez le droit d'entrée (colonne du donjon) : les débutants comptent leurs sous, les vétérans beaucoup moins."],
 	"ferme": ["a trouvé porte close", "ont trouvé porte close", "Il manque un employé ou une route."],
 	"biere": ["a dû boire de l'eau", "ont dû boire de l'eau", "Il faut des champs d'orge et une brasserie."],
 	"faim": ["a le ventre vide", "ont le ventre vide", "Bâtissez une ferme."],
@@ -97,6 +98,7 @@ const MOODS := {
 	"cheval": ["Cheval attaché dehors", "Une écurie offre 20 places."],
 	"ecurie": ["Cheval à l'écurie", ""],
 	"cher": ["Pas de quoi payer", "Un donjon mieux noté attire des héros plus riches ; baissez les envies de dépense."],
+	"entree": ["Entrée du donjon chère", "Baissez le droit d'entrée (colonne du donjon)."],
 	"guilde": ["Pas de compagnons à la guilde", "Il faut davantage de solitaires en même temps."],
 	"ferme": ["Porte close", "Il manque un employé ou une route à un bâtiment."],
 	"biere": ["Plus de bière", "Il faut des champs d'orge et une brasserie (ou des lots au comptoir)."],
@@ -138,6 +140,7 @@ const LEAVES := {
 	"mecontent": "partis mécontents",
 	"soins": "rentrés blessés, sans soins",
 	"taverne": "partis faute de taverne",
+	"entree": "partis devant le prix d'entrée",
 	"reconverti": "installés en ville",
 }
 const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "tour", "muraille", "porte", "poste", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
@@ -195,6 +198,13 @@ const PAY_ADMIN := 8
 ## Impôt du Baron, prélevé après chaque paie : TAX_RATE de l'or au-delà de TAX_FREE (freine la thésaurisation, pas la dépense)
 const TAX_FREE := 1000
 const TAX_RATE := 0.03
+## Droit d'entrée au donjon (G.entry_fee), payé par chaque héros qui descend, quel que soit l'accès ; réglé par le joueur, ENTRY_FEE_MIN au moins.
+## Prix jugé correct par un héros : ENTRY_FAIR + ENTRY_FAIR_LV × niveau (double pour un Héros de Renom). Au-delà il râle,
+## et refuse d'autant plus souvent (toujours au double) : il quitte alors la ville. Au-dessus de la moitié de ce prix, il paie en grimaçant.
+const ENTRY_FEE := 1
+const ENTRY_FEE_MIN := 1
+const ENTRY_FAIR := 4.0
+const ENTRY_FAIR_LV := 3.0
 ## ----------------------------------------------------------- moral du personnel
 ## Employés et transporteurs (pas le balai enchanté) : moral de 0 à 100, variations par Villager.mood(delta, cause).
 ## Sous SLOW, ils travaillent moins vite (jusqu'à SLOW_K à 0) ; sous RUDE, ils servent mal ; à 0, ils démissionnent.
@@ -316,7 +326,7 @@ const BRANCHES := {
 	"donjon": {"n": "Donjon", "cur": "récits"},
 }
 ## de quoi bâtir toute la première chaîne : ferme (recherche), champ, brasserie (la taverne est offerte)
-const START_GOLD := 250
+const START_GOLD := 500
 const START_TALES := 1
 const FIRST_RESEARCH := "base"
 ## durée d'une recherche : secondes par récit ordinaire et par récit peu commun dépensés, et durée minimale

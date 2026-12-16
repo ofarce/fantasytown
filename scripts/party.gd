@@ -176,6 +176,12 @@ func next() -> void:
 			stroll_cd = U.rnd(120, 200)
 			go("stroll", null, U.pick(["Une petite pause au bord de l'eau, la compagnie !", "On va jeter des cailloux dans le lac."] if sp.kind == "lac" else ["Halte dans les prés ! Le donjon attendra.", "Pique-nique, tout le monde !"]))
 			return
+	if exped < max_exp and not ms.all(func(m): return G.fee_accepts(m)):
+		ms[0].say(U.pick(["%d or chacun pour entrer ?! On s'en va, la compagnie." % G.entry_fee, "À ce prix-là, on trouvera un donjon plus honnête."]), 3, "sad")
+		for m in ms:
+			m.refuse_fee(true)
+		go("leave", null)
+		return
 	if exped < max_exp:
 		var ac: Dictionary = G.pick_access(ms, line_cd <= 0)
 		var dact := "cave"

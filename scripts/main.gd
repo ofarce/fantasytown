@@ -1161,6 +1161,7 @@ func _autotest(real: float) -> void:
 		print("[autotest] récits=%d (total %d) ; classes attirées : %s" % [G.tales, G.tales_total, G.unlocked])
 		print("[autotest] guild_tried=" + str(G.advs.filter(func(a): return a.guild_tried).size()) + " solos=" + str(G.advs.filter(func(a): return a.party == null).size()) + " ; camp : %d séances, %d héros entraînés ; place des bagarres : %d combats ; guilde : %d inscrits, %d groupes formés ; groupes : %d ; drapeaux : %s" % [G.find_b("camp").fights if G.find_b("camp") != null else -1, G.advs.filter(func(a): return a.trained > 0).size(), G.find_b("arene").fights, G.find_b("guilde").queue.size(), G.find_b("guilde").formed, G.parties.size(), G.buildings.filter(func(b): return b.needs).map(func(b): return b.flag_state.substr(0, 1))])
 		print("[autotest] t=%.0f s  or=%d  gagné=%d  aventuriers=%d  habitants=%d  gardes=%d  ennemis=%d  vagues=%d  donjon rang %d  rep=%.1f" % [sim_t, G.gold, G.earned, G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), G.waves_won, G.cave.lvl, G.rep])
+		print("[autotest] départs : %s ; recettes : %s ; droit d'entrée %d or" % [G.city.departures.keys().map(func(k): return "%s %d" % [k, G.city.departures[k].size()]), G.income, G.entry_fee])
 		get_tree().quit()
 
 ## ----------------------------------------------------------- test des entrées (souris simulée)

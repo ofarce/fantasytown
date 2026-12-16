@@ -13,9 +13,13 @@ var gold := D.START_GOLD
 var beer := 1000
 var food := 60
 var food_t := 0.0
+## jour du calendrier : un par cycle de nourriture (D.FOOD_CYCLE), affiché par l'éphéméride du HUD
+var day := 1
 ## paie : minuterie et grève en cours (caisse insuffisante)
 var pay_t := 0.0
 var strike := false
+## droit d'entrée au donjon, en or (réglé dans la colonne du donjon)
+var entry_fee := D.ENTRY_FEE
 ## revendications de la Fronde : bière refusée aux héros (dry_t), place des bagarres fermée (arena_t)
 var dry_t := 0.0
 var arena_t := 0.0
@@ -101,9 +105,9 @@ func _init() -> void:
 ## Remet tout l'état à zéro (nouvelle partie).
 func reset() -> void:
 	built = {}
-	beer = D.START_BEER; food = D.START_FOOD; food_t = 0.0; pay_t = 0.0; strike = false; overview = false
+	beer = D.START_BEER; food = D.START_FOOD; food_t = 0.0; day = 1; pay_t = 0.0; strike = false; overview = false
 	dry_t = 0.0; arena_t = 0.0; fronde = {}
-	gold = D.START_GOLD; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; wave = 0; waves_won = 0
+	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; wave = 0; waves_won = 0
 	countdown = -1.0; over = false; started = false; speed = 1
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
@@ -799,6 +803,31 @@ func access_refuses(b, ms: Array) -> bool:
 ## Durée d'une visite au donjon selon l'entrée.
 func access_stay(b) -> float:
 	return D.acc(b.id, "stay", 1.0) if b != null and b.floor_i > 0 else 1.0
+
+## ----------------------------------------------------------- droit d'entrée au donjon
+func set_entry_fee(n: int) -> void:
+	entry_fee = maxi(D.ENTRY_FEE_MIN, n)
+
+## Prix d'entrée que le héros a trouvé correct.
+func fee_fair(a) -> float:
+	return (D.ENTRY_FAIR + a.level * D.ENTRY_FAIR_LV) * (2.0 if a.renown else 1.0)
+
+## Le héros accepte-t-il de payer l'entrée ? Trop pauvre, ou prix au-delà du correct : il hésite, et au double il refuse.
+func fee_accepts(a) -> bool:
+	if a.purse < entry_fee:
+		return false
+	var t := fee_fair(a)
+	return entry_fee <= t or randf() > (entry_fee - t) / t
+
+## Le héros paie l'entrée en passant la porte (rien s'il n'a plus de quoi : il est déjà engagé).
+func entry_pay(a, p: Vector3) -> void:
+	if a.purse < entry_fee:
+		return
+	a.purse -= entry_fee
+	add_gold(entry_fee, p, true, "entree")
+	var t := fee_fair(a)
+	if entry_fee > t * 0.5:
+		a.mood(-minf(6.0, ceilf(6.0 * (entry_fee / t - 0.5))), "entree")
 
 ## Un héros franchit l'entrée : entretien, péage, frisson, effets propres.
 func access_enter(b, a) -> void:
@@ -2246,6 +2275,7 @@ func step_food(dt: float) -> void:
 	if food_t < D.FOOD_CYCLE:
 		return
 	food_t = 0
+	day += 1
 	var eaters := advs.filter(func(a): return a.entered and a.action != "leave")
 	eaters.shuffle()
 	var hungry := 0

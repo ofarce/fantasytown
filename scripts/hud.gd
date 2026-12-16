@@ -128,6 +128,11 @@ var sky_box: HBoxContainer
 var foot: VBoxContainer
 var foot_pay: Label
 var foot_tax: Label
+var foot_fee: Label
+## éphéméride : jour affiché, page qui s'envole (1 → 0)
+var cal: Control
+var cal_day := 0
+var cal_flip := 0.0
 var info_alert: Label
 var card_scroll: ScrollContainer
 var s_gold_cap: Label
@@ -397,6 +402,7 @@ func _build_top() -> void:
 	h.add_theme_constant_override("separation", 22)
 	p.add_child(h)
 	sky_box = h
+	_build_calendar(h)
 	var t := PanelContainer.new()
 	t.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	t.tooltip_text = "Menace : à 100 %, une vague est annoncée"
@@ -443,6 +449,69 @@ func _build_top() -> void:
 	add_child(st)
 	_study_chip(st, "heros", ICONS.tale, "Recherche de héros en cours (1 s par récit, 3 s par récit peu commun)")
 	_study_chip(st, "or", ICONS.rare, "Recherche de la ville ou du donjon en cours (1 s par récit, 3 s par récit peu commun)")
+
+## ----------------------------------------------------------- éphéméride
+## Un jour = un cycle de D.FOOD_CYCLE s : les héros mangent, les fermes récoltent. La page se détache à chaque cycle ;
+## le trait rouge au pied de la page avance pendant le jour, la pastille d'or annonce la paie du jour.
+func _build_calendar(h: HBoxContainer) -> void:
+	cal = Control.new()
+	cal.custom_minimum_size = Vector2(42, 54)
+	cal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cal.mouse_filter = Control.MOUSE_FILTER_STOP
+	cal.draw.connect(_draw_calendar)
+	h.add_child(cal)
+
+func _cal_page(day: int, k: float, alpha: float, off: Vector2, rot: float) -> void:
+	cal.draw_set_transform(off + Vector2(21, 30), rot, Vector2.ONE)
+	var r := Rect2(-18, -20, 36, 42)
+	cal.draw_rect(Rect2(r.position + Vector2(2, 2), r.size), Color(0, 0, 0, 0.18 * alpha))
+	cal.draw_rect(r, Color(Color("#fffaf0"), alpha))
+	cal.draw_rect(Rect2(r.position, Vector2(r.size.x, 11)), Color(RED, alpha))
+	cal.draw_rect(r, Color(INK, alpha), false, 1.5)
+	cal.draw_string(Registre.txt, Vector2(r.position.x, r.position.y + 9), "JOUR", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 9, Color(Color("#fffaf0"), alpha))
+	var n := str(day)
+	var fs := 22 if n.length() < 3 else (17 if n.length() < 4 else 13)
+	cal.draw_string(Registre.num, Vector2(r.position.x, r.position.y + 33), n, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(INK, alpha))
+	# le jour qui passe
+	cal.draw_line(Vector2(r.position.x + 5, r.end.y - 4), Vector2(r.end.x - 5, r.end.y - 4), Color(INK, 0.15 * alpha), 2.0)
+	if k > 0:
+		cal.draw_line(Vector2(r.position.x + 5, r.end.y - 4), Vector2(r.position.x + 5 + (r.size.x - 10) * k, r.end.y - 4), Color(RED, alpha), 2.0)
+	# la paie tombe avant la fin du jour : pastille d'or à l'endroit du trait où elle tombera
+	if G.first_hero and not G.strike and alpha >= 1.0:
+		var left := D.PAY_CYCLE - G.pay_t
+		var at := k + left / D.FOOD_CYCLE
+		if at <= 1.0:
+			var p := Vector2(r.position.x + 5 + (r.size.x - 10) * at, r.end.y - 4)
+			cal.draw_circle(p, 3.2, Color("#ffd447"))
+			cal.draw_arc(p, 3.2, 0, TAU, 12, INK, 1.0)
+	# anneaux de reliure
+	for x in [-9, 9]:
+		cal.draw_arc(Vector2(x, r.position.y), 3.0, PI, TAU, 8, Color(INK, alpha), 1.6)
+	cal.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func _draw_calendar() -> void:
+	var k := clampf(G.food_t / D.FOOD_CYCLE, 0, 1)
+	_cal_page(cal_day, k, 1.0, Vector2.ZERO, 0)
+	if cal_flip > 0:
+		var t := 1.0 - cal_flip
+		_cal_page(cal_day - 1, 1.0, cal_flip, Vector2(t * 10, -t * 26), -t * 0.6)
+
+func _render_calendar() -> void:
+	if cal == null:
+		return
+	if G.day != cal_day:
+		var turn := cal_day > 0 and G.day == cal_day + 1
+		cal_day = G.day
+		if turn:
+			cal_flip = 1.0
+			var tw := cal.create_tween()
+			tw.tween_method(func(v: float):
+				cal_flip = v
+				cal.queue_redraw(), 1.0, 0.0, 0.7).set_ease(Tween.EASE_IN)
+	cal.queue_redraw()
+	var meal := ceili(D.FOOD_CYCLE - G.food_t)
+	var pay := "la paie commence avec le premier héros" if not G.first_hero else ("GRÈVE : la paie est retentée chaque seconde" if G.strike else "paie dans %d s (%d or)" % [ceili(D.PAY_CYCLE - G.pay_t), G.payroll().total])
+	cal.tooltip_text = "Jour %d\nUn jour = un cycle de %d s : chaque héros mange 1 nourriture, chaque ferme récolte.\nFin du jour dans %d s · %s.\nLa pastille d'or marque l'instant de la paie, quand elle tombe dans la journée." % [G.day, roundi(D.FOOD_CYCLE), meal, pay]
 
 ## La vitesse choisie est entourée à l'encre rouge.
 func set_speed(s: int) -> void:
@@ -548,6 +617,35 @@ func _build_cave() -> void:
 		rule.draw_line(Vector2(0, 2), Vector2(rule.size.x, 2), INK, 1.2)
 		rule.draw_line(Vector2(0, 5), Vector2(rule.size.x, 5), INK, 1.2))
 	foot.add_child(rule)
+	# droit d'entrée au donjon : − et + (Maj : par 10)
+	var fr := HBoxContainer.new()
+	fr.add_theme_constant_override("separation", 6)
+	fr.tooltip_text = "Droit d'entrée au donjon, payé par chaque héros qui descend, par la grotte ou par un accès.\nUn débutant trouve correct %d or, et chaque niveau ajoute %d or (double pour un Héros de Renom).\nAu-delà, il hésite et peut repartir fâché ; au double, il refuse toujours.\nClic : ±1 · Maj+clic : ±10 · 1 or au minimum." % [roundi(D.ENTRY_FAIR), roundi(D.ENTRY_FAIR_LV)]
+	fr.mouse_filter = Control.MOUSE_FILTER_STOP
+	var fl := lbl("Entrée au donjon", 16)
+	fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fl.mouse_filter = Control.MOUSE_FILTER_PASS
+	fr.add_child(fl)
+	for d in [-1, 1]:
+		var fb := Button.new()
+		fb.text = "–" if d < 0 else "+"
+		fb.custom_minimum_size = Vector2(26, 24)
+		fb.focus_mode = Control.FOCUS_NONE
+		fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fb.add_theme_font_size_override("font_size", 16)
+		style_button(fb)
+		for k in ["normal", "hover", "pressed"]:
+			fb.get_theme_stylebox(k).set_content_margin_all(0)
+		fb.pressed.connect(func():
+			G.set_entry_fee(G.entry_fee + d * (10 if Input.is_key_pressed(KEY_SHIFT) else 1))
+			foot_fee.text = "%d or" % G.entry_fee)
+		if d > 0:
+			foot_fee = lbl("%d or" % G.entry_fee, 21, BLUE, Registre.num)
+			foot_fee.custom_minimum_size.x = 58
+			foot_fee.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fr.add_child(foot_fee)
+		fr.add_child(fb)
+	foot.add_child(fr)
 	for nm in ["Prochaine paie", "Impôt du Baron"]:
 		var r := HBoxContainer.new()
 		var l := lbl(nm, 16)
@@ -2516,6 +2614,8 @@ func render_hud() -> void:
 	s_gold_cap.visible = G.strike or paid
 	foot_pay.text = "GRÈVE" if G.strike else ("− %d" % pr.total if paid else "–")
 	foot_tax.text = "− %d" % G.tax_due() if G.tax_due() > 0 else "–"
+	foot_fee.text = "%d or" % G.entry_fee
+	_render_calendar()
 	s_gold.add_theme_color_override("font_color", RED if G.strike or (paid and G.gold < pr.total) else INK)
 	gold_chip.tooltip_text = "Or\nPaie toutes les %d s : %d or\n  employés %d (%d chacun) · gardes %d · transporteurs %d · monstres %d%s" % [D.PAY_CYCLE, pr.total, pr.employes, pr.salaire, pr.gardes, pr.transporteurs, pr.monstres, "\nGRÈVE : ateliers à l'arrêt et monstres à moitié en forme jusqu'à la prochaine paie." if G.strike else ("" if G.first_hero else "\n(la paie commence avec le premier héros)")]
 	gold_chip.tooltip_text += "\nImpôt du Baron après chaque paie : %d %% de l'or au-delà de %d%s" % [roundi(D.TAX_RATE * 100), D.TAX_FREE, (" (prochain : %d)" % G.tax_due()) if G.tax_due() > 0 else ""]
