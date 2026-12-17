@@ -672,6 +672,8 @@ func finish_research(id: String, announce := false) -> void:
 	var names: Array = R.ids.filter(func(b): return D.B.has(b)).map(func(b): return D.B[b].name)
 	if id == "vitesse":
 		message("Transporteurs rapides (rang %d/%d) : +%d %% de vitesse." % [research_rank(id), R.max, roundi(haul_fast() * 100 - 100)], 6)
+	elif id == "etages":
+		message("Étages (rang %d/%d) : les bâtiments peuvent monter jusqu'au niveau %d." % [research_rank(id), R.max, research_rank(id) + 1], 6)
 	elif id == "agrandir":
 		message("Niveaux agrandis (rang %d) : chaque accès au donjon a désormais %d fois plus de places." % [research_rank(id), 1 << research_rank(id)], 6)
 		for b in buildings:
@@ -689,10 +691,8 @@ func finish_research(id: String, announce := false) -> void:
 		hud.render_tree()
 		hud.on_research_done(id)
 		if announce:
-			var bl: Array = R.ids.filter(func(x): return D.B.has(x))
-			var title := "Accès débloqué : niveau %d" % (D.floor_of(R.ids[0]) + 1) if R.branch == "donjon" and bl.size() else "Recherche terminée : %s" % R.n
-			hud.reward(title, research_lines(id, names), 8.0, bl if bl.size() else R.get("icons", R.get("chain", [])), bl)
-			Fx.sfx("fanfare")
+			# plus de bannière de fin de recherche : les cartes neuves gardent leur badge « Nouveau ! »
+			hud.mark_new(R.ids.filter(func(x): return D.B.has(x)))
 
 ## Lignes de la bannière de fin de recherche : ce qu'elle apporte, chiffres à l'appui.
 func research_lines(id: String, names: Array) -> Array:
@@ -1291,7 +1291,7 @@ func step_town() -> void:
 		if town_lv == D.TOWN_CLASS:
 			lines.append(["Classes de héros", "Guerrier et Ranger à rechercher (T)"])
 		if town_lv == D.TOWN_WAVES:
-			lines.append(["Attention", "vagues d'attaque et bagarres de rue"])
+			lines.append(["Attention", "vagues d'attaque et bagarres de rue" if D.WAVES else "bagarres de rue"])
 		if town_lv < D.TOWN.size() - 1:
 			lines.append(["Prochain niveau", "%s à %d héros" % [town_name(town_lv + 1), D.TOWN[town_lv + 1][1]]])
 		Fx.sfx("fanfare", null)
@@ -2998,6 +2998,9 @@ func upgrade(b) -> bool:
 	if c == 0:
 		message("%s est déjà aussi grand que possible." % b.name)
 		return false
+	if b.lv >= lv_cap(b):
+		message("Niveau %d : il faut la recherche Étages, rang %d (arbre, branche Ville, touche T)." % [b.lv + 1, b.lv], 5)
+		return false
 	if not spend(c, "améliorations"):
 		return false
 	b.lv += 1
@@ -3012,6 +3015,10 @@ func upgrade(b) -> bool:
 	b.draw_stock()
 	Fx.sfx("coin")
 	return true
+
+## Niveau le plus haut permis par la recherche « Étages » (rang N : niveau N + 1).
+func lv_cap(b) -> int:
+	return mini(b.max_lv(), 1 + research_rank("etages"))
 
 ## ----------------------------------------------------------- nourriture
 func step_food(dt: float) -> void:
@@ -3151,8 +3158,8 @@ func update(dt: float, t: float) -> void:
 			calm -= dt
 		else:
 			threat = minf(100, threat + gold * 0.0001 * dt)
-		# pas de jaloux avant le Petit bourg : la menace reste à zéro
-		if town_lv < D.TOWN_WAVES:
+		# pas de jaloux avant le Petit bourg, ni du tout tant que les vagues sont désactivées : la menace reste à zéro
+		if town_lv < D.TOWN_WAVES or not D.WAVES:
 			threat = 0.0
 		if threat >= 100 and countdown < 0 and enemies.is_empty():
 			announce_wave()

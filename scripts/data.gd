@@ -337,6 +337,8 @@ const TOWN := [["Rien", 0], ["Hameau", 5], ["Village", 50], ["Petit bourg", 250]
 ## niveau de ville qui ouvre les classes de héros (Village), puis les vagues et les bagarres de rue (Petit bourg)
 const TOWN_CLASS := 2
 const TOWN_WAVES := 3
+## vagues d'attaque (désactivées : la menace reste à zéro ; F2 en lance encore une pour les tests)
+const WAVES := false
 ## maisons des feux follets : habitants par maison, et portée (10 cases) entre la maison et le poste
 ## vitesse de production des ressources (récolte, transformation, brasserie ; pas les objets des ateliers ni la ferme)
 const RES_SPEED := 4.0
@@ -378,7 +380,7 @@ const BRANCHES := {
 const START_GOLD := 500
 const START_TALES := 3
 ## acquises dès le départ : la première tournée et ses bâtiments
-const START_RESEARCH := {"base": true, "taverne": true, "champ": true, "brasserie": true, "maison": true}
+const START_RESEARCH := {"base": true, "taverne": true, "champ": true, "brasserie": true, "maison": true, "ferme": true}
 const FIRST_RESEARCH := "base"
 ## durée d'une recherche : secondes par récit ordinaire et par récit peu commun dépensés, et durée minimale
 const RESEARCH_SEC := 3.0
@@ -433,6 +435,7 @@ const RESEARCH := {
 	"transport_3": {"branch": "ville", "n": "Transporteurs III", "cost": 24, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_2"], "pos": [4, 6], "desc": "Un troisième transporteur pour chaque bâtiment producteur."},
 	"transport_4": {"branch": "ville", "n": "Transporteurs IV", "cost": 48, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_3"], "pos": [5, 6], "desc": "Un quatrième transporteur pour chaque bâtiment producteur."},
 	"transport_5": {"branch": "ville", "n": "Transporteurs V", "cost": 96, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_4"], "pos": [6, 6], "desc": "Un cinquième transporteur pour chaque bâtiment producteur."},
+	"etages": {"branch": "ville", "n": "Étages", "cost": 4, "ids": [], "icons": ["taverne", "maison", "ferme"], "repeat": true, "max": 4, "step": true, "req": ["maison"], "pos": [1, 5], "desc": "Permet d'agrandir les bâtiments d'un niveau de plus (bouton « Agrandir » de leur fiche) : rang 1, niveau 2 ; … rang 4, niveau 5. Le prix augmente à chaque rang."},
 	"vitesse": {"branch": "ville", "n": "Transporteurs rapides", "cost": 4, "ids": [], "icons": ["champ", "fonderie"], "repeat": true, "max": 10, "step": true, "req": ["transport"], "pos": [3, 3], "desc": "+10 % de vitesse pour les transporteurs, à chaque rang. 10 rangs : le prix augmente à chaque rang."},
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [3, 4], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},
 	"ponts": {"branch": "ville", "n": "Ponts", "cost": 8, "ids": [], "icons": ["route", "route_emp"], "req": ["transport"], "pos": [4, 4], "desc": "Un pont fait passer une route au-dessus d'une autre, sans carrefour : les follets passent dessous sans croiser les héros (et leurs ivrognes). Outil Pont, à poser sur une route droite."},

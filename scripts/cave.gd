@@ -279,8 +279,7 @@ func level_up() -> void:
 	if max_per() > before:
 		lines.append(["Places de monstres", "%d par niveau" % max_per()])
 	lines.append(["Prochain rang", "%d XP" % need()])
-	G.message("Le donjon passe au rang %d ! %s." % [lvl, ", ".join(lines.map(func(l): return "%s : %s" % [l[0], l[1]]))], 7, true)
-	Fx.sfx("fanfare")
+	# plus d'annonce à l'écran (rang et places visibles dans la fiche du donjon) : juste l'éclat sur la grotte
 	Fx.puff(entrance, "", 0xcdb8ff, 14)
 	for i in 30:
 		Fx.spark(entrance + Vector3(U.rnd(-2, 2), U.rnd(0.5, 3), U.rnd(-2, 2)), true)

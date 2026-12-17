@@ -426,6 +426,8 @@ func _build_top() -> void:
 	var th := HBoxContainer.new()
 	th.add_theme_constant_override("separation", 7)
 	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# jauge de menace masquée tant que les vagues d'attaque sont désactivées
+	th.visible = D.WAVES
 	t.add_child(th)
 	th.add_child(icon_rect(ICONS.threat, Vector2(28, 28), 1.5))
 	var tv := VBoxContainer.new()
@@ -1364,6 +1366,13 @@ func reward(title: String, lines: Array, dur: float, icons = [], build: Array = 
 	if build.any(func(x): return cards.has(x)):
 		get_tree().create_timer(1.6).timeout.connect(_fly_cards.bind(build.filter(func(x): return cards.has(x))))
 
+## Cartes débloquées sans bannière : badge « Nouveau ! » et onglet qui clignote jusqu'à la première pose.
+func mark_new(ids: Array) -> void:
+	for id in ids:
+		if cards.has(id):
+			new_cards[id] = true
+	render_build()
+
 func close_reward() -> void:
 	reward_t = 0
 	reward_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1885,6 +1894,8 @@ func render_tree() -> void:
 				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
 			elif id == "vitesse" and rank > 0:
 				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
+			elif id == "etages" and rank > 0:
+				N.st.text = ("Rang %d/%d · niveau %d" % [rank, R.max, rank + 1]) + ("" if done else " · suivant : %s" % price)
 			elif rank > 0:
 				N.st.text = "Rang %d · places ×%d · suivant : %s" % [rank, 1 << rank, price]
 			N.st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2474,10 +2485,11 @@ func _render_building(b: Building) -> void:
 	if b.max_lv() > 1:
 		var uc: int = b.up_cost()
 		info_up.visible = b.build_k >= 1.0
-		info_up.disabled = uc == 0 or G.gold < uc
+		var capped: bool = uc > 0 and b.lv >= G.lv_cap(b)
+		info_up.disabled = uc == 0 or capped or G.gold < uc
 		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else ("+%d lits" % D.HOUSE_CAP if b.id == "maison" else "+50 % de capacité"))
-		info_up.text = "Niveau maximal" if uc == 0 else "Agrandir · %d or" % uc
-		info_up.tooltip_text = "" if uc == 0 else "Niveau %d : %s" % [b.lv + 1, gain]
+		info_up.text = "Niveau maximal" if uc == 0 else ("Agrandir : recherche" if capped else "Agrandir · %d or" % uc)
+		info_up.tooltip_text = "" if uc == 0 else ("Niveau %d : il faut la recherche Étages, rang %d (touche T)." % [b.lv + 1, b.lv] if capped else "Niveau %d : %s" % [b.lv + 1, gain])
 	if b.id == "taverne" or b.id == "auberge":
 		more.append(["Clients", "%d / %d" % [b.guests.size(), b.room()]])
 	if b.id == "taverne":

@@ -522,8 +522,8 @@ var grass_hits := 0
 const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2],
 	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
 	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 28, 6]]
-const PROG_RESEARCH := ["ferme", "guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
-	"magicien", "mandragore", "alambic", "echoppe", "clerc", "rucher", "ciergerie", "temple", "auberge", "poste"]
+const PROG_RESEARCH := ["guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
+	"magicien", "mandragore", "alambic", "echoppe", "clerc", "rucher", "ciergerie", "temple", "auberge", "poste", "etages"]
 ## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
 const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 16, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
 	["puits", -50, -2], ["balayeur", 20, -2], ["arene", -43, 9], ["crypte", 29, -23], ["fontaine", -8, 6], ["camp", -55, 9],
@@ -596,7 +596,7 @@ func _prog_spend(order: Array) -> void:
 	var best = null
 	for b in G.buildings:
 		var c: int = b.up_cost()
-		if c <= 0 or c > spare or b.build_k < 1.0:
+		if c <= 0 or c > spare or b.build_k < 1.0 or b.lv >= G.lv_cap(b):
 			continue
 		var need: bool = b.line_count() > 0 if b.id != "ferme" else G.food < G.advs.size() * 3
 		if b.id == "balayeur":
@@ -706,7 +706,7 @@ func _prog_summary() -> void:
 ## Vérifie l'arbre de recherche : verrous, prix croissants, déblocages.
 func _test_research() -> void:
 	var ck := func(n: String, ok: bool): print("[autotest] recherche, %s : %s" % [n, "ok" if ok else "ERREUR"])
-	ck.call("au départ : première tournée et ses bâtiments, 3 récits", G.has_research("base") and G.tales == D.START_TALES and ["taverne", "champ", "brasserie", "maison"].all(G.bld_known) and not G.bld_known("ferme"))
+	ck.call("au départ : première tournée, ses bâtiments et la ferme, 3 récits", G.has_research("base") and G.tales == D.START_TALES and ["taverne", "champ", "brasserie", "maison", "ferme"].all(G.bld_known) and not G.bld_known("comptoir"))
 	ck.call("guerrier verrouillé", not G.can_research("guerrier"))
 	G.tales = 999
 	ck.call("guerrier attend un héros", not G.do_research("guerrier", true))
@@ -726,11 +726,12 @@ func _test_research() -> void:
 	G.rare = 0
 	ck.call("donjon : 10 peu communs", G.research_rare("rats") == 10 and not G.do_research("rats", true))
 	G.tales = 0
-	ck.call("ville refusée sans récits", not G.do_research("ferme", true))
+	ck.call("ferme acquise d'office", G.has_research("ferme") and G.bld_known("ferme"))
+	ck.call("ville refusée sans récits", not G.do_research("pause", true))
 	G.tales = 9999
 	G.rare = 9999
 	G.gold = 0
-	ck.call("ville sans or", G.do_research("ferme", true) and G.gold == 0)
+	ck.call("ville sans or", G.do_research("pause", true) and G.gold == 0)
 	ck.call("préalable exigé", not G.do_research("arene", true))
 	for r in D.RESEARCH:
 		G.do_research(r, true)
@@ -739,6 +740,16 @@ func _test_research() -> void:
 	var c1 := G.research_cost("agrandir")
 	ck.call("agrandir répétable (prix %d puis %d)" % [c1, G.research_cost("agrandir") * 2], G.research_rank("agrandir") == 1 and G.can_research("agrandir") and G.do_research("agrandir", true) and G.research_rank("agrandir") == 2 and G.research_cost("agrandir") == c1 * 2)
 	G.research["agrandir"] = 1
+	# étages : rang N, niveau N + 1 au plus
+	G.research["etages"] = 1
+	var fe = Building.new("forgeron", 0, -60)
+	fe.build_k = 1.0
+	G.gold = 99999
+	var cap_ok: bool = G.lv_cap(fe) == 2 and G.upgrade(fe) and not G.upgrade(fe) and fe.lv == 2
+	fe.remove()
+	G.gold = 0
+	ck.call("étages : rang 1, niveau 2 au plus", cap_ok)
+	G.research["etages"] = 4
 	G.research.erase("ranger")
 	G.tales = G.research_cost("ranger")
 	G.rare = 0
