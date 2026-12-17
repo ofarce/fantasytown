@@ -2478,11 +2478,11 @@ func start_build(id: String) -> void:
 		foot.visible = true
 		grid.visible = true
 		hud.render_build()
-		message({"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
-			"route_emp": "Cliquez ou glissez pour tracer une route des employés (gratuite) : seuls les feux follets y passent, jamais les héros. Reliez-la à l'entrée des employés (flèche au sol, derrière les ateliers) : la matière première n'entre que par là. Échap pour finir.",
-			"route": "Cliquez ou glissez pour tracer un chemin de terre, case par case (gratuit). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
+		var tip: String = {"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
-			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}[id], 6)
+			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}.get(id, "")
+		if tip != "":
+			message(tip, 6)
 		return
 	ghost = BMesh.make(id)
 	_ghostify(ghost)
