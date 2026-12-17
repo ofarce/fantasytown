@@ -160,7 +160,34 @@ static func mountain(x: float, z: float, r: float) -> float:
 	# le relief retombe au bord du terrain modelé
 	return h * (1.0 - sstep(r, WORLD_R - 45, WORLD_R - 4))
 
+## Hauteurs des sommets du maillage du terrain (World.build_terrain), HN + 1 par côté ;
+## height_at interpole sur les mêmes triangles que ceux du rendu, au lieu de recalculer le bruit.
+static var HGRID := PackedFloat32Array()
+const HN := 300
+
 static func height_at(x: float, z: float) -> float:
+	if HGRID.is_empty():
+		return height_raw(x, z)
+	var gx := (x + WORLD_R) * HN / (WORLD_R * 2)
+	var gz := (z + WORLD_R) * HN / (WORLD_R * 2)
+	if gx < 0.0 or gz < 0.0 or gx >= HN or gz >= HN:
+		return height_raw(x, z)
+	var i := int(gx)
+	var j := int(gz)
+	var fx := gx - i
+	var fz := gz - j
+	var a := j * (HN + 1) + i
+	var hb := HGRID[a + 1]
+	var hc := HGRID[a + HN + 1]
+	# mêmes triangles que le maillage : (a, b, c) puis (b, d, c)
+	if fx + fz <= 1.0:
+		var ha := HGRID[a]
+		return ha + (hb - ha) * fx + (hc - ha) * fz
+	var hd := HGRID[a + HN + 2]
+	return hd + (hc - hd) * (1.0 - fx) + (hb - hd) * (1.0 - fz)
+
+## Hauteur exacte (bruit), pour construire le maillage du terrain.
+static func height_raw(x: float, z: float) -> float:
 	var r := maxf(absf(x), absf(z))
 	var k := sstep(r, TOWN_R + 6, TOWN_R + 58)
 	var h := (fbm(x * 0.2, z * 0.2) - 0.5) * 0.12

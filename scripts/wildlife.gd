@@ -112,6 +112,8 @@ func _step_birds(dt: float, t: float) -> void:
 			f.dir = Vector3(cos(a), 0, sin(a))
 			g.position = Vector3(-f.dir.x * U.WORLD_R + U.rnd(-60, 60) * f.dir.z, U.rnd(16, 26), -f.dir.z * U.WORLD_R + U.rnd(-60, 60) * f.dir.x)
 			g.rotation.y = atan2(f.dir.x, f.dir.z)
+		if not G.seen(g.position, 8.0):
+			continue
 		for b in f.list:
 			# battements, puis vol plané de temps en temps
 			var glide := clampf(sin(t * 0.5 + b.ph) * 3.0, 0.0, 1.0)
@@ -136,6 +138,16 @@ func _step_flies(dt: float, t: float) -> void:
 		var ph: float = b.ph
 		var s: float = t * b.sp + ph
 		var h: Vector3 = b.home
+		b.chk -= dt
+		if b.chk < 0:
+			b.chk = 3.0
+			# un chantier ou une route ont pris leur pré : ils vont butiner ailleurs
+			if not _cell_free(h.x, h.z):
+				b.home = _grass_at(4, U.TOWN_R + 40, U.TOWN_C)
+				h = b.home
+		# trajectoire fonction du temps seul : rien à calculer hors champ
+		if not G.seen(h, 6.0):
+			continue
 		var x := h.x + sin(s) * 3.0 + sin(s * 2.3) * 1.2
 		var z := h.z + cos(s * 0.8) * 3.0 + sin(s * 1.7 + 1) * 1.2
 		var p := Vector3(x, U.height_at(x, z) + 0.9 + sin(t * 1.9 + ph) * 0.35 + sin(t * 5.3 + ph) * 0.08, z)
@@ -147,12 +159,6 @@ func _step_flies(dt: float, t: float) -> void:
 		var w := absf(sin(t * 14.0 + ph)) * 1.25
 		b.wl.rotation.z = -w
 		b.wr.rotation.z = w
-		# un chantier ou une route ont pris leur pré : ils vont butiner ailleurs
-		b.chk -= dt
-		if b.chk < 0:
-			b.chk = 3.0
-			if not _cell_free(h.x, h.z):
-				b.home = _grass_at(4, U.TOWN_R + 40, U.TOWN_C)
 
 ## ------------------------------------------------------------------ lapins
 func _bunny() -> void:
@@ -183,7 +189,7 @@ func _bunny() -> void:
 func _step_bunnies(dt: float, t: float, look: bool) -> void:
 	for b in bunnies:
 		var g: Node3D = b.g
-		if look:
+		if look and G.seen(g.position, 6.0):
 			var th = _threat(g.position, 6.0)
 			if th != null and not b.flee:
 				b.flee = true
@@ -204,6 +210,8 @@ func _step_bunnies(dt: float, t: float, look: bool) -> void:
 				b.body.rotation.x = 0.0
 		elif b.wait > 0.0:
 			b.wait -= dt
+			if not G.seen(g.position):
+				continue
 			# reniflement, oreilles qui frémissent
 			b.sniff += dt
 			b.body.position.y = absf(sin(b.sniff * 9.0)) * 0.01
@@ -289,7 +297,7 @@ func _herd() -> void:
 func _step_deer(dt: float, t: float, look: bool) -> void:
 	for d in deer:
 		var g: Node3D = d.g
-		if look and not d.flee:
+		if look and not d.flee and G.seen(g.position, 12.0):
 			var th = _threat(g.position, 12.0)
 			if th != null:
 				d.flee = true
@@ -301,6 +309,8 @@ func _step_deer(dt: float, t: float, look: bool) -> void:
 		var dist := v.length()
 		if d.wait > 0.0 and not d.flee:
 			d.wait -= dt
+			if not G.seen(g.position, 4.0):
+				continue
 			# broute : tête basse, se redresse de temps en temps pour regarder alentour
 			d.graze += dt
 			var down := clampf(sin(d.graze * 0.6) * 2.0 + 0.6, 0.0, 1.0)

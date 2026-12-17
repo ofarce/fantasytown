@@ -810,6 +810,9 @@ func update(dt: float) -> void:
 	if magic:
 		_broom_anim(dt, moving)
 		return
+	# hors champ : ni flamme ni gestes (Work.apply s'ajoute à la pose de Follet.anim, les deux vont ensemble)
+	if not G.seen(g.position):
+		return
 	Follet.anim(c, t, dt, moving, 0.0 if gone else morale, w != null, carry > 0)
 	if w != null:
 		w.apply(dt)

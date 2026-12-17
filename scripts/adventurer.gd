@@ -708,6 +708,9 @@ func update(dt: float) -> void:
 					cd = 1
 					foe.hit(dmg())
 					_swing(foe.g.position + Vector3(0, 1.0, 0))
+	# hors champ : pas d'animation (les gestes reprennent en revenant à l'écran)
+	if g.visible and not G.seen(g.position):
+		return
 	Chars.walk_anim(c, t, moving)
 	if drunk() and g.visible and not riding():
 		(c.b as Node3D).rotation.z = sin(t * 2.3) * 0.14 + (sin(t * 10) * 0.07 if moving else 0.0)

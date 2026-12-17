@@ -143,11 +143,16 @@ func _init(bid: String, x: float, z: float) -> void:
 		draw_stock()
 	Site.build(self)
 
+func unlinked_text() -> String:
+	if D.STAFF_ONLY.has(id):
+		return "Non relié à une route des employés"
+	return "Non relié (route ou route des employés)" if D.STAFF_LINK.has(id) else "Non relié à la route"
+
 ## Tourne la façade (+z du modèle) vers la route voisine ; `turn` : pivot animé (route posée après coup).
 func face_road(turn: bool) -> void:
 	if faced or Site.FIXED.has(id):
 		return
-	var a = G.face_angle(g.position, half, D.STAFF_ONLY.has(id))
+	var a = G.face_angle(g.position, half, id)
 	if a == null:
 		return
 	faced = true
@@ -252,7 +257,7 @@ func status_text() -> String:
 	if D.DECOR.has(id):
 		return "À la gloire de %s" % statue_of if id == "statue" else "Embellit le quartier"
 	if not connected:
-		return "Non relié à une route des employés" if D.STAFF_ONLY.has(id) else "Non relié à la route"
+		return unlinked_text()
 	if not needs:
 		return "En service"
 	if worker == null:
@@ -341,7 +346,7 @@ func draw_stock() -> void:
 		return
 	var rows := []
 	if not connected:
-		rows.append(["Non relié à une route des employés" if D.STAFF_ONLY.has(id) else "Non relié à la route", "no"])
+		rows.append([unlinked_text(), "no"])
 	if id == "ecurie": rows.append(["Chevaux %d/%d" % [horses.size(), stable_slots()], "ok"])
 	if id == "taverne": rows.append(["Attablés %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "camp": rows.append(["Élèves %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])

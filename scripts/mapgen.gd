@@ -6,6 +6,7 @@ static var rng := RandomNumberGenerator.new()
 
 static func gen(seed_v: int) -> void:
 	U.SEED = seed_v
+	U.HGRID = PackedFloat32Array()
 	U.LAKES = []
 	U.HILLS = []
 	U.DEPOSITS = []

@@ -139,6 +139,23 @@ func reset() -> void:
 
 ## ----------------------------------------------------------- animations et minuteries
 ## node : si ce nœud est libéré, l'animation s'arrête sans rien appeler.
+## Plans du champ de la caméra, relus une fois par image (`seen`).
+var _fr: Array[Plane] = []
+var _fr_frame := -1
+
+## Le point p (à r près) est-il dans le champ de la caméra ? Sert à ne pas animer ce que personne ne voit.
+func seen(p: Vector3, r: float = 3.0) -> bool:
+	if camera == null or not camera.is_inside_tree():
+		return true
+	var f := Engine.get_process_frames()
+	if f != _fr_frame:
+		_fr_frame = f
+		_fr = camera.get_frustum()
+	for pl in _fr:
+		if pl.distance_to(p) > r:
+			return false
+	return true
+
 func anim(dur: float, fn: Callable, done: Callable = Callable(), node: Object = null) -> void:
 	anims.append({"t": 0.0, "dur": dur, "fn": fn, "done": done, "node": node, "has_node": node != null})
 
@@ -2173,8 +2190,11 @@ func road_door(p: Vector3, h: int):
 	return fallback
 
 ## Quart de tour qui tourne la façade (+z des modèles) vers la route voisine ; null sans route.
-func face_angle(p: Vector3, h: int, staff_only := false):
-	var dp = depot_door_of(p, h) if staff_only else road_door(p, h)
+## Entrepôt : vers sa route des employés ; D.STAFF_LINK : vers la route, sinon vers la route des employés.
+func face_angle(p: Vector3, h: int, id := ""):
+	var dp = depot_door_of(p, h) if D.STAFF_ONLY.has(id) else road_door(p, h)
+	if dp == null and D.STAFF_LINK.has(id):
+		dp = staff_door_of(p, h)
 	if dp == null:
 		return null
 	var d: Vector3 = dp - p
@@ -2606,7 +2626,7 @@ func _ghost_angle(p: Vector3) -> float:
 		return 0.0
 	if ghost_rot != null:
 		return ghost_rot
-	var fa = face_angle(p, D.half_of(build_mode), D.STAFF_ONLY.has(build_mode))
+	var fa = face_angle(p, D.half_of(build_mode), build_mode)
 	return fa if fa != null else 0.0
 
 func ghost_move(p: Vector3) -> void:
@@ -2632,7 +2652,7 @@ func ghost_move(p: Vector3) -> void:
 	# façade : là où les clients entrent et achètent (sauf décor, murailles et bâtiments sans façade)
 	if not Site.FIXED.has(build_mode) and not D.DECOR.has(build_mode) and not D.WALLISH.has(build_mode):
 		if ghost_front == null:
-			ghost_front = Building.entry_mark(0xe0a020, "Clients" if build_mode != "maison" and not D.STAFF_ONLY.has(build_mode) else "Porte")
+			ghost_front = Building.entry_mark(0xe0a020, "Porte" if D.STAFF_ONLY.has(build_mode) or D.STAFF_LINK.has(build_mode) else "Clients")
 			world.add_child(ghost_front)
 		var f := cell_of(ghost_pos + dir * hh)
 		ghost_front.position = Vector3(f.x, U.height_at(f.x, f.z) + 0.02, f.z)

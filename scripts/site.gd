@@ -205,6 +205,7 @@ static func build(b) -> void:
 		if not quick and is_instance_valid(g):
 			Fx.puff(g.position, "", 0xe8d8b8, 10)
 			Fx.sfx("puff")
+		Bake.bake(b)
 	G.anim(dur, step, done, g)
 
 ## Hauteur (bas, haut) des éléments visibles d'un nœud, dans le repère du bâtiment.
@@ -268,9 +269,11 @@ const GROW_MAX := 1.5    # hauteur maximale d'un étage
 
 static func grow(b, animate: bool) -> void:
 	var g: Node3D = b.g
+	Bake.unbake(b)
 	if not g.has_meta("grow"):
 		var base = _grow_base(b)
 		if base == null:
+			Bake.bake(b)
 			return
 		g.set_meta("grow", base)
 	var gr: Dictionary = g.get_meta("grow")
@@ -280,8 +283,9 @@ static func grow(b, animate: bool) -> void:
 	gr.dy = dy1
 	if not animate:
 		_grow_apply(g, gr, dy1)
+		Bake.bake(b)
 		return
-	G.anim(0.7, func(k: float): _grow_apply(g, gr, lerpf(dy0, dy1, U.ease_back(k))), Callable(), g)
+	G.anim(0.7, func(k: float): _grow_apply(g, gr, lerpf(dy0, dy1, U.ease_back(k))), func(): Bake.bake(b), g)
 	Fx.puff(g.position + Vector3(0, 0.3, 0), "", 0xe8d8b8, 10)
 	Fx.sfx("build", g.position)
 

@@ -332,8 +332,10 @@ const HOUSE_CAP := 5
 const HAUL_IDS := ["transport", "transport_2", "transport_3", "transport_4", "transport_5"]
 const PRODUCERS := ["champ", "mine", "bucheron", "mandragore", "rucher", "fonderie", "scierie", "alambic", "ciergerie", "brasserie"]
 const HOUSE_R := 20.0
-## bâtiments sans clients qu'une route des employés suffit à relier (une route des héros aussi)
-const STAFF_LINK := ["maison", "champ"]
+## bâtiments sans clients (rien qu'un héros achète) qu'une route des employés suffit à relier (une route des héros aussi) ;
+## ce qui vend aux héros, accueille les héros ou les gardes demande une route des héros
+const STAFF_LINK := ["maison", "ferme", "champ", "brasserie", "mine", "bucheron", "carriere", "mandragore", "rucher",
+	"fonderie", "scierie", "alambic", "ciergerie", "balayeur", "buvette"]
 const CHAINS := [["champ", "brasserie", "orge"], ["fonderie", "forgeron", "ing"], ["scierie", "archerie", "plank"], ["alambic", "echoppe", "ess"], ["ciergerie", "temple", "candle"],
 	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"],
 	["brasserie", "taverne", "beer"]]

@@ -64,7 +64,10 @@ func build() -> void:
 
 func build_terrain() -> void:
 	var S := U.WORLD_R * 2
-	var N := 300
+	var N := U.HN
+	U.HGRID = PackedFloat32Array()
+	var grid := PackedFloat32Array()
+	grid.resize((N + 1) * (N + 1))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cA := U.col(0x7fbf4d)
@@ -79,7 +82,8 @@ func build_terrain() -> void:
 		for i in N + 1:
 			var x := -S / 2 + S * i / N
 			var z := -S / 2 + S * j / N
-			var h := U.height_at(x, z)
+			var h := U.height_raw(x, z)
+			grid[j * (N + 1) + i] = h
 			var sd := U.lake_sd(x, z)
 			var hh := U.hill_h(x, z)
 			var n := U.fbm(x * 0.09 + 10, z * 0.09)
@@ -116,6 +120,7 @@ func build_terrain() -> void:
 			var d2 := c2 + 1
 			st.add_index(a); st.add_index(b); st.add_index(c2)
 			st.add_index(b); st.add_index(d2); st.add_index(c2)
+	U.HGRID = grid
 	st.generate_normals()
 	var sm := ShaderMaterial.new()
 	var sh := Shader.new()
@@ -239,7 +244,8 @@ const ZONE := 40.0
 var flora_at := {}
 
 ## list : tableau de dictionnaires {p, s (Vector3), r (Vector3 rotation), c (Color)}
-func instanced(mesh: Mesh, material: Material, list: Array, outline: bool = true, shadow: bool = true) -> void:
+## proxy : maillage simplifié qui porte l'ombre à la place de `mesh` (ombres floues : la silhouette suffit).
+func instanced(mesh: Mesh, material: Material, list: Array, outline: bool = true, shadow: bool = true, proxy: Mesh = null) -> void:
 	var zones := {}
 	for it in list:
 		var k := Vector2i(floori(it.p.x / ZONE), floori(it.p.z / ZONE))
@@ -247,31 +253,47 @@ func instanced(mesh: Mesh, material: Material, list: Array, outline: bool = true
 			zones[k] = []
 		zones[k].append(it)
 	for k in zones:
-		_instanced_zone(mesh, material, zones[k], outline, shadow)
+		_instanced_zone(mesh, material, zones[k], outline, shadow, proxy)
 
-func _instanced_zone(mesh: Mesh, material: Material, list: Array, outline: bool, shadow: bool) -> void:
+func _instanced_zone(mesh: Mesh, material: Material, list: Array, outline: bool, shadow: bool, proxy: Mesh = null) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = list.size()
+	var sm: MultiMesh = null
+	if proxy != null and shadow:
+		sm = MultiMesh.new()
+		sm.transform_format = MultiMesh.TRANSFORM_3D
+		sm.mesh = proxy
+		sm.instance_count = list.size()
 	for i in list.size():
 		var it: Dictionary = list[i]
 		var r: Vector3 = it.get("r", Vector3.ZERO)
 		var b := Basis.from_euler(r).scaled(it.get("s", Vector3.ONE))
 		mm.set_instance_transform(i, Transform3D(b, it.p))
 		mm.set_instance_color(i, it.get("c", Color.WHITE))
+		if sm != null:
+			sm.set_instance_transform(i, Transform3D(b, it.p))
 		var a: Vector2 = it.get("a", Vector2(it.p.x, it.p.z))
 		if material != grass_mat and maxf(absf(a.x), absf(a.y)) < U.TOWN_R + 4:
 			var k := Vector2i(floori(a.x / 2.0), floori(a.y / 2.0))
 			if not flora_at.has(k):
 				flora_at[k] = []
 			flora_at[k].append([mm, i, a])
+			if sm != null:
+				flora_at[k].append([sm, i, a])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = material
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and sm == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	if sm != null:
+		var si := MultiMeshInstance3D.new()
+		si.multimesh = sm
+		si.material_override = material
+		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(si)
 	if outline and Style.outline_on():
 		var ol := MultiMeshInstance3D.new()
 		ol.multimesh = mm
@@ -449,7 +471,12 @@ func build_flora() -> void:
 	crown.height = 2.7
 	crown.radial_segments = 10
 	crown.rings = 6
-	instanced(crown, vcol_mat("leaf"), crowns)
+	var crown_sh := SphereMesh.new()
+	crown_sh.radius = 1.35
+	crown_sh.height = 2.7
+	crown_sh.radial_segments = 6
+	crown_sh.rings = 3
+	instanced(crown, vcol_mat("leaf"), crowns, true, true, crown_sh)
 	var pine := CylinderMesh.new()
 	pine.top_radius = 0
 	pine.bottom_radius = 1.2
