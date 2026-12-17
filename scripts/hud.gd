@@ -21,7 +21,7 @@ const INFO_W := 330
 const HOVER_W := 340
 ## catégories de la barre de construction (« garde » : recrutement, pas un bâtiment)
 const CATS := [
-	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "buvette", "balayeur"]},
+	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
 	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "carriere"]},
 	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
@@ -35,7 +35,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "maison": "Maison", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -2401,6 +2401,12 @@ func _render_building(b: Building) -> void:
 		more.append(["Zone", "%d cases autour" % roundi(D.HOUSE_R / 2)])
 		if not b.connected:
 			more.append(["Accès", "à relier par une route ou une route des employés", red])
+	if D.STAFF_ONLY.has(b.id):
+		more.append(["Zone", "%d cases autour" % roundi(D.DEPOT_R / 2)])
+		var rl: Array = Chaland.relays_of(b)
+		more.append(["Relaie", ", ".join(rl.map(func(r): return "%s → %s" % [D.B[r[0]].name.to_lower(), D.B[r[1]].name.to_lower()])) if rl.size() else "rien : ni fournisseur et client dans la zone"])
+		if not b.connected:
+			more.append(["Accès", "à relier par une route des employés (les routes des héros ne comptent pas)", red])
 	if b.needs and b.worker == null and b.homeless:
 		more.append(["Maison", "aucune à 10 cases avec un lit libre", red])
 	if b.id == "buvette":

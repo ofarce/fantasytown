@@ -270,17 +270,30 @@ func release() -> void:
 	if j == null:
 		return
 	if j.from != null and not carry:
-		j.from.res_out = maxi(0, j.from.res_out - j.n)
+		_unreserve(j)
 	if j.to != null:
 		j.to.res_in = maxi(0, j.to.res_in - j.n)
 	pjob = null
 
-func find_job(only = null, patient := false):
+## Rend ce qui était promis au porteur à la source (stock d'un bâtiment ou d'un entrepôt).
+func _unreserve(j) -> void:
+	if D.STAFF_ONLY.has(j.from.id):
+		j.from.res_store[j.kind] = maxi(0, j.from.res_store.get(j.kind, 0) - j.n)
+	else:
+		j.from.res_out = maxi(0, j.from.res_out - j.n)
+
+## Meilleure livraison : d'un producteur (only : celui-là seulement) à un client de sa zone ; à défaut de client
+## qui a de la place, à un entrepôt de sa zone ; et d'un entrepôt à un client de sa zone (dest : ce client seulement,
+## sans livraison directe ; employé ou transporteur qui vient chercher sa matière).
+func find_job(only = null, patient := false, dest = null):
 	var bj = null
 	var bs := -1e9
+	var deps: Array = Chaland.depots().filter(func(dp): return dp.connected and dp.build_k >= 1.0)
 	for ch in D.CHAINS:
 		var srcs: Array
-		if only != null:
+		if dest != null:
+			srcs = []
+		elif only != null:
 			srcs = [only] if only.id == ch[0] else []
 		else:
 			srcs = G.buildings.filter(func(b): return b.id == ch[0] and b.connected)
@@ -288,12 +301,14 @@ func find_job(only = null, patient := false):
 			var a: int = f.out - f.res_out
 			if a <= 0:
 				continue
+			var room := false
 			for tb in G.buildings:
 				if tb.id != ch[1] or not tb.can_receive() or not Chaland.serves(f, tb):
 					continue
 				var r: int = tb.cap("inp") - tb.inp - tb.res_in
 				if r <= 0:
 					continue
+				room = true
 				var n := mini(3, mini(a, r))
 				# transporteur : on attend un chargement complet (3), sauf stock plein ou destination à sec
 				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.inp + tb.res_in > 0:
@@ -302,9 +317,43 @@ func find_job(only = null, patient := false):
 				if sc > bs:
 					bs = sc
 					bj = {"from": f, "to": tb, "n": n, "kind": ch[2]}
+			# aucun client n'a de place (ou aucun à portée) : le surplus part à l'entrepôt
+			if room:
+				continue
+			for dp in deps:
+				if not Chaland.in_depot(dp, f.pos):
+					continue
+				var n := mini(3, mini(a, dp.depot_room()))
+				if n <= 0 or (n < 3 and f.out < f.cap("out")):
+					continue
+				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, dp.pos) * 0.2 - 20
+				if sc > bs:
+					bs = sc
+					bj = {"from": f, "to": dp, "n": n, "kind": ch[2]}
+		# entrepôt → client de sa zone (porteurs libres, ou celui qui vient chercher pour dest)
+		if only != null and dest == null:
+			continue
+		for dp in deps:
+			var a: int = dp.depot_avail(ch[2])
+			if a <= 0:
+				continue
+			for tb in ([dest] if dest != null else G.buildings):
+				if tb.id != ch[1] or not tb.can_receive() or not (Chaland.FREE.has(tb.id) or Chaland.in_depot(dp, tb.pos)):
+					continue
+				var r: int = tb.cap("inp") - tb.inp - tb.res_in
+				var n := mini(3, mini(a, r))
+				if n <= 0:
+					continue
+				var sc := n * 10 - U.fdist(g.position, dp.pos) * 0.3 - U.fdist(dp.pos, tb.pos) * 0.2 + (25 if tb.inp < D.DEPOT_FETCH else 0)
+				if sc > bs:
+					bs = sc
+					bj = {"from": dp, "to": tb, "n": n, "kind": ch[2]}
 	if bj == null:
 		return null
-	bj.from.res_out += bj.n
+	if D.STAFF_ONLY.has(bj.from.id):
+		bj.from.res_store[bj.kind] = bj.from.res_store.get(bj.kind, 0) + bj.n
+	else:
+		bj.from.res_out += bj.n
 	bj.to.res_in += bj.n
 	return bj
 
@@ -504,7 +553,7 @@ func _self_haul() -> void:
 	if pj == null:
 		return
 	if pj.from != job:
-		pj.from.res_out -= pj.n
+		_unreserve(pj)
 		pj.to.res_in -= pj.n
 		return
 	pjob = pj
@@ -520,6 +569,29 @@ func _self_haul() -> void:
 		say("Personne pour livrer ? J'y vais moi-même.", 2.5)
 	elif randf() < 0.35:
 		say(U.pick(["Je porte ça à : %s." % pj.to.d.name, "Si on veut que ce soit bien fait…", "Pas de transporteur, pas de pause."]), 2.5)
+	job.draw_stock()
+
+## L'employé d'un atelier à court de matière va la chercher à l'entrepôt (relais), si aucun de ses transporteurs n'est libre.
+func _fetch() -> void:
+	if job.inp + job.res_in >= D.DEPOT_FETCH or Chaland.depots().is_empty():
+		return
+	if not D.CHAINS.any(func(ch): return ch[1] == job.id and not Chaland.FREE.has(ch[1])):
+		return
+	if G.haulers_of(job).any(func(v): return v.state == "idle"):
+		return
+	var pj = find_job(null, false, job)
+	if pj == null:
+		return
+	pjob = pj
+	kind = pj.kind
+	state = "pick"
+	if w != null:
+		state = "exit"
+		w.leave()
+	g.visible = true
+	c.b.rotation.x = 0
+	if randf() < 0.5:
+		say(U.pick(["Plus rien à travailler : je file à l'entrepôt.", "L'entrepôt en a, paraît-il.", "Je reviens, je vais au dépôt."]), 2.5)
 	job.draw_stock()
 
 func _ok(b) -> bool:
@@ -570,6 +642,9 @@ func update(dt: float) -> void:
 					pass
 				elif wait <= 0 and scene == null:
 					pjob = find_job(post, true) if _ok(post) else find_job()
+					# transporteur d'un atelier : rien à livrer, il va chercher sa matière à l'entrepôt
+					if pjob == null and _ok(post) and post.inp + post.res_in < post.cap("inp") / 2:
+						pjob = find_job(null, false, post)
 					if pjob != null:
 						state = "pick"
 						kind = pjob.kind
@@ -628,6 +703,8 @@ func update(dt: float) -> void:
 							state = "sweep"
 				if not helper and randf() < dt and (w == null or w.can_leave()) and D.CHAINS.any(func(ch): return ch[0] == job.id):
 					_self_haul()
+				if state == "work" and not helper and randf() < dt * 0.5 and (w == null or w.can_leave()):
+					_fetch()
 				if state == "work" and randf() < dt * 0.5 and (w == null or w.can_leave()):
 					_try_break()
 		"exit":
@@ -686,9 +763,13 @@ func update(dt: float) -> void:
 			moving = not Nav.move_to(g, pjob.from.door(), spd(), dt, false, true)
 			if not moving:
 				var j = pjob
-				var n := mini(j.n, j.from.out)
-				j.from.out -= n
-				j.from.res_out = maxi(0, j.from.res_out - j.n)
+				var depot: bool = D.STAFF_ONLY.has(j.from.id)
+				var n := mini(j.n, j.from.store.get(kind, 0) if depot else j.from.out)
+				if depot:
+					j.from.store[kind] = j.from.store.get(kind, 0) - n
+				else:
+					j.from.out -= n
+				_unreserve(j)
 				j.from.draw_stock()
 				carry = n
 				show_load()
@@ -713,8 +794,11 @@ func update(dt: float) -> void:
 			moving = not Nav.move_to(g, pjob.to.staff_door(), spd() * (0.85 if kind == "ore" else 1.0), dt, false, true)
 			if not moving:
 				var j = pjob
-				j.to.inp = mini(j.to.cap("inp"), j.to.inp + carry)
-				G.delivered[kind] = G.delivered.get(kind, 0) + carry
+				if D.STAFF_ONLY.has(j.to.id):
+					j.to.store[kind] = j.to.store.get(kind, 0) + carry
+				else:
+					j.to.inp = mini(j.to.cap("inp"), j.to.inp + carry)
+					G.delivered[kind] = G.delivered.get(kind, 0) + carry
 				j.to.res_in = maxi(0, j.to.res_in - j.n)
 				j.to.draw_stock()
 				Lbl.float_text(j.to.pos + Vector3(0, 3.4, 1.4), "+%d %s" % [carry, D.KIND[kind][1 if carry > 1 else 0]], "g" if kind == "ing" else "w")

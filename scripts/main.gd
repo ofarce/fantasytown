@@ -726,6 +726,63 @@ func _test_research() -> void:
 
 ## Place le fantôme d'un test à un emplacement de la carte classique, transposé sur la carte tirée
 ## (rangée de route, colonne et côté de la grotte), puis cherche autour si le terrain le refuse.
+## Entrepôt : relais pour la pose (fonderie hors de portée de la mine, mais toutes deux dans sa zone),
+## surplus déposé quand aucune fonderie n'a de place, retrait par l'atelier.
+func _test_depot() -> void:
+	var mine = G.find_b("mine")
+	var v = G.vills.filter(func(x): return not x.magic)[0] if G.vills.size() else null
+	if mine == null or v == null:
+		print("[autotest] entrepôt : ERREUR, ni mine ni habitant")
+		return
+	var spot = null
+	for i in 64:
+		var dir := Vector3(cos(TAU * i / 32), 0, sin(TAU * i / 32))
+		var m: Vector3 = G.snap(mine.pos + dir * (16 if i < 32 else 12), "entrepot")
+		var q: Vector3 = G.snap(mine.pos + dir * 32, "fonderie")
+		if G.can_place(m, "entrepot") and not Chaland.covered(q, "fonderie") and U.fdist(m, q) <= D.DEPOT_R and U.fdist(m, mine.pos) <= D.DEPOT_R:
+			# de préférence un emplacement dont la zone couvre aussi une fonderie reliée (pour le retrait)
+			var fo_in: bool = G.buildings.any(func(b): return b.id == "fonderie" and b.can_receive() and U.fdist(m, b.pos) <= D.DEPOT_R)
+			if spot == null or fo_in:
+				spot = [m, q]
+			if fo_in:
+				break
+	if spot == null:
+		print("[autotest] entrepôt : ERREUR, aucun emplacement d'essai")
+		return
+	var dp := Building.new("entrepot", spot[0].x, spot[0].z)
+	G.buildings.append(dp)
+	dp.build_k = 1.0
+	dp.connected = true
+	var relay_ok: bool = Chaland.covered(spot[1], "fonderie") and Chaland.zones("fonderie").any(func(z): return z[0] == dp.pos)
+	# surplus : fonderies pleines, la mine dépose à l'entrepôt
+	var fos: Array = G.buildings.filter(func(b): return b.id == "fonderie")
+	var saved := fos.map(func(b): return b.inp)
+	for b in fos:
+		b.inp = b.cap("inp")
+	var o0: int = mine.out
+	mine.out = mine.cap("out")
+	var j = v.find_job(mine)
+	var drop_ok: bool = j != null and j.to == dp and j.kind == "ore"
+	if j != null:
+		j.from.res_out -= j.n
+		j.to.res_in -= j.n
+	mine.out = o0
+	# retrait : une fonderie à sec dans la zone vient chercher le minerai en dépôt
+	dp.store = {"ore": 6}
+	var near: Array = fos.filter(func(b): return Chaland.in_depot(dp, b.pos) and b.can_receive())
+	var fetch_ok := true
+	if near.size():
+		near[0].inp = 0
+		var jf = v.find_job(null, false, near[0])
+		fetch_ok = jf != null and jf.from == dp and jf.to == near[0] and dp.res_store.get("ore", 0) == jf.n
+		if jf != null:
+			dp.res_store["ore"] = 0
+			near[0].res_in -= jf.n
+	for i in fos.size():
+		fos[i].inp = saved[i]
+	G.demolish(dp)
+	print("[autotest] entrepôt : relais à la pose %s, surplus déposé %s, retrait par l'atelier %s%s" % ["ok" if relay_ok else "ERREUR", "ok" if drop_ok else "ERREUR", "ok" if fetch_ok else "ERREUR", "" if near.size() else " (aucune fonderie dans la zone)"])
+
 func _ghost_at(x: float, z: float) -> void:
 	var p := Vector3(x, 0, z + U.RZ - 3)
 	# côté nord : la route principale n'a plus qu'une rangée (RZ), on rapproche d'une case
@@ -936,6 +993,7 @@ func _autotest(real: float) -> void:
 				if not G.buildings.any(func(b): return b.id == ch[0] and Chaland.in_reach(b.pos, q)) and G.can_place(q, ch[1]):
 					far_ok = false
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
+		_test_depot()
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)

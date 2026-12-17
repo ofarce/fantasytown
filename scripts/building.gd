@@ -76,6 +76,9 @@ var build_k := 1.0
 var faced := false
 ## terre battue sous le bâtiment
 var pad: MeshInstance3D = null
+## entrepôt : matières en dépôt (sorte → quantité) et quantités déjà promises à un porteur
+var store := {}
+var res_store := {}
 
 var pos: Vector3:
 	get: return g.position
@@ -103,7 +106,7 @@ func _init(bid: String, x: float, z: float) -> void:
 	pad = Site.pad(g.position, half)
 	Fx.puff(Vector3(x, 0, z), "", 0xe8d8b8, 12)
 	needs = D.needs_worker(id)
-	connected = G.linked_staff(g.position, half) if D.STAFF_LINK.has(id) else G.linked(g.position, half)
+	connected = G.link_of(id, g.position, half)
 	if id == "porte":
 		var nb := func(dx: float, dz: float): return Nav.OCC.get(Nav.idx_of(Vector3(x + dx, 0, z + dz)))
 		var wx := false
@@ -120,7 +123,7 @@ func _init(bid: String, x: float, z: float) -> void:
 			cells.append(Nav.idx_of(Vector3(x + ox, 0, z + oz)))
 	for k in cells:
 		Nav.set_occ(k, self)
-	door_pos = G.road_door(g.position, half)
+	door_pos = G.depot_door_of(g.position, half) if D.STAFF_ONLY.has(id) else G.road_door(g.position, half)
 	face_a = g.rotation.y
 	face_road(false)
 	place_entry()
@@ -144,7 +147,7 @@ func _init(bid: String, x: float, z: float) -> void:
 func face_road(turn: bool) -> void:
 	if faced or Site.FIXED.has(id):
 		return
-	var a = G.face_angle(g.position, half)
+	var a = G.face_angle(g.position, half, D.STAFF_ONLY.has(id))
 	if a == null:
 		return
 	faced = true
@@ -249,7 +252,7 @@ func status_text() -> String:
 	if D.DECOR.has(id):
 		return "À la gloire de %s" % statue_of if id == "statue" else "Embellit le quartier"
 	if not connected:
-		return "Non relié à la route"
+		return "Non relié à une route des employés" if D.STAFF_ONLY.has(id) else "Non relié à la route"
 	if not needs:
 		return "En service"
 	if worker == null:
@@ -320,6 +323,11 @@ const STOCK_RES := {"Orge": "orge", "Minerai": "ore", "Lingots": "ing", "Bûches
 
 func stock_lines() -> Array:
 	var out_l := []
+	if D.STAFF_ONLY.has(id):
+		for k in store:
+			if store[k] > 0:
+				out_l.append([D.KIND[k][1].capitalize(), store[k], 0, "en dépôt"])
+		out_l.append(["Place libre", depot_room(), D.DEPOT_CAP, "sur %d" % D.DEPOT_CAP])
 	if STOCK_NAMES.inp.has(id):
 		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "en cave, %d chopes de %d" % [beer_left(), D.KEG] if id == "taverne" else "à transformer"])
 	if STOCK_NAMES.out.has(id):
@@ -333,7 +341,7 @@ func draw_stock() -> void:
 		return
 	var rows := []
 	if not connected:
-		rows.append(["Non relié à la route", "no"])
+		rows.append(["Non relié à une route des employés" if D.STAFF_ONLY.has(id) else "Non relié à la route", "no"])
 	if id == "ecurie": rows.append(["Chevaux %d/%d" % [horses.size(), stable_slots()], "ok"])
 	if id == "taverne": rows.append(["Attablés %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "camp": rows.append(["Élèves %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
@@ -347,6 +355,11 @@ func draw_stock() -> void:
 	if id == "guilde" and queue.size(): rows.append(["Cherchent un groupe : %d" % queue.size(), "ok"])
 	if id == "arene" and fights: rows.append(["Bagarres : %d" % fights, "ok"])
 	if id == "poste" and guards_hired: rows.append(["Gardes %d/4" % guards_hired, "ok"])
+	if D.STAFF_ONLY.has(id):
+		rows.append(["Stock %d/%d" % [depot_total(), D.DEPOT_CAP], "away" if depot_room() <= 0 else "ok"])
+		for k in store:
+			if store[k] > 0:
+				rows.append(["%s %d" % [D.KIND[k][1].capitalize(), store[k]], "", k])
 	if STOCK_NAMES.inp.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.inp[id], inp, cap("inp")], "", STOCK_RES[STOCK_NAMES.inp[id]]])
 	if STOCK_NAMES.out.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.out[id], out, cap("out")], "ok" if D.SHOPS.has(id) else "", STOCK_RES.get(STOCK_NAMES.out[id], "")])
 	stk.set_rows(rows)
@@ -475,6 +488,21 @@ func take_beer(n: int) -> int:
 		tap -= k
 		got += k
 	return got
+
+## ----------------------------------------------------------- entrepôt
+func depot_total() -> int:
+	var n := 0
+	for k in store:
+		n += store[k]
+	return n
+
+## Place encore libre, livraisons en route comprises.
+func depot_room() -> int:
+	return D.DEPOT_CAP - depot_total() - res_in
+
+## Quantité de la sorte k qu'un porteur peut encore venir prendre.
+func depot_avail(k: String) -> int:
+	return store.get(k, 0) - res_store.get(k, 0)
 
 ## Où l'on livre la matière première : l'entrée des employés, sinon la porte.
 func staff_door() -> Vector3:

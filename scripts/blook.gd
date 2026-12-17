@@ -8,7 +8,7 @@ const ROOF := {
 	"forgeron": "#43434c", "fonderie": "#6a3a30", "archerie": "#2a7a6c", "bucheron": "#66802e",
 	"scierie": "#c08a4a", "ecurie": "#95603a", "fripier": "#c25a86", "comptoir": "#2c8a5c",
 	"echoppe": "#57309a", "alambic": "#3c7d9e", "ciergerie": "#dca23a", "brasserie": "#c06a28",
-	"mandragore": "#7a4a8a", "balayeur": "#7d8f58", "buvette": "#5a7a3a", "maison": "#4a7ab0", "ferme": "#e0a040", "camp": "#a8452a",
+	"mandragore": "#7a4a8a", "balayeur": "#7d8f58", "buvette": "#5a7a3a", "maison": "#4a7ab0", "entrepot": "#8a6a3a", "ferme": "#e0a040", "camp": "#a8452a",
 }
 const GOLD := 0xe8b030
 const STEEL := 0xc4c9d2
@@ -432,7 +432,7 @@ static func catalogue(at: Vector3) -> void:
 			c.visible = false
 	Lbl.layer.visible = false
 	Gfx.part(G.world, Gfx.box(120, 0.1, 120), Color("#56802e"), at.x, -0.05, at.z, {"tex": "grass"})
-	var ids := ["taverne", "auberge", "guilde", "poste", "tour", "ferme", "champ", "brasserie", "comptoir", "fripier", "ecurie", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple", "carriere", "balayeur"]
+	var ids := ["taverne", "auberge", "guilde", "poste", "tour", "ferme", "champ", "brasserie", "comptoir", "fripier", "ecurie", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple", "carriere", "balayeur", "entrepot"]
 	for i in ids.size():
 		var b := BMesh.make(ids[i])
 		var u := float(i % 5) - 2.0

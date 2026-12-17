@@ -4,6 +4,9 @@ class_name Chaland
 ## Tant que le fournisseur n'est pas débloqué et que sa matière se récolte à la main (D.HARVEST), les gisements
 ## en tiennent lieu, sur un rayon réduit (D.REACH_HAND) : la mine posée ensuite du même côté du gisement couvre la fonderie
 ## (à l'opposé, elle peut être trop loin : l'anneau doré le montre pendant la pose).
+## Entrepôt (D.STAFF_ONLY) : sa propre zone (D.DEPOT_R). Il reçoit le surplus des producteurs de sa zone et sert de relais :
+## un client et son fournisseur tous deux dans la zone d'un même entrepôt sont reliés, même loin l'un de l'autre
+## (le fournisseur y dépose, le client vient y chercher : `relay`, `Villager.find_job`, `Villager._fetch`).
 
 ## nom avec article, pour les messages
 const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une fonderie", "bucheron": "un bûcheron", "scierie": "une scierie",
@@ -38,10 +41,34 @@ static func radius(id: String) -> float:
 		return D.INN_R
 	if id == "maison":
 		return D.HOUSE_R
+	if D.STAFF_ONLY.has(id):
+		return D.DEPOT_R
 	return D.REACH if client(id) != "" and not FREE.has(client(id)) else 0.0
 
 static func in_reach(a: Vector3, b: Vector3) -> bool:
 	return U.fdist(a, b) <= D.REACH
+
+## Entrepôts posés.
+static func depots() -> Array:
+	return G.buildings.filter(func(b): return D.STAFF_ONLY.has(b.id))
+
+static func in_depot(dp, p: Vector3) -> bool:
+	return U.fdist(dp.pos, p) <= D.DEPOT_R
+
+## f et c sont-ils reliés par un entrepôt qui les couvre tous les deux ?
+static func relay(f, c) -> bool:
+	return depots().any(func(dp): return in_depot(dp, f.pos) and in_depot(dp, c.pos))
+
+## Chaînes que l'entrepôt dp relaie : [fournisseur, client] dont un de chaque est dans sa zone.
+static func relays_of(dp) -> Array:
+	var out := []
+	for ch in D.CHAINS:
+		if FREE.has(ch[1]):
+			continue
+		var has := func(id): return G.buildings.any(func(b): return b.id == id and in_depot(dp, b.pos))
+		if has.call(ch[0]) and has.call(ch[1]):
+			out.append([ch[0], ch[1]])
+	return out
 
 ## La livraison de f à c est-elle possible (zone de chalandise, sauf client sans zone) ?
 static func serves(f, c) -> bool:
@@ -58,6 +85,10 @@ static func zones(id: String) -> Array:
 	if src == "" or FREE.has(id):
 		return []
 	var out: Array = G.buildings.filter(func(b): return b.id == src).map(func(b): return [b.pos, D.REACH])
+	# entrepôts dont la zone couvre un fournisseur : relais
+	for dp in depots():
+		if G.buildings.any(func(b): return b.id == src and in_depot(dp, b.pos)):
+			out.append([dp.pos, D.DEPOT_R])
 	var k := hand_kind(src)
 	if k != "":
 		for d in U.DEPOSITS:
@@ -72,11 +103,11 @@ static func covered(p: Vector3, id: String) -> bool:
 ## Bâtiments que b livre, ou qui le livrent.
 static func clients_of(b) -> Array:
 	var c := client(b.id)
-	return G.buildings.filter(func(x): return x.id == c and serves(b, x))
+	return G.buildings.filter(func(x): return x.id == c and (serves(b, x) or relay(b, x)))
 
 static func suppliers_of(b) -> Array:
 	var s := supplier(b.id)
-	return G.buildings.filter(func(x): return x.id == s and serves(x, b))
+	return G.buildings.filter(func(x): return x.id == s and (serves(x, b) or relay(x, b)))
 
 ## Où bâtir id : une phrase pour la fiche et les messages (vide : n'importe où).
 static func rule(id: String) -> String:
@@ -88,7 +119,7 @@ static func rule(id: String) -> String:
 	if s == "" or FREE.has(id):
 		return ""
 	var k := hand_kind(s)
-	return "Se bâtit près d'%s." % D.DEPOSIT_N[k] if k != "" else "Se bâtit dans la zone de chalandise d'%s." % NOMS[s]
+	return "Se bâtit près d'%s." % D.DEPOSIT_N[k] if k != "" else "Se bâtit dans la zone de chalandise d'%s, ou d'un entrepôt qui la couvre aussi." % NOMS[s]
 
 ## Pourquoi l'emplacement p est refusé, côté chalandise.
 static func why(id: String) -> String:
@@ -100,7 +131,7 @@ static func why(id: String) -> String:
 		return "%s : trop loin. À bâtir près d'%s (zone cerclée de vert) : c'est là que viendra s'installer %s." % [D.B[id].name, D.DEPOSIT_N[k], NOMS[s]]
 	if zones(id).is_empty():
 		return "%s : il faut d'abord bâtir %s. On ne livre que dans sa zone de chalandise." % [D.B[id].name, NOMS[s]]
-	return "%s : hors de la zone de chalandise (cerclée de vert) d'%s. Personne ne livrera jusqu'ici." % [D.B[id].name, NOMS[s]]
+	return "%s : hors de la zone de chalandise (cerclée de vert) d'%s, ou d'un entrepôt qui la couvre. Personne ne livrera jusqu'ici." % [D.B[id].name, NOMS[s]]
 
 ## ----------------------------------------------------------- anneaux au sol
 ## Bande qui épouse le relief : trait net au bord, voile qui s'efface vers l'intérieur.

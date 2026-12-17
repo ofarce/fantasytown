@@ -2137,6 +2137,23 @@ func linked_staff(p: Vector3, h: int) -> bool:
 			return true
 	return false
 
+## Entrepôt (D.STAFF_ONLY) : bordé par une route des employés reliée au réseau des follets ? (une route des héros ne compte pas)
+func linked_depot(p: Vector3, h: int) -> bool:
+	return depot_door_of(p, h) != null
+
+func depot_door_of(p: Vector3, h: int):
+	for c in _edge(p, h):
+		var k := "%d,%d" % [c.x, c.y]
+		if SROADS.has(k) and SNET.has(k):
+			return Vector3(c.x, 0, c.y)
+	return null
+
+## Le bâtiment id posé en p serait-il relié ? (route ; route des employés aussi pour D.STAFF_LINK ; seulement elle pour D.STAFF_ONLY)
+func link_of(id: String, p: Vector3, h: int) -> bool:
+	if D.STAFF_ONLY.has(id):
+		return linked_depot(p, h)
+	return linked_staff(p, h) if D.STAFF_LINK.has(id) else linked(p, h)
+
 ## Case du réseau des feux follets qui sert de porte à un bâtiment relié par une route des employés (null si aucune).
 func staff_door_of(p: Vector3, h: int):
 	for c in _edge(p, h):
@@ -2156,8 +2173,8 @@ func road_door(p: Vector3, h: int):
 	return fallback
 
 ## Quart de tour qui tourne la façade (+z des modèles) vers la route voisine ; null sans route.
-func face_angle(p: Vector3, h: int):
-	var dp = road_door(p, h)
+func face_angle(p: Vector3, h: int, staff_only := false):
+	var dp = depot_door_of(p, h) if staff_only else road_door(p, h)
 	if dp == null:
 		return null
 	var d: Vector3 = dp - p
@@ -2196,8 +2213,8 @@ func compute_net() -> void:
 				q.append(k)
 	for b in buildings:
 		var was: bool = b.connected
-		b.connected = linked_staff(b.pos, b.half) if D.STAFF_LINK.has(b.id) else linked(b.pos, b.half)
-		b.door_pos = road_door(b.pos, b.half)
+		b.connected = link_of(b.id, b.pos, b.half)
+		b.door_pos = depot_door_of(b.pos, b.half) if D.STAFF_ONLY.has(b.id) else road_door(b.pos, b.half)
 		if b.door_pos == null and D.STAFF_LINK.has(b.id):
 			b.door_pos = staff_door_of(b.pos, b.half)
 		b.face_road(true)
@@ -2210,7 +2227,7 @@ func compute_net() -> void:
 		for b in buildings.duplicate():
 			if D.STAFF_IN.has(b.id) and b.connected and not b.entry_linked():
 				link_entry(b)
-			elif b.id == "maison" and not b.connected:
+			elif (b.id == "maison" or D.STAFF_ONLY.has(b.id)) and not b.connected:
 				_lay_staff_path(b.pos + Vector3(1, 0, b.half + 1), true)
 
 func remove_road(c: Vector3) -> void:
@@ -2589,7 +2606,7 @@ func _ghost_angle(p: Vector3) -> float:
 		return 0.0
 	if ghost_rot != null:
 		return ghost_rot
-	var fa = face_angle(p, D.half_of(build_mode))
+	var fa = face_angle(p, D.half_of(build_mode), D.STAFF_ONLY.has(build_mode))
 	return fa if fa != null else 0.0
 
 func ghost_move(p: Vector3) -> void:
@@ -2600,7 +2617,7 @@ func ghost_move(p: Vector3) -> void:
 	ghost_ok = can_place(ghost_pos, build_mode)
 	var gm: Material = ghost_bad_m
 	if ghost_ok:
-		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or D.DECOR.has(build_mode) or (linked_staff if D.STAFF_LINK.has(build_mode) else linked).call(ghost_pos, D.half_of(build_mode))) else ghost_warn_m
+		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or D.DECOR.has(build_mode) or link_of(build_mode, ghost_pos, D.half_of(build_mode))) else ghost_warn_m
 	ghost.position = ghost_pos
 	ghost.rotation.y = _ghost_angle(ghost_pos)
 	var dir := Vector3(sin(ghost.rotation.y), 0, cos(ghost.rotation.y))
@@ -2615,7 +2632,7 @@ func ghost_move(p: Vector3) -> void:
 	# façade : là où les clients entrent et achètent (sauf décor, murailles et bâtiments sans façade)
 	if not Site.FIXED.has(build_mode) and not D.DECOR.has(build_mode) and not D.WALLISH.has(build_mode):
 		if ghost_front == null:
-			ghost_front = Building.entry_mark(0xe0a020, "Clients" if build_mode != "maison" else "Porte")
+			ghost_front = Building.entry_mark(0xe0a020, "Clients" if build_mode != "maison" and not D.STAFF_ONLY.has(build_mode) else "Porte")
 			world.add_child(ghost_front)
 		var f := cell_of(ghost_pos + dir * hh)
 		ghost_front.position = Vector3(f.x, U.height_at(f.x, f.z) + 0.02, f.z)
@@ -2662,7 +2679,9 @@ func try_place() -> void:
 	buildings.append(nb)
 	Fx.sfx("build", nb.pos)
 	compute_net()
-	if not nb.connected and not D.WALLISH.has(id) and not D.DECOR.has(id):
+	if not nb.connected and D.STAFF_ONLY.has(id):
+		message("%s n'est relié à aucune route des employés : les feux follets n'y entreront pas. Les routes des héros ne comptent pas (touche E)." % D.B[id].name, 5)
+	elif not nb.connected and not D.WALLISH.has(id) and not D.DECOR.has(id):
 		message("Ce bâtiment (%s) n'est relié à aucune route : il ne fonctionnera pas. Pavez un chemin jusqu'à la route principale." % D.B[id].name, 5)
 	if id == "taverne" and count_b("taverne") == 1:
 		message("La taverne est ouverte ! Les premiers aventuriers arrivent.")

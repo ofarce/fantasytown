@@ -56,6 +56,7 @@ const B := {
 	"arene": {"name": "Place des Bagarres", "cost": 180, "hp": 400, "price": 3, "roof": "#c89a5a", "desc": "Grande place de 5×5 cases. Les groupes rivaux viennent s'y battre (3 or d'entrée chacun) au lieu de cogner dans la rue."},
 	"camp": {"name": "Camp d'entraînement", "cost": 210, "hp": 260, "price": 6, "roof": "#a8452a", "desc": "Grand terrain de 5×5 cases. Un maître d'armes y fait taper les héros sur des mannequins (6 à la fois, 6 or la séance) : +1 expérience par séance, jusqu'au niveau 5. Au-delà, seul le donjon enseigne."},
 	"maison": {"name": "Maison des follets", "cost": 40, "hp": 140, "price": 0, "roof": "#4a7ab0", "desc": "Chaque feu follet a besoin d'un toit : 5 par maison. Un employé n'accepte qu'un poste à 10 cases au plus de sa maison (zone dorée). Reliée par une route ou une route des employés."},
+	"entrepot": {"name": "Entrepôt", "cost": 70, "hp": 200, "price": 0, "roof": "#8a6a3a", "desc": "Un grand hangar pour feux follets, relié uniquement par une route des employés. Les producteurs qui n'ont plus de client libre y déposent leur surplus (60 au plus), et il sert de relais : un atelier dans sa zone de chalandise peut se poser loin de son fournisseur, pourvu que ce fournisseur soit aussi dans la zone. Il viendra chercher sa matière ici."},
 	"buvette": {"name": "Buvette du personnel", "cost": 105, "hp": 140, "price": 0, "roof": "#5a7a3a", "desc": "Interdit aux aventuriers. Les employés à bout y soufflent (4 à la fois) : une chope de bière locale et ils repartent requinqués. Leur poste ferme le temps de la pause."},
 	"balayeur": {"name": "Cabane du balayeur", "cost": 90, "hp": 120, "price": 0, "roof": "#6a8a4a", "desc": "Un balai enchanté, grand comme un héros, en sort tout seul et balaie chopes, os de poulet et crottin, à 20 cases au plus de sa cabane. Les héros détestent marcher dedans."},
 	"fleurs": {"name": "Parterre de fleurs", "cost": 10, "hp": 40, "price": 0, "roof": "#e0608a", "amb": 0.4, "r": 7.0, "desc": "Quelques fleurs, arrosées à la bière éventée. Les héros qui passent à côté retrouvent le sourire."},
@@ -144,7 +145,7 @@ const LEAVES := {
 	"entree": "partis devant le prix d'entrée",
 	"reconverti": "installés en ville",
 }
-const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "tour", "muraille", "porte", "poste", "maison", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
+const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "tour", "muraille", "porte", "poste", "maison", "entrepot", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
 ## demi-taille en unités (une case = 2 unités) ; par défaut 2 (bâtiment de 2×2 cases)
 ## Places de chevaux par écurie.
 const STABLE_SLOTS := 20
@@ -156,7 +157,13 @@ const FERTILE := ["ferme", "champ"]
 ## zone de chalandise (voir Chaland) : rayon où un producteur livre, et rayon autour d'un gisement récolté à la main
 const REACH := 22.5
 const REACH_HAND := 15.0
-const HALF := {"tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
+## entrepôt : rayon de sa zone de chalandise, contenance (toutes matières confondues), relié seulement par une route des employés
+const DEPOT_R := 22.5
+const DEPOT_CAP := 60
+const STAFF_ONLY := ["entrepot"]
+## un atelier va chercher sa matière à l'entrepôt quand sa réserve (et ce qui arrive) tombe sous ce seuil
+const DEPOT_FETCH := 3
+const HALF := {"tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "entrepot": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
 ## places simultanées
 const ROOM := {"taverne": 20, "auberge": 10, "camp": 6,
 	"rats": 5, "clocher": 5, "puits": 5, "plongeoir": 5, "crypte": 8, "corbillard": 8, "tombe": 8, "ogres": 8, "monteplats": 8, "marmite": 8, "faille": 10, "ascenseur": 10, "toboggan": 10, "embarcadere": 10, "cloche": 10, "plongeon": 10, "galerie": 12, "wagonnet": 12, "tyrolienne": 12, "bibliotheque": 12, "portail": 12, "trappe": 12, "escalier": 14, "wyverne": 14, "gueule": 14}
@@ -408,6 +415,7 @@ const RESEARCH := {
 	"pause": {"branch": "ville", "n": "Buvette du personnel", "cost": 4, "ids": ["buvette"], "req": ["ferme"], "pos": [0, 0], "desc": "Les héros boivent, bousculent et partent sans payer : le personnel craque. Une buvette rien qu'à lui, pour souffler et repartir requinqué."},
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [0, 3], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},
 	"couvre": {"branch": "ville", "n": "Couvre-feu", "cost": 8, "rare": 1, "ids": [], "icons": ["poste", "taverne"], "req": ["tour"], "pos": [3, 3], "desc": "Les gardes ramassent les ivrognes (20 s au poste, 5 or d'amende) et la taverne ne ressert plus les héros éméchés. Le personnel respire ; la caisse un peu moins."},
+	"entrepot": {"branch": "ville", "n": "Entrepôt", "cost": 8, "ids": ["entrepot"], "req": ["ferme"], "pos": [0, 2], "desc": "Un hangar relié par les routes des employés : le surplus des producteurs y attend preneur, et un atelier peut se bâtir loin de son fournisseur si l'entrepôt les couvre tous les deux."},
 	"proprete": {"branch": "ville", "n": "Propreté", "cost": 4, "ids": ["balayeur"], "req": ["ferme"], "pos": [1, 3], "desc": "Pas de balayeur : un balai enchanté qui balaie tout seul. Et beaucoup de crottin."},
 	"embellir": {"branch": "ville", "n": "Embellissement", "cost": 6, "ids": ["fontaine", "statue", "kiosque", "fleurs", "lampion"], "req": ["proprete"], "pos": [2, 3], "desc": "Du décor pour des héros plus heureux, et un barde pour les files d'attente."},
 }
