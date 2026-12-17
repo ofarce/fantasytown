@@ -57,6 +57,8 @@ var food_t := 0.0
 var hire_t := 0.0
 ## bâtiment producteur : ses transporteurs attitrés, et le délai avant de remplacer celui qui a démissionné
 var haulers: Array = []
+## employés d'appoint : un par niveau au-delà du premier (sans eux, le bâtiment ne tourne pas)
+var helpers: Array = []
 var haul_t := 0.0
 ## ferme : niveau d'agrandissement (1 à D.FARM_MAX_LV)
 var lv := 1
@@ -101,7 +103,7 @@ func _init(bid: String, x: float, z: float) -> void:
 	pad = Site.pad(g.position, half)
 	Fx.puff(Vector3(x, 0, z), "", 0xe8d8b8, 12)
 	needs = D.needs_worker(id)
-	connected = G.linked_staff(g.position, half) if id == "maison" else G.linked(g.position, half)
+	connected = G.linked_staff(g.position, half) if D.STAFF_LINK.has(id) else G.linked(g.position, half)
 	if id == "porte":
 		var nb := func(dx: float, dz: float): return Nav.OCC.get(Nav.idx_of(Vector3(x + dx, 0, z + dz)))
 		var wx := false
@@ -257,7 +259,46 @@ func status_text() -> String:
 	return "%s : %s" % [worker.first, worker.status_text().to_lower()]
 
 func is_open() -> bool:
-	return build_k >= 1.0 and connected and not Meteo.shut(self) and (not needs or (worker != null and worker.job == self and (worker.state == "work" or worker.state == "sweep") and (not G.strike or worker.magic)))
+	return build_k >= 1.0 and connected and not Meteo.shut(self) and (not needs or (worker != null and worker.job == self and (worker.state == "work" or worker.state == "sweep") and (not G.strike or worker.magic) and staff_ok()))
+
+## Employés d'appoint demandés par le niveau (la cabane du balayeur a ses balais à la place).
+func staff_need() -> int:
+	return lv - 1 if needs and id != "balayeur" else 0
+
+## Employés d'appoint présents et au travail.
+func helpers_in() -> int:
+	return helpers.filter(func(v): return G.vills.has(v) and not v.gone and v.job == self and v.state == "work").size()
+
+func staff_ok() -> bool:
+	return helpers_in() >= staff_need()
+
+## Pourquoi le bâtiment ne tourne pas alors qu'il a un employé (drapeau orange) ; vide s'il tourne.
+func absence() -> String:
+	if build_k < 1.0:
+		return "chantier en cours"
+	if not connected:
+		return "bâtiment non relié"
+	if Meteo.shut(self):
+		return "fermé à cause du temps"
+	if worker == null:
+		return "aucun employé"
+	if G.strike and not worker.magic:
+		return "grève : la paie n'a pas été versée"
+	if worker.state != "work" and worker.state != "sweep":
+		match worker.state:
+			"toWork": return "l'employé arrive au travail"
+			"exit", "pick", "drop": return "l'employé est parti livrer"
+			"toBreak", "break": return "l'employé est en pause à la buvette"
+			"fronde": return "l'employé manifeste devant la taverne"
+			"gone": return "l'employé a démissionné"
+		return "l'employé est absent (%s)" % worker.status_text().to_lower()
+	if not staff_ok():
+		var miss := staff_need() - helpers_in()
+		var away := helpers.filter(func(v): return G.vills.has(v) and not v.gone and v.state != "work").size()
+		if away > 0:
+			return "%d employé%s d'appoint en route ou en pause" % [away, "s" if away > 1 else ""]
+		return "il manque %d employé%s d'appoint (niveau %d : %d feux follets)%s" % [miss, "s" if miss > 1 else "", lv, lv, " : aucune maison à portée" if homeless else ""]
+	return ""
 
 ## Cadence de production : celle de l'employé (moral en berne : plus lent).
 func pace() -> float:
@@ -361,18 +402,43 @@ func place_entry() -> void:
 	entry_node.position = Vector3(c.x, U.height_at(c.x, c.z), c.z)
 	entry_node.rotation.y = face_a
 
-## Dalle d'une case et flèche peinte qui pointe vers le bâtiment (+z de la dalle).
 func _make_entry() -> Node3D:
-	var n := Node3D.new()
+	var n := entry_mark()
 	G.world.add_child(n)
+	return n
+
+## Dalle d'une case et flèche peinte qui pointe vers le bâtiment (+z de la dalle) ; sert aussi au fantôme de pose.
+## `col` : couleur de la flèche ; `label` : étiquette flottante (fantôme de pose : « Employés », « Clients »).
+static func entry_mark(col: int = 0x2f7fc8, label: String = "") -> Node3D:
+	var n := Node3D.new()
 	var o := {"cast": false}
 	Gfx.part(n, Gfx.box(1.84, 0.06, 1.84), 0xcfc6b0, 0, 0.04, 0, o)
-	Gfx.part(n, Gfx.box(0.3, 0.05, 1.1), 0x2f7fc8, 0, 0.09, -0.15, o)
+	Gfx.part(n, Gfx.box(0.3, 0.05, 1.1), col, 0, 0.09, -0.15, o)
 	# pointe en chevron, vers +z
 	for sd in [-1, 1]:
-		var m := Gfx.part(n, Gfx.box(0.3, 0.05, 0.8), 0x2f7fc8, sd * 0.22, 0.095, 0.5, o)
+		var m := Gfx.part(n, Gfx.box(0.3, 0.05, 0.8), col, sd * 0.22, 0.095, 0.5, o)
 		m.rotation.y = -sd * PI / 4
+	if label != "":
+		var l := Label3D.new()
+		l.text = label
+		l.font = Registre.reg
+		l.font_size = 80
+		l.pixel_size = 0.02
+		l.outline_size = 22
+		l.modulate = U.col(col).lightened(0.55)
+		l.outline_modulate = Color("#1a120a")
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.position = Vector3(0, 1.9, 0)
+		n.add_child(l)
 	return n
+
+## Orientation choisie à la pose (R ou molette) : la façade ne pivote plus vers la route.
+func set_facing(a: float) -> void:
+	faced = true
+	face_a = a
+	g.rotation.y = a
+	place_entry()
 
 ## L'entrée existe-t-elle (case libre, sans route des héros) ?
 func entry_free() -> bool:
@@ -623,7 +689,7 @@ func _serve() -> void:
 			return
 
 func _produce(dt: float, every: float, text: String, cls: String, nsparks: int, spread: float, dz: float) -> void:
-	prod += dt * pace()
+	prod += dt * pace() * D.RES_SPEED
 	if prod >= every:
 		prod = 0
 		out += 1
@@ -638,7 +704,7 @@ func _transform(dt: float) -> void:
 	working = is_open() and inp >= tr[0] and out < cap("out")
 	if not working:
 		return
-	prod += dt * pace()
+	prod += dt * pace() * (1.0 if D.SHOPS.has(id) else D.RES_SPEED)
 	if prod < tr[2]:
 		return
 	prod = 0
@@ -679,7 +745,7 @@ func update(dt: float) -> void:
 	if id == "brasserie":
 		working = is_open() and inp >= 1 and out < cap("out")
 		if working:
-			prod += dt * pace()
+			prod += dt * pace() * D.RES_SPEED
 			if prod >= 6:
 				prod = 0
 				inp -= 1
@@ -786,10 +852,11 @@ func remove() -> void:
 	if worker != null:
 		G.remove_villager(worker)  # l'employé part avec son bâtiment
 		worker = null
-	for hv in haulers:
+	for hv in haulers + helpers:
 		if G.vills.has(hv):
-			G.remove_villager(hv)  # ses transporteurs aussi
+			G.remove_villager(hv)  # ses transporteurs et employés d'appoint aussi
 	haulers.clear()
+	helpers.clear()
 	for mb in brooms:
 		G.remove_villager(mb)
 	brooms.clear()
@@ -808,6 +875,15 @@ func remove() -> void:
 	if G.focus == self:
 		G.set_focus(null)
 	G.compute_net()
+	# follets restés dans l'emprise ou sur l'entrée : ils sautent sur la route la plus proche
+	for v in G.vills:
+		var k := Nav.idx_of(v.g.position)
+		if not v.gone and not Nav.staff_walkable(k) and absf(v.g.position.x - pos.x) < half + 2.5 and absf(v.g.position.z - pos.z) < half + 2.5:
+			var ns := Nav.nearest_free(k, Nav.STAFF)
+			if ns != k:
+				v.g.position = Nav.cell_pos(ns)
+				v.g.position.y = U.height_at(v.g.position.x, v.g.position.z)
+				v.g.remove_meta("nav")
 
 ## Accès détruit : tout le monde remonte, les monstres restent en bas.
 func _evict() -> void:

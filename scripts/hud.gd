@@ -125,6 +125,9 @@ var toast_l: Label
 var toast_p: PanelContainer
 var gold_chip: Control
 var s_food_cap: Label
+var s_beer_cap: Label
+## dernier total de bière vu : ses variations alimentent G.flow("beer")
+var beer_seen := -1
 ## bandeau du temps (la météo y glisse son jeton) et lignes de paie au pied de la colonne
 var sky_box: HBoxContainer
 var foot: VBoxContainer
@@ -164,6 +167,9 @@ var fronde_btns := {}
 var reward_title: Label
 var reward_list: VBoxContainer
 var reward_t := 0.0
+var toast_dark: StyleBox = null
+var toast_gold: StyleBoxFlat = null
+var reward_x: Button
 var drag_rect: Panel
 ## registre des doléances
 const BOOK_ROWS := 6
@@ -383,6 +389,7 @@ func _build_top() -> void:
 	h.add_child(a[0])
 	a = _chip(ICONS.beer, "", "Bière locale dans les caves des tavernes (1 par chope servie).\nLa brasserie remplit des tonneaux de %d chopes ; les feux follets les livrent par l'entrée des employés, derrière la taverne." % D.KEG)
 	s_beer = a[1]
+	s_beer_cap = a[2]
 	h.add_child(a[0])
 	a = _chip(ICONS.food, "", "Nourriture : chaque aventurier mange 1 par cycle de 30 s ; une ferme en produit 50, +50 par niveau")
 	s_food = a[1]
@@ -1080,7 +1087,7 @@ func _build_overlays() -> void:
 	reward_icons.add_theme_constant_override("separation", 14)
 	reward_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rv.add_child(reward_icons)
-	reward_title = lbl("", 32, GREEN, Registre.tit)
+	reward_title = lbl("", 26, GREEN, Registre.tit)
 	reward_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rv.add_child(reward_title)
 	reward_list = VBoxContainer.new()
@@ -1099,6 +1106,19 @@ func _build_overlays() -> void:
 			tree.visible = false
 			G.start_build(id))
 	rv.add_child(reward_btn)
+	# croix de fermeture, en haut à droite (Échap aussi)
+	reward_x = Button.new()
+	reward_x.text = "×"
+	reward_x.focus_mode = Control.FOCUS_NONE
+	reward_x.tooltip_text = "Fermer (Échap)"
+	reward_x.custom_minimum_size = Vector2(28, 28)
+	reward_x.add_theme_font_size_override("font_size", Registre.fs(18))
+	style_button(reward_x, PARCH2, Color("#f0a090"), 8, 2)
+	reward_x.size_flags_horizontal = Control.SIZE_SHRINK_END
+	reward_x.pressed.connect(close_reward)
+	rv.add_child(reward_x)
+	rv.move_child(reward_x, 0)
+	rv.add_theme_constant_override("separation", 0)
 	# barre de récolte à la main, sous le curseur
 	harvest_p = PanelContainer.new()
 	harvest_p.add_theme_stylebox_override("panel", sb(PARCH, WOOD, 2, 8, 4))
@@ -1219,7 +1239,16 @@ func _center_top(p: Control) -> void:
 	p.reset_size()
 	p.position.x = (get_viewport().get_visible_rect().size.x - p.size.x) / 2
 
-func toast(t: String, dur: float) -> void:
+## gold : même habillage que la bannière de récompense (papier, lueur dorée, titre vert), pour une annonce qui n'a pas besoin d'une bannière.
+func toast(t: String, dur: float, gold := false) -> void:
+	if toast_dark == null:
+		toast_dark = toast_p.get_theme_stylebox("panel")
+		toast_gold = (reward_p.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
+		toast_gold.shadow_size = 12
+	toast_p.add_theme_stylebox_override("panel", toast_gold if gold else toast_dark)
+	toast_l.add_theme_color_override("font_color", GREEN if gold else Color("#fff3d6"))
+	toast_l.add_theme_font_override("font", Registre.tit if gold else Registre.txt)
+	toast_l.add_theme_font_size_override("font_size", Registre.fs(22 if gold else 17))
 	toast_l.text = t
 	_wrap_over(toast_l, Registre.txt, Registre.fs(17), 700)
 	_center_top(toast_p)
@@ -1248,7 +1277,7 @@ func reward(title: String, lines: Array, dur: float, icons = [], build: Array = 
 	reward_title.text = title
 	Gfx.clear_children(reward_icons)
 	for id in icons.slice(0, 4):
-		var r := bicon_rect(id, Vector2(150, 104) if icons.size() < 3 else Vector2(118, 84))
+		var r := bicon_rect(id, Vector2(116, 80) if icons.size() < 3 else Vector2(92, 64))
 		r.set_meta("bid", id)
 		reward_icons.add_child(r)
 	reward_icons.visible = icons.size() > 0
@@ -1257,18 +1286,18 @@ func reward(title: String, lines: Array, dur: float, icons = [], build: Array = 
 		if D.B.has(id) and id != "garde":
 			reward_build = id
 			break
-	reward_btn.visible = reward_build != ""
-	reward_btn.text = "Poser maintenant : %s" % (SHORT.get(reward_build, D.B[reward_build].name) if reward_build != "" else "")
-	reward_p.mouse_filter = Control.MOUSE_FILTER_STOP if reward_btn.visible else Control.MOUSE_FILTER_IGNORE
+	# plus de bouton « Poser maintenant » : la carte vole vers la barre de construction ; croix ou Échap pour fermer
+	reward_btn.visible = false
+	reward_p.mouse_filter = Control.MOUSE_FILTER_STOP
 	reward_p.visible = true
 	Gfx.clear_children(reward_list)
 	for ln in lines:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 24)
-		var a := lbl(ln[0], 16)
+		var a := lbl(ln[0], 14)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(a)
-		h.add_child(lbl(ln[1], 16, Color("#8a5a00")))
+		h.add_child(lbl(ln[1], 14, Color("#8a5a00")))
 		reward_list.add_child(h)
 		var sep := HSeparator.new()
 		reward_list.add_child(sep)
@@ -1280,6 +1309,14 @@ func reward(title: String, lines: Array, dur: float, icons = [], build: Array = 
 			new_cards[id] = true
 	if build.any(func(x): return cards.has(x)):
 		get_tree().create_timer(1.6).timeout.connect(_fly_cards.bind(build.filter(func(x): return cards.has(x))))
+
+func close_reward() -> void:
+	reward_t = 0
+	reward_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+## Bannière de récompense à l'écran (Échap la ferme avant tout le reste).
+func reward_open() -> bool:
+	return reward_p.visible and reward_t > 0
 
 ## Les portraits de la bannière s'envolent vers leur carte ; l'onglet s'ouvre sur la première.
 func _fly_cards(ids: Array) -> void:
@@ -1711,8 +1748,8 @@ func render_tree() -> void:
 		var arrived: bool = G.unlocked.get(id, false)
 		var busy: bool = G.is_studying(id)
 		var after: String = "" if done else _next_after(id)
-		# visible : acquise, en cours, préalables acquis, ou suivante de la recherche en cours
-		var shown: bool = done or busy or after != "" or R.req.all(func(r): return G.research.has(r))
+		# visible : acquise, en cours, ou préalables acquis (les suivantes n'apparaissent qu'une fois la recherche terminée)
+		var shown: bool = done or busy or R.req.all(func(r): return G.research.has(r))
 		N.shown = shown
 		(N.panel if hero else N.btn).visible = shown
 		var sig := str([done, lock, can, cost, rc, arrived, rank, G.studies.keys().map(G.studying)])
@@ -1928,7 +1965,7 @@ func render_build() -> void:
 			mode_l.text = ""
 		else:
 			var nm: String = _card_info(m).name
-			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "glissez pour tracer" if D.PAINT.has(m) else "cliquez pour poser"]
+			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
 	var st: int = G.stone_total()
 	# on ne montre que ce que la recherche a débloqué
 	var first_cat := -1
@@ -1986,7 +2023,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if tab_btns[k.physical_keycode - KEY_1].visible:
 				set_cat(k.physical_keycode - KEY_1)
 		KEY_R:
-			_on_bld("route")
+			if G.ghost != null and not Site.FIXED.has(G.build_mode):
+				G.rotate_ghost(-1 if k.shift_pressed else 1)
+			else:
+				_on_bld("route")
 		KEY_E:
 			_on_bld("route_emp")
 		KEY_X:
@@ -2276,6 +2316,8 @@ func _building_alert(b: Building) -> String:
 		return "sans employé"
 	if G.strike and b.needs:
 		return "en grève"
+	if b.needs and not b.staff_ok() and b.helpers.size() < b.staff_need():
+		return "il manque %d employé%s (niveau %d)" % [b.staff_need() - b.helpers.size(), "s" if b.staff_need() - b.helpers.size() > 1 else "", b.lv]
 	# la taverne ne s'en soucie qu'une fois la brasserie connue
 	var ent: bool = D.STAFF_IN.has(b.id) and G.bld_known(Chaland.supplier(b.id))
 	if ent and not b.entry_free():
@@ -2296,7 +2338,14 @@ func _render_building(b: Building) -> void:
 	var rows := [["État", b.status_text(), INK if b.connected else red]]
 	if b.needs:
 		var fk := {"green": ["vert : au travail", Color("#2f7a2a")], "orange": ["orange : employé absent", Color("#b07a10")], "red": ["rouge : pas d'employé", red]}
-		rows.append(["Drapeau"] + fk[b.flag_kind() if b.connected else "red"])
+		var fkk: String = b.flag_kind() if b.connected else "red"
+		rows.append(["Drapeau"] + fk[fkk])
+		var why := b.absence()
+		if fkk == "orange" and why != "":
+			rows.append(["Absence", why, Color("#b07a10")])
+		if b.staff_need() > 0:
+			var hn: int = b.helpers_in() + (1 if b.worker != null else 0)
+			rows.append(["Employés", "%d / %d (un par niveau)" % [hn, b.lv], INK if b.staff_ok() else red])
 	var more := []
 	for l in b.stock_lines():
 		var full: bool = l[2] > 0 and l[1] >= l[2]
@@ -2684,6 +2733,13 @@ func render_hud() -> void:
 		tl.append("%s %s : %d héros en ville%s" % ["▸" if i == G.town_lv else " ", D.TOWN[i][0], D.TOWN[i][1], {D.TOWN_CLASS: " · classes de héros", D.TOWN_WAVES: " · vagues d'attaque et bagarres de rue"}.get(i, "")])
 	town_l.tooltip_text = "Niveau de la ville (acquis une fois atteint)\n" + "\n".join(tl)
 	s_beer.text = str(G.beer)
+	if beer_seen >= 0 and G.beer != beer_seen:
+		G.flow("beer", G.beer - beer_seen)
+	beer_seen = G.beer
+	var bnet := roundi(G.flow_rate("beer"))
+	s_beer_cap.text = _signed(bnet)
+	s_beer_cap.visible = bnet != 0 or G.advs.size() > 0
+	s_beer_cap.add_theme_color_override("font_color", RED if bnet < 0 else GREEN)
 	s_beer.add_theme_color_override("font_color", RED if G.beer < 50 else INK)
 	s_food.text = str(G.food)
 	var fnet := roundi(G.flow_rate("food"))

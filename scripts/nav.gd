@@ -186,6 +186,9 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 		if ns != idx_of(from):
 			var a := find_path(from, cell_pos(ns), FREE)
 			var b := find_path(cell_pos(ns), to, mode)
+			# feu follet isolé (route coupée sous lui) : la route voisine ne mène nulle part, il vole jusqu'au but
+			if mode == STAFF and not b.exact and U.fdist(b.pts[b.pts.size() - 1], to) > 3:
+				return find_path(from, to, FREE)
 			return {"pts": a.pts + b.pts, "exact": b.exact}
 	var s := idx_of(from)
 	var g := idx_of(to)

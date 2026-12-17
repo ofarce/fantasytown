@@ -11,6 +11,8 @@ var job = null
 var home = null
 ## transporteur attitré : le bâtiment producteur dont il livre la production (null : transporteur libre)
 var post = null
+## employé d'appoint (niveaux du bâtiment) : travaille à l'intérieur, ne livre pas
+var helper := false
 var state := "idle"
 var pjob = null
 var carry := 0
@@ -561,6 +563,7 @@ func update(dt: float) -> void:
 		"idle":
 			if job != null:
 				state = "toWork"
+				g.visible = true
 			else:
 				wait -= dt
 				if wait <= 0 and scene == null and _try_break():
@@ -570,14 +573,25 @@ func update(dt: float) -> void:
 					if pjob != null:
 						state = "pick"
 						kind = pjob.kind
+						g.visible = true
+						idle_to = null
 					else:
 						wait = 1.5
-						var dd := U.TOWN_C + Vector3(U.rnd(-2.5, 2.5), 0, U.rnd(0.3, 2.5))
-						if U.fdist(dd, g.position) > 2:
-							idle_to = dd
+						# il attend à l'abri : dans le bâtiment qu'il dessert, sinon chez lui (jamais au milieu de la route)
+						var den = post if _ok(post) else (home if _ok(home) else null)
+						if den != null and g.visible:
+							idle_to = den.door()
+						elif den == null:
+							g.visible = true
+							var dd := U.TOWN_C + Vector3(U.rnd(-2.5, 2.5), 0, U.rnd(0.3, 2.5))
+							if U.fdist(dd, g.position) > 2:
+								idle_to = dd
 				if idle_to != null and scene == null:
 					moving = not Nav.move_to(g, idle_to, spd() * 0.5, dt, false, true)
 					if not moving:
+						# arrivé à la porte de son bâtiment : il entre et attend dedans
+						if (_ok(post) and U.fdist(idle_to, post.door()) < 0.5) or (not _ok(post) and _ok(home) and U.fdist(idle_to, home.door()) < 0.5):
+							g.visible = false
 						idle_to = null
 		"toWork":
 			if job == null:
@@ -586,7 +600,9 @@ func update(dt: float) -> void:
 				moving = not Nav.move_to(g, job.door(), spd(), dt, false, true)
 				if not moving:
 					state = "work"
-					if Work.POSTS.has(job.id):
+					if helper:
+						g.visible = false
+					elif Work.POSTS.has(job.id):
 						w = Work.new(self, job)
 					elif not WORKS_OUTSIDE.has(job.id):
 						g.visible = false
@@ -610,7 +626,7 @@ func update(dt: float) -> void:
 						if sweep != null:
 							sweep_t = 0.0
 							state = "sweep"
-				if randf() < dt and (w == null or w.can_leave()) and D.CHAINS.any(func(ch): return ch[0] == job.id):
+				if not helper and randf() < dt and (w == null or w.can_leave()) and D.CHAINS.any(func(ch): return ch[0] == job.id):
 					_self_haul()
 				if state == "work" and randf() < dt * 0.5 and (w == null or w.can_leave()):
 					_try_break()

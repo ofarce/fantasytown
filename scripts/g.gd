@@ -39,7 +39,7 @@ var earned := 0
 ## or gagné et dépensé par source depuis le début (relevés du --progtest)
 var income := {}
 ## flux réels (or, nourriture) : [horloge de la ville, quantité], lus par `flow_rate` pour le compteur du HUD
-var flows := {"or": [], "food": []}
+var flows := {"or": [], "food": [], "beer": []}
 const FLOW_WINDOW := 60.0
 var outgo := {}
 var wave := 0
@@ -118,7 +118,7 @@ func reset() -> void:
 	built = {}
 	beer_start = D.START_BEER; delivered = {}; food = D.START_FOOD; food_t = 0.0; day = 1; pay_t = 0.0; strike = false; overview = false
 	dry_t = 0.0; arena_t = 0.0; fronde = {}
-	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; flows = {"or": [], "food": []}; wave = 0; waves_won = 0
+	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; flows = {"or": [], "food": [], "beer": []}; wave = 0; waves_won = 0
 	countdown = -1.0; over = false; started = false; speed = 1
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
@@ -126,6 +126,7 @@ func reset() -> void:
 	shop_warned = {}; research = {}; studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
+	if hud: hud.beer_seen = -1
 	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
 	ROADS = {}; NET = {}; SROADS = {}; SNET = {}
 	city = City.new()
@@ -332,8 +333,8 @@ func spend(n: int, src: String = "?") -> bool:
 	if hud: hud.bump_gold()
 	return true
 
-func message(t: String, dur: float = 4.0) -> void:
-	if hud: hud.toast(t, dur)
+func message(t: String, dur: float = 4.0, gold := false) -> void:
+	if hud: hud.toast(t, dur, gold)
 	else: print(t)
 
 ## ----------------------------------------------------------- aventuriers
@@ -1049,6 +1050,8 @@ func _auto_house(b) -> bool:
 	_lay_staff_path(best + Vector3(1, 0, D.half_of("maison") + 1), true)
 	h.connected = linked_staff(h.pos, h.half)
 	h.door_pos = road_door(h.pos, h.half)
+	if h.door_pos == null:
+		h.door_pos = staff_door_of(h.pos, h.half)
 	return h.connected
 
 func remove_villager(v) -> void:
@@ -1087,7 +1090,14 @@ func quit_job(v) -> void:
 	v.g.visible = true
 	v.state = "gone"
 	v.say(U.pick(["J'en ai assez ! Je rends mon tablier !", "Débrouillez-vous avec vos héros !", "Je retourne chez ma mère. Elle, au moins, ne vomit pas dans la rue."]), 4, "sad")
-	if b != null and buildings.has(b):
+	if b != null and buildings.has(b) and v.helper:
+		v.job = null
+		b.helpers.erase(v)
+		b.hire_t = D.REHIRE
+		b.draw_stock()
+		Lbl.float_text(b.pos + Vector3(0, 3.8, 0), "Démission !", "r")
+		message("%s rend son tablier : %s s'arrête en attendant un remplaçant (%d s)." % [v.first, b.d.name, int(D.REHIRE)], 6)
+	elif b != null and buildings.has(b):
 		v.job = null
 		b.worker = null
 		b.hire_t = D.REHIRE
@@ -1245,7 +1255,28 @@ func assign_jobs() -> void:
 			v.state = "toWork"
 			b.worker = v
 			b.draw_stock()
+		_assign_helpers(b)
 		_assign_haulers(b)
+
+## Un feu follet de plus par niveau du bâtiment (logé à portée, comme l'employé).
+func _assign_helpers(b) -> void:
+	b.helpers = b.helpers.filter(func(v): return vills.has(v) and not v.gone)
+	# niveau baissé ou poste démoli : rien à faire ; seulement quand l'employé principal est là
+	if not b.connected or b.build_k < 1.0 or not vills.has(b.worker) or b.hire_t > 0:
+		return
+	while b.helpers.size() < b.staff_need():
+		var h = house_for(b.pos, true)
+		if h == null and auto_entry and _auto_house(b):
+			h = house_for(b.pos, true)
+		if h == null:
+			b.homeless = true
+			return
+		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je viens prêter main-forte à : %s !" % b.d.name)
+		v.home = h
+		v.job = b
+		v.helper = true
+		v.state = "toWork"
+		b.helpers.append(v)
 
 func _wake_broom(b) -> Villager:
 	var mb := add_villager("%s le Balai" % U.pick(["Fridolin", "Brindille", "Balthazar", "Paillette", "Frotte-Pavé", "Plumeau", "Ramasse-Miette", "Poussière", "Escoubette"]), 0, b.door(), "Fsht ! Un balai enchanté s'éveille !", null, true)
@@ -2106,6 +2137,13 @@ func linked_staff(p: Vector3, h: int) -> bool:
 			return true
 	return false
 
+## Case du réseau des feux follets qui sert de porte à un bâtiment relié par une route des employés (null si aucune).
+func staff_door_of(p: Vector3, h: int):
+	for c in _edge(p, h):
+		if SNET.has("%d,%d" % [c.x, c.y]):
+			return Vector3(c.x, 0, c.y)
+	return null
+
 ## Case de route reliée qui sert de porte (null si aucune).
 func road_door(p: Vector3, h: int):
 	var fallback = null
@@ -2158,8 +2196,10 @@ func compute_net() -> void:
 				q.append(k)
 	for b in buildings:
 		var was: bool = b.connected
-		b.connected = linked_staff(b.pos, b.half) if b.id == "maison" else linked(b.pos, b.half)
+		b.connected = linked_staff(b.pos, b.half) if D.STAFF_LINK.has(b.id) else linked(b.pos, b.half)
 		b.door_pos = road_door(b.pos, b.half)
+		if b.door_pos == null and D.STAFF_LINK.has(b.id):
+			b.door_pos = staff_door_of(b.pos, b.half)
 		b.face_road(true)
 		b.place_entry()
 		if not was and b.connected and not D.DECOR.has(b.id):
@@ -2340,6 +2380,12 @@ func cancel_build() -> void:
 	if ghost != null:
 		ghost.queue_free()
 	ghost = null
+	ghost_rot = null
+	for m in [ghost_ent, ghost_front]:
+		if m != null:
+			m.queue_free()
+	ghost_ent = null
+	ghost_front = null
 	_mark_deposits("")
 	Fertile.highlight(false)
 	Chaland.follow("", null)
@@ -2523,6 +2569,29 @@ func demolish(b) -> void:
 	Lbl.float_text(b.pos + Vector3(0, 2.5, 0), "+%d or%s" % [b.paid, (" +%d pierre%s" % [st, "s" if st > 1 else ""]) if st else ""], "g")
 	hud.render_build()
 
+## Orientation choisie pour le bâtiment en main (null : façade tournée vers la route, comme avant).
+var ghost_rot = null
+## repères du fantôme : entrée des employés (bleu, derrière) et façade des clients (or, devant)
+var ghost_ent: Node3D = null
+var ghost_front: Node3D = null
+
+## R ou molette pendant la pose : quart de tour (dir = 1 ou -1).
+func rotate_ghost(dir: int) -> void:
+	if ghost == null or Site.FIXED.has(build_mode):
+		return
+	var base: float = ghost_rot if ghost_rot != null else ghost.rotation.y
+	ghost_rot = wrapf(roundf(base / (PI / 2)) * (PI / 2) + dir * PI / 2, -PI, PI)
+	ghost_move(ghost_pos)
+
+## Angle du fantôme : choisi au clavier, sinon vers la route voisine.
+func _ghost_angle(p: Vector3) -> float:
+	if Site.FIXED.has(build_mode):
+		return 0.0
+	if ghost_rot != null:
+		return ghost_rot
+	var fa = face_angle(p, D.half_of(build_mode))
+	return fa if fa != null else 0.0
+
 func ghost_move(p: Vector3) -> void:
 	if ghost == null:
 		return
@@ -2531,10 +2600,26 @@ func ghost_move(p: Vector3) -> void:
 	ghost_ok = can_place(ghost_pos, build_mode)
 	var gm: Material = ghost_bad_m
 	if ghost_ok:
-		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or D.DECOR.has(build_mode) or linked(ghost_pos, D.half_of(build_mode))) else ghost_warn_m
+		gm = ghost_ok_m if (D.WALLISH.has(build_mode) or D.DECOR.has(build_mode) or (linked_staff if D.STAFF_LINK.has(build_mode) else linked).call(ghost_pos, D.half_of(build_mode))) else ghost_warn_m
 	ghost.position = ghost_pos
-	var fa = null if Site.FIXED.has(build_mode) else face_angle(ghost_pos, D.half_of(build_mode))
-	ghost.rotation.y = fa if fa != null else 0.0
+	ghost.rotation.y = _ghost_angle(ghost_pos)
+	var dir := Vector3(sin(ghost.rotation.y), 0, cos(ghost.rotation.y))
+	var hh := D.half_of(build_mode) + 1
+	if D.STAFF_IN.has(build_mode):
+		if ghost_ent == null:
+			ghost_ent = Building.entry_mark(0x2f7fc8, "Employés")
+			world.add_child(ghost_ent)
+		var c := cell_of(ghost_pos - dir * hh)
+		ghost_ent.position = Vector3(c.x, U.height_at(c.x, c.z) + 0.02, c.z)
+		ghost_ent.rotation.y = ghost.rotation.y
+	# façade : là où les clients entrent et achètent (sauf décor, murailles et bâtiments sans façade)
+	if not Site.FIXED.has(build_mode) and not D.DECOR.has(build_mode) and not D.WALLISH.has(build_mode):
+		if ghost_front == null:
+			ghost_front = Building.entry_mark(0xe0a020, "Clients" if build_mode != "maison" else "Porte")
+			world.add_child(ghost_front)
+		var f := cell_of(ghost_pos + dir * hh)
+		ghost_front.position = Vector3(f.x, U.height_at(f.x, f.z) + 0.02, f.z)
+		ghost_front.rotation.y = ghost.rotation.y + PI
 	foot.position = Vector3(ghost_pos.x, 0.06, ghost_pos.z)
 	foot.material_override = gm
 	_ghost_mat(ghost, gm)
@@ -2570,6 +2655,8 @@ func try_place() -> void:
 		_clear_staff(ghost_pos, D.half_of(id))
 	var nb := Building.new(id, ghost_pos.x, ghost_pos.z)
 	nb.paid = price
+	if ghost_rot != null and not Site.FIXED.has(id):
+		nb.set_facing(ghost_rot)
 	if price == 0 and D.B[id].cost > 0:
 		Lbl.float_text(nb.pos + Vector3(0, 4, 0), "Offerte !", "g")
 	buildings.append(nb)
@@ -2632,6 +2719,9 @@ func upgrade(b) -> bool:
 	if not spend(c, "améliorations"):
 		return false
 	b.lv += 1
+	assign_jobs()
+	if b.staff_need() > 0:
+		message("%s niveau %d : il faut %d feux follets pour le faire tourner." % [b.name, b.lv, b.lv], 5)
 	if b.id == "ferme":
 		Lbl.float_text(b.pos + Vector3(0, 4, 0), "Ferme niveau %d : %d nourriture par cycle !" % [b.lv, b.farm_food()], "lvl")
 	else:

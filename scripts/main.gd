@@ -252,6 +252,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
+				if G.hud.reward_open():
+					G.hud.close_reward()
+					return
 				if G.hud.tree.visible:
 					G.hud.toggle_tree()
 					return
@@ -320,6 +323,10 @@ func _on_button(e: InputEventMouseButton) -> void:
 	var sp := e.position
 	if e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			# bâtiment en main : la molette le fait tourner
+			if G.ghost != null and not Site.FIXED.has(G.build_mode):
+				G.rotate_ghost(1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+				return
 			zoom = clampf(zoom + (3 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3), 12, 140)
 			return
 		if G.over:
@@ -809,7 +816,7 @@ func _check_grass() -> void:
 			staff_hits += 1
 		if not near:
 			if grass_hits < 5:
-				print("[autotest] hors route : %s (%s/%s) en %s" % [a.name, a.state, a.get("action") if not a.is_v else "", a.g.position])
+				print("[autotest] hors route : %s (%s/%s) en %s%s" % [a.name, a.state, a.get("action") if not a.is_v else "", a.g.position, " job=%s post=%s role=%s home=%s idle_to=%s scene=%s wait=%.1f vis=%s nav=%s près=%s" % [a.job.id if a.job != null else "-", a.post.id if a.post != null else "-", a.role(), a.home.pos if a.home != null else "-", a.idle_to, a.scene != null, a.wait, a.g.visible, [Nav.find_path(a.g.position, U.TOWN_C, Nav.STAFF), Nav.cell_pos(Nav.nearest_free(Nav.idx_of(a.g.position), Nav.STAFF)), a.home.door() if a.home != null else null], G.buildings.filter(func(b): return U.fdist(b.pos, a.g.position) < 6).map(func(b): return "%s%s" % [b.id, b.pos])] if a.is_v else ""])
 				if a.g.has_meta("nav"):
 					var nv: Dictionary = a.g.get_meta("nav")
 					print("   nav : ", nv.get("pts"), " i=", nv.get("i"), " but=", nv.get("goal"), " cible=", a.get("target"))
@@ -828,7 +835,16 @@ func _autotest(real: float) -> void:
 		for spot in [["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
 			G.start_build(spot[0])
 			_ghost_at(spot[1], spot[2])
+			# orientation à la main (R ou molette) : l'auberge est posée d'un quart de tour, et le garde
+			var turn: bool = spot[0] == "auberge"
+			var a0: float = G.ghost.rotation.y if G.ghost != null else 0.0
+			if turn:
+				G.rotate_ghost(1)
 			G.try_place()
+			if turn:
+				var ab = G.find_b("auberge")
+				var want := wrapf(roundf(a0 / (PI / 2)) * (PI / 2) + PI / 2, -PI, PI)
+				print("[autotest] orientation à la pose : auberge tournée d'un quart de tour : %s" % ["ok" if ab != null and absf(wrapf(ab.g.rotation.y - want, -PI, PI)) < 0.01 and ab.faced else "ERREUR"])
 		G.cancel_build()
 		print("[autotest] or après pose : %d (attendu %d) ; prix suivants : taverne %d, ferme %d" % [G.gold, 6000 - expected_spent(), G.cost_of("taverne"), G.cost_of("ferme")])
 		# niveaux 7 à 10 : une entrée prudente chacun, payée à part
@@ -850,7 +866,7 @@ func _autotest(real: float) -> void:
 			var h0 = hs[0]
 			var rs: Array = G.residents(h0)
 			G.demolish(h0)
-			print("[autotest] maison démolie : %d habitants, relogés %d, partis %d, encore rattachés %d : %s" % [rs.size(), rs.filter(func(v): return v.home != null and not v.gone).size(), rs.filter(func(v): return v.gone).size(), G.vills.filter(func(v): return v.home == h0).size(), "ok" if G.vills.all(func(v): return v.home != h0) else "ERREUR"])
+			print("[autotest] maison démolie en %s : %d habitants, relogés %d, partis %d, encore rattachés %d : %s" % [h0.pos, rs.size(), rs.filter(func(v): return v.home != null and not v.gone).size(), rs.filter(func(v): return v.gone).size(), G.vills.filter(func(v): return v.home == h0).size(), "ok" if G.vills.all(func(v): return v.home != h0) else "ERREUR"])
 		print("[autotest] entrées des employés : %d, reliées %d ; en défaut : %s" % [ents.size(), ents.filter(func(b): return b.entry_linked()).size(), ents.filter(func(b): return not b.entry_linked()).map(func(b): return "%s %s %s" % [b.id, b.pos, "bouchée" if not b.entry_free() else "non reliée"])])
 		var acc: Array = G.buildings.filter(func(x): return x.floor_i > 0)
 		var _near_tv: Vector3 = G.buildings.filter(func(x): return x.id == "taverne")[0].pos + Vector3(-6, 0, -11)
@@ -869,6 +885,17 @@ func _autotest(real: float) -> void:
 			var nb: int = G.vills.filter(func(v): return v.magic and v.job == cb).size()
 			var paid: int = g0 - G.gold
 			G.gold = g0
+			# un feu follet de plus par niveau : forge niveau 3 = employé + 2 d'appoint, fermée sans eux
+			var fo = G.find_b("forgeron")
+			if fo != null:
+				var gf: int = G.gold
+				G.gold = 99999
+				G.upgrade(fo)
+				G.upgrade(fo)
+				G.gold = gf
+				var hn: int = fo.helpers.filter(func(v): return G.vills.has(v)).size()
+				var shut: bool = not fo.staff_ok() and not fo.is_open()
+				print("[autotest] forge niveau %d : %d employés d'appoint (attendu 2), fermée tant qu'ils n'y sont pas : %s ; absence : « %s »" % [fo.lv, hn, "ok" if hn == 2 and shut else "ERREUR", fo.absence()])
 			print("[autotest] balayeur : niveau %d, %d balais, %d or (attendu %d) : %s" % [cb.lv, nb, paid, D.B.balayeur.cost * 10, "ok" if cb.lv == 5 and nb == 5 and paid == D.B.balayeur.cost * 10 else "ERREUR"])
 			# zone de 20 cases : une saleté juste au-delà est ignorée, une autre juste en deçà est prise
 			var old_dirt: Array = G.city.dirt

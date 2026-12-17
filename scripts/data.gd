@@ -55,7 +55,7 @@ const B := {
 	"gueule": {"name": "Gueule du dragon", "cost": 900, "hp": 380, "price": 0, "roof": "#8a3a2a", "desc": "Accès au niveau 10, l'Antre du dragon. Un crâne de dragon géant : on saute dans la gueule. Pas de remboursement. Casse-cou (saut) : 40 % moins cher, plus d'XP, +2 de satisfaction ; −8 % de réussite, interdit aux héros plus faibles que les monstres. À bâtir loin des tavernes."},
 	"arene": {"name": "Place des Bagarres", "cost": 180, "hp": 400, "price": 3, "roof": "#c89a5a", "desc": "Grande place de 5×5 cases. Les groupes rivaux viennent s'y battre (3 or d'entrée chacun) au lieu de cogner dans la rue."},
 	"camp": {"name": "Camp d'entraînement", "cost": 210, "hp": 260, "price": 6, "roof": "#a8452a", "desc": "Grand terrain de 5×5 cases. Un maître d'armes y fait taper les héros sur des mannequins (6 à la fois, 6 or la séance) : +1 expérience par séance, jusqu'au niveau 5. Au-delà, seul le donjon enseigne."},
-	"maison": {"name": "Maison des follets", "cost": 40, "hp": 140, "price": 0, "roof": "#4a7ab0", "desc": "Chaque feu follet a besoin d'un toit : 10 par maison. Un employé n'accepte qu'un poste à 10 cases au plus de sa maison (zone dorée). Reliée par une route ou une route des employés."},
+	"maison": {"name": "Maison des follets", "cost": 40, "hp": 140, "price": 0, "roof": "#4a7ab0", "desc": "Chaque feu follet a besoin d'un toit : 5 par maison. Un employé n'accepte qu'un poste à 10 cases au plus de sa maison (zone dorée). Reliée par une route ou une route des employés."},
 	"buvette": {"name": "Buvette du personnel", "cost": 105, "hp": 140, "price": 0, "roof": "#5a7a3a", "desc": "Interdit aux aventuriers. Les employés à bout y soufflent (4 à la fois) : une chope de bière locale et ils repartent requinqués. Leur poste ferme le temps de la pause."},
 	"balayeur": {"name": "Cabane du balayeur", "cost": 90, "hp": 120, "price": 0, "roof": "#6a8a4a", "desc": "Un balai enchanté, grand comme un héros, en sort tout seul et balaie chopes, os de poulet et crottin, à 20 cases au plus de sa cabane. Les héros détestent marcher dedans."},
 	"fleurs": {"name": "Parterre de fleurs", "cost": 10, "hp": 40, "price": 0, "roof": "#e0608a", "amb": 0.4, "r": 7.0, "desc": "Quelques fleurs, arrosées à la bière éventée. Les héros qui passent à côté retrouvent le sourire."},
@@ -170,7 +170,7 @@ const PUBLIC_LV_CAP := 0.5
 ## Cabane du balayeur : 5 niveaux, un balai enchanté de plus par niveau (prix : coût × niveau actuel).
 const BROOM_MAX_LV := 5
 ## zone nettoyée : rayon autour de la cabane (20 cases de 2)
-const BROOM_R := 30.0
+const BROOM_R := 21.0
 ## zone de chalandise de l'auberge : 15 cases (30 unités)
 const INN_R := 30.0
 ## file d'attente : longueur maximale, seuil d'agacement et patience (secondes)
@@ -182,7 +182,7 @@ const CAMP_MAX_LV := 5
 const CAMP_SESSIONS := 2
 ## le premier exemplaire de ces bâtiments est offert
 const FIRST_FREE := ["taverne", "ferme"]
-const START_BEER := 1000
+const START_BEER := 5
 const START_FOOD := 60
 const FOOD_CYCLE := 30.0
 ## ferme : nourriture par cycle au niveau 1, gain par niveau, niveau maximal, prix d'un agrandissement (× niveau actuel)
@@ -309,7 +309,7 @@ const TIERS := [{"m": 1, "pow": 1}, {"m": 3, "pow": 2}]
 const SHIELDS := {"bois": {"n": "bouclier en bois", "p": 8, "def": 1}, "fer": {"n": "bouclier en fer", "p": 22, "def": 2}}
 const ING_W := [1, 2]
 const ING_S := {"bois": 1, "fer": 2}
-const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "champ": {"out": 10}, "brasserie": {"inp": 10, "out": 10}, "taverne": {"inp": 40}}
+const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "champ": {"out": 10}, "brasserie": {"inp": 10, "out": 10}, "taverne": {"inp": 2000}}
 ## chopes par tonneau : la brasserie remplit un tonneau par botte d'orge, livré à la cave d'une taverne
 const KEG := 6
 ## niveaux de ville : [nom, héros en ville pour l'atteindre] ; un niveau atteint est acquis
@@ -318,11 +318,15 @@ const TOWN := [["Rien", 0], ["Hameau", 5], ["Village", 50], ["Petit bourg", 250]
 const TOWN_CLASS := 2
 const TOWN_WAVES := 3
 ## maisons des feux follets : habitants par maison, et portée (10 cases) entre la maison et le poste
-const HOUSE_CAP := 10
+## vitesse de production des ressources (récolte, transformation, brasserie ; pas les objets des ateliers ni la ferme)
+const RES_SPEED := 4.0
+const HOUSE_CAP := 5
 ## paliers de la recherche « Transporteurs » (prix doublé à chaque palier) et bâtiments producteurs qui reçoivent les leurs
 const HAUL_IDS := ["transport", "transport_2", "transport_3", "transport_4", "transport_5"]
 const PRODUCERS := ["champ", "mine", "bucheron", "mandragore", "rucher", "fonderie", "scierie", "alambic", "ciergerie", "brasserie"]
 const HOUSE_R := 20.0
+## bâtiments sans clients qu'une route des employés suffit à relier (une route des héros aussi)
+const STAFF_LINK := ["maison", "champ"]
 const CHAINS := [["champ", "brasserie", "orge"], ["fonderie", "forgeron", "ing"], ["scierie", "archerie", "plank"], ["alambic", "echoppe", "ess"], ["ciergerie", "temple", "candle"],
 	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"],
 	["brasserie", "taverne", "beer"]]
@@ -351,9 +355,9 @@ const START_GOLD := 500
 const START_TALES := 1
 const FIRST_RESEARCH := "base"
 ## durée d'une recherche : secondes par récit ordinaire et par récit peu commun dépensés, et durée minimale
-const RESEARCH_SEC := 1.0
-const RESEARCH_RARE_SEC := 1.0
-const RESEARCH_MIN := 1.0
+const RESEARCH_SEC := 3.0
+const RESEARCH_RARE_SEC := 3.0
+const RESEARCH_MIN := 3.0
 ## chaînes de classes : ouvertes par le premier débutant entré en ville
 const HERO_CHAINS := ["guerrier", "ranger", "magicien", "clerc"]
 ## récit rapporté du donjon par une classe après une victoire ("rare" : peu commun ; les classes de niveau 2 viendront plus tard)
