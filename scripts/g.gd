@@ -128,7 +128,7 @@ func reset() -> void:
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	if hud: hud.beer_seen = -1
 	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
-	ROADS = {}; NET = {}; SROADS = {}; SNET = {}; BRIDGES = {}
+	ROADS = {}; NET = {}; SROADS = {}; SNET = {}; BRIDGES = {}; RAMPS = {}
 	city = City.new()
 	Lbl.all = []
 	Fx.smokes = []
@@ -1915,7 +1915,13 @@ var SNET := {}
 ## ponts (recherche « Ponts ») : clé de la case → {"axis": 0 tablier le long de x, 1 le long de z ; "node"}.
 ## La route d'origine passe dessous (axe perpendiculaire), une autre passe dessus : pas de carrefour.
 var BRIDGES := {}
+## rampes des ponts (clé de la case → clé du pont) : les deux cases du tablier de part et d'autre de la route
+## enjambée. Le tablier fait route à lui seul : rampes et pont se suivent tout droit, une rampe se raccorde
+## aux routes voisines comme une case de route et sert de porte aux bâtiments qui la bordent.
+var RAMPS := {}
 var staff_mm: MultiMesh
+## matériau des routes des employés (aussi le pavage des cours de service, Building.entry_mark)
+var staff_mat: Material
 ## modes de test : chaque entrée des employés est reliée d'office par une route des employés (`link_entry`)
 var auto_entry := false
 var _linking := false
@@ -1952,7 +1958,8 @@ func build_roads() -> void:
 	staff_mm.mesh = box
 	staff_mm.instance_count = 9000
 	staff_mm.visible_instance_count = 0
-	_road_mmi(staff_mm, Style.road_material(true, road_mask) if Style.painted() else _dirt_mat())
+	staff_mat = Style.road_material(true, road_mask) if Style.painted() else _dirt_mat()
+	_road_mmi(staff_mm, staff_mat)
 
 ## Masque des routes : rouge = route, bleu = bâtiment (un texel par case).
 func update_road_mask() -> void:
@@ -1977,7 +1984,25 @@ func update_road_mask() -> void:
 					var c := road_mask_img.get_pixel(tx, tz)
 					c.b = 1.0
 					road_mask_img.set_pixel(tx, tz, c)
+	# cours de service : l'entrée des employés est pavée comme une route des employés, et le pavage
+	# mord sur la bordure de l'emprise jusqu'à la porte de service
+	for b in buildings:
+		if b.entry_k < 0 or not b.entry_free():
+			continue
+		var ec := Nav.cell_pos(b.entry_k)
+		_mask_or(ec, Color(1, 1, 0))
+		var dir: Vector3 = b.pos - ec
+		dir = Vector3(signf(dir.x), 0, 0) * 2 if absf(dir.x) > absf(dir.z) else Vector3(0, 0, signf(dir.z)) * 2
+		_mask_or(ec + dir, Color(0, 0.8, 0))
 	road_mask.update(road_mask_img)
+
+func _mask_or(c: Vector3, add: Color) -> void:
+	var tx := (roundi(c.x) + Nav.GH - 1) / 2
+	var tz := (roundi(c.z) + Nav.GH - 1) / 2
+	if tx < 0 or tz < 0 or tx >= Nav.GN or tz >= Nav.GN:
+		return
+	var c0 := road_mask_img.get_pixel(tx, tz)
+	road_mask_img.set_pixel(tx, tz, Color(maxf(c0.r, add.r), maxf(c0.g, add.g), maxf(c0.b, add.b)))
 
 func _road_mmi(mm: MultiMesh, mat: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
@@ -2054,7 +2079,7 @@ func add_staff_road(c: Vector3) -> void:
 	if not can_road(c):
 		return
 	var i := staff_mm.visible_instance_count
-	staff_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, 0.03, c.z)))
+	staff_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, 0.025, c.z)))
 	staff_mm.set_instance_color(i, Color(0.82, 0.86, 0.95) if not Style.painted() else Color(1, 1, 1).darkened(randf() * 0.05))
 	SROADS[rkey(c)] = {"i": i}
 	if world.has_method("clear_flora"):
@@ -2080,7 +2105,7 @@ func remove_staff_road(c: Vector3) -> void:
 				SROADS[kk].i = r.i
 				break
 	SROADS.erase(k)
-	Nav.set_staff(Nav.idx_of(c), false)
+	Nav.set_staff(Nav.idx_of(c), RAMPS.has(k))
 	staff_mm.visible_instance_count = last
 	compute_net()
 
@@ -2162,7 +2187,7 @@ func pave_main() -> void:
 	compute_net()
 
 ## cases bordant un bâtiment (côté sud d'abord, puis est, ouest, nord)
-## (un pont ne sert jamais de porte)
+## (le milieu d'un pont ne sert jamais de porte ; ses rampes, si)
 func _edge(p: Vector3, h: int) -> Array:
 	var out := []
 	var px := roundi(p.x)
@@ -2236,7 +2261,6 @@ func face_angle(p: Vector3, h: int, id := ""):
 	return 0.0 if d.z > 0 else PI
 
 func compute_net() -> void:
-	update_road_mask()
 	NET = _flood(ROADS.keys().filter(func(k): return ROADS[k].main), false)
 	# réseau des feux follets : la route, plus les routes des employés qui s'y raccordent
 	SNET = _flood(NET.keys(), true)
@@ -2251,6 +2275,7 @@ func compute_net() -> void:
 		if not was and b.connected and not D.DECOR.has(b.id):
 			Lbl.float_text(b.pos + Vector3(0, 4, 0), "Relié à la route !", "g")
 		b.draw_stock()
+	update_road_mask()
 	assign_jobs()
 	if auto_entry and not _linking:
 		for b in buildings.duplicate():
@@ -2275,7 +2300,7 @@ func _flood(seeds: Array, staff: bool) -> Dictionary:
 			continue
 		out[k] = true
 		q.append([k, -1])
-	var road := func(k: String) -> bool: return ROADS.has(k) or (staff and SROADS.has(k))
+	var road := func(k: String) -> bool: return ROADS.has(k) or (staff and SROADS.has(k)) or RAMPS.has(k)
 	while q.size():
 		var it: Array = q.pop_back()
 		var parts: PackedStringArray = it[0].split(",")
@@ -2317,7 +2342,7 @@ func bridge_why(c: Vector3) -> String:
 	# le tablier enjambe la route : ses deux rampes doivent être libres
 	var d := Vector3(0, 0, 2) if nx else Vector3(2, 0, 0)
 	for s in [c + d, c - d]:
-		if not can_road(s):
+		if not can_road(s) or RAMPS.has(rkey(s)):
 			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route)."
 	if gold < D.BRIDGE_COST:
 		return "Pas assez d'or (%d)." % D.BRIDGE_COST
@@ -2325,7 +2350,7 @@ func bridge_why(c: Vector3) -> String:
 
 func _road_at(c: Vector3) -> bool:
 	var k := rkey(c)
-	return ROADS.has(k) or SROADS.has(k) or BRIDGES.has(k)
+	return ROADS.has(k) or SROADS.has(k) or BRIDGES.has(k) or RAMPS.has(k)
 
 func add_bridge(c: Vector3) -> void:
 	var why := bridge_why(c)
@@ -2343,9 +2368,14 @@ func add_bridge(c: Vector3) -> void:
 	n.rotation.y = 0.0 if axis == 0 else PI / 2
 	world.add_child(n)
 	BRIDGES[k] = {"axis": axis, "node": n}
-	# héros et follets peuvent fouler la case (dessus ou dessous)
-	Nav.set_road(Nav.idx_of(c), true)
-	Nav.set_staff(Nav.idx_of(c), true)
+	# héros et follets peuvent fouler la case (dessus ou dessous) et les rampes
+	for q in [c] + _ramps_of(c, axis):
+		if q != c:
+			RAMPS[rkey(q)] = k
+			if world.has_method("clear_flora"):
+				world.clear_flora(q.x - 1.2, q.z - 1.2, q.x + 1.2, q.z + 1.2)
+		Nav.set_road(Nav.idx_of(q), true)
+		Nav.set_staff(Nav.idx_of(q), true)
 	Fx.sfx("build")
 	for i in 6:
 		Fx.puff(n.position + Vector3(U.rnd(-1.5, 1.5), 0.5, U.rnd(-1.5, 1.5)), "", 0xd8c8a0, 2)
@@ -2360,11 +2390,19 @@ func remove_bridge(c: Vector3, refund := true) -> void:
 	if is_instance_valid(br.node):
 		br.node.queue_free()
 	BRIDGES.erase(k)
-	Nav.set_road(Nav.idx_of(c), ROADS.has(k))
-	Nav.set_staff(Nav.idx_of(c), SROADS.has(k))
+	for q in [c] + _ramps_of(c, br.axis):
+		var qk := rkey(q)
+		RAMPS.erase(qk)
+		Nav.set_road(Nav.idx_of(q), ROADS.has(qk))
+		Nav.set_staff(Nav.idx_of(q), SROADS.has(qk))
 	if refund:
 		gold += D.BRIDGE_COST
 	compute_net()
+
+## Les deux rampes d'un pont : de part et d'autre, dans l'axe du tablier (axis 0 : le long de x).
+func _ramps_of(c: Vector3, axis: int) -> Array:
+	var d := Vector3(2, 0, 0) if axis == 0 else Vector3(0, 0, 2)
+	return [c - d, c + d]
 
 ## Pont sous la position p (null sinon).
 func bridge_at(p: Vector3):
@@ -2411,7 +2449,7 @@ func remove_road(c: Vector3) -> void:
 				ROADS[kk].i = r.i
 				break
 	ROADS.erase(k)
-	Nav.set_road(Nav.idx_of(c), false)
+	Nav.set_road(Nav.idx_of(c), RAMPS.has(k))
 	mm.visible_instance_count = last
 	compute_net()
 
@@ -2629,6 +2667,11 @@ func can_place(p: Vector3, id: String) -> bool:
 	for k in Nav.ENT:
 		var e := Nav.cell_pos(k)
 		if absf(e.x - p.x) < h and absf(e.z - p.z) < h:
+			return false
+	# ni sur un pont ni sur ses rampes
+	for k in BRIDGES.keys() + RAMPS.keys():
+		var xz: PackedStringArray = k.split(",")
+		if absf(float(xz[0]) - p.x) < h and absf(float(xz[1]) - p.z) < h:
 			return false
 	if U.fdist(p, cave.entrance) < 2.5:
 		return false

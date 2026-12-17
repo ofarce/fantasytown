@@ -796,12 +796,18 @@ float road(vec2 p) {
 	vec4 m = texture(mask, (p + 176.0) / 352.0);
 	return paved ? m.g : m.r;
 }
+// terre battue : toute route, pavée ou non (r), plus le pavage seul (g, bordure des cours de service) ;
+// la même pour les deux matériaux, sans quoi une bande d'herbe sépare une route de terre d'une route pavée
+float earth(vec2 p) {
+	vec4 m = texture(mask, (p + 176.0) / 352.0);
+	return max(m.r, m.g);
+}
 void fragment() {
 	vec2 p = wp.xz;
 	float n2 = texture(noise_t, p * 0.083 + vec2(0.37, 0.11)).r;
 	float n3 = texture(noise_t, p * 0.19 + vec2(0.7, 0.2)).r;
 	vec3 d = dirt_col * texture(dirt_t, p * 0.16).r * 1.12 * mix(0.86, 1.08, n2);
-	bool ground = road(p) > 0.58 + (n3 - 0.4) * 0.5;
+	bool ground = earth(p) > 0.58 + (n3 - 0.4) * 0.5;
 	if (paved) {
 		// pavé le plus proche, puis distance à son joint
 		vec2 q = p * K;

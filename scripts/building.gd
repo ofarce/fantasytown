@@ -52,6 +52,8 @@ var door_pos = null
 ## entrée des employés (D.STAFF_IN) : case de la grille (-1 : aucune), flèche au sol, angle de la façade
 var entry_k := -1
 var entry_node: Node3D = null
+## porte de service du modèle, au droit de l'entrée (enfant de g, hors fusion : elle suit l'entrée quand on tourne le bâtiment)
+var sdoor: Node3D = null
 var face_a := 0.0
 ## poste à pourvoir sans maison des follets libre à portée (fiche en rouge)
 var homeless := false
@@ -420,13 +422,16 @@ func draw_stock() -> void:
 			Gfx.part(pile, Gfx.box(0.36, 0.12, 0.16), 0xd8dce6, (i % 2) * 0.4 - 0.2, 0.06 + (i / 4) * 0.13, ((i / 2) % 2) * 0.2 - 0.1, {"cast": false, "em": 0x8aa0ff, "emi": 0.2})
 
 ## ----------------------------------------------------------- entrée des employés
-## Case juste derrière le bâtiment, à l'opposé de la façade ; la flèche au sol pointe vers lui.
+## Case juste derrière le bâtiment, à l'opposé de la façade : cour pavée (même pavage que les routes des
+## employés, raccordée par le masque des routes) et flèche vers la porte de service du modèle.
 func place_entry() -> void:
 	if not D.STAFF_IN.has(id):
 		return
 	var dir := Vector3(sin(face_a), 0, cos(face_a))
 	var c := G.cell_of(pos - dir * (half + 1))
 	var k := Nav.idx_of(c)
+	if sdoor == null:
+		sdoor = BMesh.service_door(g)
 	if k == entry_k:
 		return
 	if entry_k >= 0 and Nav.ENT.get(entry_k) == self:
@@ -438,22 +443,48 @@ func place_entry() -> void:
 		entry_node = _make_entry()
 	entry_node.position = Vector3(c.x, U.height_at(c.x, c.z), c.z)
 	entry_node.rotation.y = face_a
+	# la porte de service se met en face de la case (décalée d'une case pour les bâtiments de 2×2)
+	var baked := g.has_meta(Bake.META)
+	Bake.unbake(self)
+	BMesh.place_service_door(sdoor, (c - pos).rotated(Vector3.UP, -face_a).x)
+	if baked:
+		Bake.bake(self)
+	if G.world.has_method("clear_flora"):
+		G.world.clear_flora(c.x - 1.2, c.z - 1.2, c.x + 1.2, c.z + 1.2)
+	G.update_road_mask()
 
 func _make_entry() -> Node3D:
-	var n := entry_mark()
+	var n := entry_mark(0x2f7fc8, "", false)
 	G.world.add_child(n)
 	return n
 
-## Dalle d'une case et flèche peinte qui pointe vers le bâtiment (+z de la dalle) ; sert aussi au fantôme de pose.
+## Flèche peinte qui pointe vers le bâtiment (+z), sur une dalle (fantôme de pose) ou sur le pavage
+## de la cour de service (`slab` faux : une case de route des employés, plus la bordure de l'emprise).
 ## `col` : couleur de la flèche ; `label` : étiquette flottante (fantôme de pose : « Employés », « Clients »).
-static func entry_mark(col: int = 0x2f7fc8, label: String = "") -> Node3D:
+static func entry_mark(col: int = 0x2f7fc8, label: String = "", slab: bool = true) -> Node3D:
 	var n := Node3D.new()
 	var o := {"cast": false}
-	Gfx.part(n, Gfx.box(1.84, 0.06, 1.84), 0xcfc6b0, 0, 0.04, 0, o)
-	Gfx.part(n, Gfx.box(0.3, 0.05, 1.1), col, 0, 0.09, -0.15, o)
+	var y := 0.09
+	if slab:
+		Gfx.part(n, Gfx.box(1.84, 0.06, 1.84), 0xcfc6b0, 0, 0.04, 0, o)
+	else:
+		# pavage : géométrie de route des employés, dessinée par le masque (bords irréguliers communs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2, 0.08, 3.2)
+		mi.mesh = bm
+		mi.position = Vector3(0, 0.025, 0.6)
+		mi.material_override = G.staff_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+		y = 0.075
+		o["outline"] = false
+	var a := 1.0 if slab else 0.62
+	var z0 := 0.0 if slab else -0.3
+	Gfx.part(n, Gfx.box(0.3 * a, 0.04, 1.1 * a), col, 0, y, z0 - 0.15 * a, o)
 	# pointe en chevron, vers +z
 	for sd in [-1, 1]:
-		var m := Gfx.part(n, Gfx.box(0.3, 0.05, 0.8), col, sd * 0.22, 0.095, 0.5, o)
+		var m := Gfx.part(n, Gfx.box(0.3 * a, 0.04, 0.8 * a), col, sd * 0.22 * a, y + 0.005, z0 + 0.5 * a, o)
 		m.rotation.y = -sd * PI / 4
 	if label != "":
 		var l := Label3D.new()
@@ -894,6 +925,8 @@ func remove() -> void:
 	if entry_node != null:
 		entry_node.queue_free()
 		entry_node = null
+		entry_k = -1
+		G.update_road_mask()
 	hp = 0
 	var gg := g
 	var s0 := g.scale

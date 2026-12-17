@@ -49,6 +49,108 @@ static func bridge() -> Node3D:
 			P.call(n, cyl.call(0.13, 0.15, h.call(x) - 0.1, 8), 0x7a6a5a, x, (h.call(x) - 0.1) / 2, z)
 	return n
 
+## ----------------------------------------------------------- porte de service (entrée des employés)
+## Porte arrière des bâtiments de D.STAFF_IN, sur le mur du fond (-z) du corps de bâtiment : cadre, battant
+## peint en bleu (couleur des employés), auvent, lanterne à feu follet, seuil ou marches jusqu'au sol.
+## Rend un support fixe (pièce du chantier) ; la porte elle-même (`place_service_door`) glisse le long du mur
+## pour rester en face de la case d'entrée.
+static func service_door(g: Node3D) -> Node3D:
+	# corps de bâtiment : la plus grosse boîte de murs parmi les enfants directs (comme Site._grow_base)
+	var main := AABB()
+	var best := 0.0
+	for c in g.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or not (mi.mesh is BoxMesh) or not mi.visible:
+			continue
+		var bb: AABB = mi.transform * mi.get_aabb()
+		if bb.size.y < 0.9 or bb.size.x < 1.2:
+			continue
+		var v := bb.size.x * bb.size.y * bb.size.z
+		if v > best:
+			best = v
+			main = bb
+	if best == 0.0:
+		main = AABB(Vector3(-1.4, 0, -1.4), Vector3(2.8, 2, 2.8))
+	var x0 := main.position.x
+	var x1 := main.end.x
+	var zb := main.position.z
+	var yb := maxf(main.position.y, 0.0)
+	# ce qui dépasse du mur au droit de la porte (appentis, soubassement) : la porte s'y adosse
+	for c in g.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or not (mi.mesh is BoxMesh) or not mi.visible:
+			continue
+		var bb: AABB = mi.transform * mi.get_aabb()
+		if bb.size.y >= 1.2 and bb.position.y < yb + 0.3 and bb.position.z < zb and bb.end.z > zb - 0.6 and bb.position.x < (x0 + x1) / 2 + 0.6 and bb.end.x > (x0 + x1) / 2 - 0.6:
+			zb = bb.position.z
+	var holder := Node3D.new()
+	holder.name = "porte_service"
+	g.add_child(holder)
+	var sd := Node3D.new()
+	holder.add_child(sd)
+	sd.set_meta("wall", [x0, x1, zb])
+	sd.rotation.y = PI
+	var P := Gfx.part
+	var beam := 0x5a3720
+	var o := {"outline": false, "cast": false}
+	# marches de pierre jusqu'au sol, ou simple seuil
+	var n := ceili(yb / 0.2 - 0.25)
+	for i in n:
+		var h := yb * float(n - i) / n
+		P.call(sd, Gfx.box(1.05, h, 0.32), 0xb9b2a4 if i % 2 == 0 else 0xa9a294, 0, h / 2, 0.14 + 0.3 * i)
+	P.call(sd, Gfx.box(1.1, 0.08, 0.36), 0xc3bcae, 0, yb + 0.03, 0.17)
+	# cadre et battant bleu à planches, barre en Z, poignée
+	P.call(sd, Gfx.box(0.94, 1.38, 0.08), beam, 0, yb + 0.69, 0.02)
+	P.call(sd, Gfx.box(0.76, 1.24, 0.1), 0x3f6c96, 0, yb + 0.64, 0.05)
+	for px in [-0.19, 0.0, 0.19]:
+		P.call(sd, Gfx.box(0.025, 1.18, 0.02), 0x24405e, px, yb + 0.64, 0.105, o)
+	for py in [0.28, 1.0]:
+		P.call(sd, Gfx.box(0.66, 0.08, 0.03), 0x2c4e72, 0, yb + py, 0.11, o)
+	var zz: MeshInstance3D = P.call(sd, Gfx.box(0.07, 0.84, 0.03), 0x2c4e72, 0, yb + 0.64, 0.11, o)
+	zz.rotation.z = -0.72
+	P.call(sd, Gfx.sph(0.045, 6), 0xffd447, 0.27, yb + 0.62, 0.13, {"outline": false})
+	# petit auvent de planches
+	var aw: MeshInstance3D = P.call(sd, Gfx.box(1.16, 0.06, 0.5), 0x7a5030, 0, yb + 1.5, 0.24)
+	aw.rotation.x = 0.38
+	for sx in [-0.5, 0.5]:
+		var st: MeshInstance3D = P.call(sd, Gfx.box(0.06, 0.06, 0.42), beam, sx, yb + 1.33, 0.2, o)
+		st.rotation.x = -0.75
+	# lanterne à feu follet bleu (les employés sont des feux follets)
+	P.call(sd, Gfx.box(0.04, 0.04, 0.26), 0x2e2e34, -0.64, yb + 1.22, 0.13, o)
+	P.call(sd, Gfx.sph(0.085, 8), 0, -0.64, yb + 1.08, 0.25, {"mat": Gfx.glow(Color(0.7, 1.5, 2.8)), "cast": false})
+	P.call(sd, Gfx.cone(0.11, 0.1, 6), 0x2e2e34, -0.64, yb + 1.2, 0.25, o)
+	# caisse de livraison au pied de la porte (de plain-pied seulement)
+	if n == 0:
+		P.call(sd, Gfx.box(0.4, 0.36, 0.4), 0x9a6a3a, 0.78, 0.18, 0.3)
+		P.call(sd, Gfx.box(0.42, 0.05, 0.42), 0x6e4a26, 0.78, 0.37, 0.3, o)
+	return holder
+
+## Fait glisser la porte de service le long du mur du fond, en face de la case d'entrée (abscisse locale x).
+static func place_service_door(holder: Node3D, x: float) -> void:
+	if holder == null or holder.get_child_count() == 0:
+		return
+	var sd: Node3D = holder.get_child(0)
+	var w: Array = sd.get_meta("wall")
+	var lo: float = w[0] + 0.75
+	var hi: float = w[1] - 0.75
+	sd.position = Vector3(clampf(x, lo, hi) if lo < hi else (w[0] + w[1]) / 2, 0, w[2] - 0.01)
+	# petits accessoires (buissons, caisses, bûches) posés devant la porte ou sur les marches : on les cache
+	var g: Node3D = holder.get_parent()
+	var keep := AABB(Vector3(sd.position.x - 0.65, -0.1, w[2] - 1.1), Vector3(1.3, 1.6, 1.15))
+	for c in holder.get_meta("hid", []):
+		if is_instance_valid(c):
+			c.visible = true
+	var hid := []
+	for c in g.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or not mi.visible or mi == holder:
+			continue
+		var bb: AABB = mi.transform * mi.get_aabb()
+		if bb.get_longest_axis_size() < 0.9 and bb.intersects(keep):
+			mi.visible = false
+			hid.append(mi)
+	holder.set_meta("hid", hid)
+
 static func make(id: String) -> Node3D:
 	var n := Node3D.new()
 	var beam := 0x5a3720

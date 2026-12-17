@@ -28,7 +28,8 @@ void vertex() {
 		// sous un bâtiment : plus d'herbe ; tout autour et le long des chemins : herbe couchée, piétinée
 		float b = smoothstep(0.08, 0.62, m.b);
 		crush = max(b, smoothstep(0.15, 0.7, m.r) * 0.55);
-		if (m.b > 0.62) {
+		// sous un bâtiment ou au cœur d'une route (blés sauvages, hautes herbes) : plus rien
+		if (m.b > 0.62 || m.r > 0.72) {
 			VERTEX = vec3(0.0);
 		}
 		VERTEX.y *= 1.0 - crush * 0.75;

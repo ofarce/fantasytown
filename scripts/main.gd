@@ -764,6 +764,37 @@ func _test_research() -> void:
 ## (rangée de route, colonne et côté de la grotte), puis cherche autour si le terrain le refuse.
 ## Entrepôt : relais pour la pose (fonderie hors de portée de la mine, mais toutes deux dans sa zone),
 ## surplus déposé quand aucune fonderie n'a de place, retrait par l'atelier.
+## Pont : le tablier fait route. Pont posé sur la route principale, une route mène à une rampe, un comptoir
+## borde l'autre rampe (sans route dessus) : il est relié, sa porte est la rampe ; pont retiré : il ne l'est plus.
+func _test_bridge() -> void:
+	G.gold += 500
+	var spot = null
+	var x := -U.TOWN_R + 9
+	while x < U.RX - 6 and spot == null:
+		var c := Vector3(x, 0, U.RZ)
+		var side := Vector3(x - 2, 0, U.RZ - 2)
+		var bp := Vector3(x + 1, 0, U.RZ + 5)
+		if G.can_bridge(c) and G.can_road(side) and G.can_place(bp, "comptoir") and not G.ROADS.has(G.rkey(Vector3(x - 2, 0, U.RZ - 4))):
+			spot = [c, side, bp]
+		x += 2
+	if spot == null:
+		print("[autotest] pont : ERREUR, aucun emplacement d'essai")
+		return
+	G.add_bridge(spot[0])
+	G.add_road(spot[1])
+	var b := Building.new("comptoir", spot[2].x, spot[2].z)
+	G.buildings.append(b)
+	b.build_k = 1.0
+	G.compute_net()
+	var ramp: Vector3 = spot[0] + Vector3(0, 0, 2)
+	var on: bool = b.connected and b.door_pos != null and G.rkey(b.door_pos) == G.rkey(ramp)
+	var no_place: bool = not G.can_place(ramp, "fleurs")
+	G.remove_bridge(spot[0])
+	var off: bool = not b.connected
+	b.remove()
+	G.remove_road(spot[1])
+	print("[autotest] pont : le tablier relie un bâtiment par sa rampe %s, rampe inconstructible %s, pont retiré : délié %s" % ["ok" if on else "ERREUR (relié %s, porte %s)" % [b.connected, b.door_pos], "ok" if no_place else "ERREUR", "ok" if off else "ERREUR"])
+
 func _test_depot() -> void:
 	var mine = G.find_b("mine")
 	var v = G.vills.filter(func(x): return not x.magic)[0] if G.vills.size() else null
@@ -1030,6 +1061,7 @@ func _autotest(real: float) -> void:
 					far_ok = false
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
 		_test_depot()
+		_test_bridge()
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)
@@ -1090,6 +1122,8 @@ func _autotest(real: float) -> void:
 				G.set_focus(G.find_b(arg.substr(8)))
 			if arg == "--catalogue":
 				BLook.catalogue(Vector3.ZERO)
+			if arg == "--portes":
+				Site.portes()
 			if arg.begins_with("--etages="):
 				Site.planche(arg.substr(9))
 			if arg.begins_with("--planche="):
@@ -1113,6 +1147,8 @@ func _autotest(real: float) -> void:
 				_stage_levels(int(arg.get_slice("=", 1)))
 			if arg == "--camp":
 				_stage_camp()
+			if arg == "--raccords":
+				_stage_raccords()
 			if arg.begins_with("--flane"):
 				_stage_stroll(arg.get_slice("=", 1) if arg.contains("=") else "lac")
 			if arg == "--balai":
@@ -1489,6 +1525,56 @@ func _stage_broom() -> void:
 	print("[autotest] --balai : %s en %s, %d saletés posées" % [bv.name, bv.g.position, G.city.dirt.size() - n0])
 
 ## Capture de contrôle (« --camp ») : un débutant de chaque classe à l'entraînement, caméra sur le camp.
+## Capture de contrôle (« --raccords ») : sur un terrain libre au bord de la route principale, une allée de
+## terre bordée de quatre bâtiments qui reçoivent une matière première, chacun avec son entrée des employés
+## reliée par une route des employés (raccords terre / pavé, entrée / route, routes côte à côte, bout à bout).
+func _stage_raccords() -> void:
+	var s := 1.0 if U.CAVE_POS.z < U.RZ else -1.0
+	var X := floorf(float(U.RX - 30) / 2) * 2 + 1
+	# place nette : plus aucun bâtiment ni route (route principale exceptée)
+	for b in G.buildings.duplicate():
+		b.remove()
+	for v in G.vills.duplicate():
+		v.g.visible = false
+	for k in G.ROADS.keys() + G.SROADS.keys():
+		var xz: PackedStringArray = k.split(",")
+		var c := Vector3(float(xz[0]), 0, float(xz[1]))
+		if G.SROADS.has(k):
+			G.remove_staff_road(c)
+		elif not G.ROADS[k].main:
+			G.remove_road(c)
+	var put := func(id: String, x: float, z: float, a: float):
+		var p := G.snap(Vector3(x, 0, z), id)
+		var nb := Building.new(id, p.x, p.z)
+		nb.set_facing(a)
+		G.buildings.append(nb)
+		return nb
+	# allée des héros perpendiculaire à la route principale
+	for i in range(1, 11):
+		G.place_road(Vector3(X, 0, U.RZ + s * 2 * i), false)
+	G.compute_net()
+	put.call("forgeron", X - 3, U.RZ + s * 6, PI / 2)
+	put.call("fonderie", X - 3, U.RZ + s * 14, PI / 2)
+	put.call("taverne", X + 4, U.RZ + s * 6, -PI / 2)
+	put.call("brasserie", X + 3, U.RZ + s * 14, -PI / 2)
+	G.compute_net()
+	for b in G.buildings:
+		if absf(b.pos.x - X) < 12 and absf(b.pos.z - U.RZ - s * 10) < 12:
+			G.link_entry(b)
+	for b in G.buildings:
+		if absf(b.pos.x - X) < 12 and absf(b.pos.z - U.RZ - s * 10) < 12:
+			print("[autotest] --raccords : %s en %s, relié %s, entrée reliée %s" % [b.id, b.pos, b.connected, b.entry_linked()])
+	# route des employés dans le prolongement de l'allée (bout à bout), puis le long de l'allée (côte à côte)
+	for i in range(11, 14):
+		G.add_staff_road(Vector3(X, 0, U.RZ + s * 2 * i))
+	for i in range(8, 14):
+		G.add_staff_road(Vector3(X + 2, 0, U.RZ + s * 2 * i))
+	print("[autotest] --raccords : allée en x = %d, de z = %d à %d" % [X, U.RZ + s * 2, U.RZ + s * 20])
+	# --niveau=N : étages ajoutés une fois les chantiers finis (porte de service comprise)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--niveau="):
+			G.later(7.0, func(): _stage_levels(int(arg.get_slice("=", 1))))
+
 func _stage_camp() -> void:
 	var cp = G.find_b("camp")
 	if cp == null:

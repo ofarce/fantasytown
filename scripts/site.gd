@@ -489,6 +489,25 @@ static func _box(n: Node, inv: Transform3D, acc):
 
 ## Planche de contrôle des étages (« --etages=auberge,taverne » ou « --etages=tous ») :
 ## chaque bâtiment aux niveaux 1, 3 et 5, côte à côte.
+## Planche des portes de service (« --portes ») : les bâtiments qui ont une entrée des employés, vus de dos,
+## porte en face de la case d'entrée (centrée pour un 3×3, décalée d'une case pour un 2×2).
+static func portes() -> void:
+	for c in G.world.get_children():
+		if c is Node3D and not (c is Light3D):
+			c.visible = false
+	Lbl.layer.visible = false
+	Gfx.part(G.world, Gfx.box(160, 0.1, 160), Color("#56802e"), 0, -0.05, 0, {"tex": "grass"})
+	var ids: Array = D.STAFF_IN
+	for i in ids.size():
+		var g := BMesh.make(ids[i])
+		Style.dress_building(g, float(D.HALF.get(ids[i], 2)))
+		g.position = Vector3((i % 5 - 2) * 7.5, 0, (i / 5) * 8.0 - 4.0)
+		g.rotation.y = PI
+		G.world.add_child(g)
+		var h: int = D.half_of(ids[i])
+		BMesh.place_service_door(BMesh.service_door(g), 1.0 if h % 2 == 0 else 0.0)
+	print("[portes] ", ids)
+
 static func planche(spec: String) -> void:
 	for c in G.world.get_children():
 		if c is Node3D and not (c is Light3D):
