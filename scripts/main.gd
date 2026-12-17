@@ -76,6 +76,11 @@ func _ready() -> void:
 			shot_cam = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	MapGen.gen(_map_seed())
 	cam_target = U.TOWN_C.lerp(U.CAVE_POS, 0.5)
+	# modes de test et captures : rendu complet, quel que soit le réglage du joueur
+	var shot := false
+	for a in OS.get_cmdline_user_args():
+		shot = shot or a.begins_with("--shot")
+	Quality.load_saved(autotest or uitest or progtest or perf or shot)
 	_setup_render()
 	Registre.init_fonts()
 	var world := World.new()
@@ -105,6 +110,9 @@ func _ready() -> void:
 		hud.start_screen.visible = false
 		G.started = true
 		G.muted = true
+	elif not uitest and not OS.get_cmdline_user_args().any(func(a): return a.begins_with("--shot")):
+		# pas d'écran d'accueil : la partie commence aussitôt, taverne en main
+		hud.call_deferred("_on_go")
 
 ## Graine de la carte : --seed=N, sinon celle demandée par « Autre carte », sinon au hasard.
 ## Les modes de test gardent la carte classique (graine 0) pour que leurs emplacements restent valables.
@@ -166,6 +174,7 @@ func _setup_render() -> void:
 	G.camera = cam
 	_place_cam()
 	Style.setup(env, sun, self)
+	Quality.capture(self, env, sun)
 
 func _place_cam() -> void:
 	cam.size = zoom
@@ -258,15 +267,27 @@ func _unhandled_input(e: InputEvent) -> void:
 				if G.hud.tree.visible:
 					G.hud.toggle_tree()
 					return
-				G.cancel_build()
-				G.clear_sel()
-				G.set_focus(null)
+				if G.hud.rank_panel.visible:
+					G.hud.rank_panel.visible = false
+					return
+				# d'abord annuler ce qui est en cours (pose, sélection, héros suivi), sinon pause
+				if G.build_mode != "" or G.selected.size() or G.focus != null:
+					G.cancel_build()
+					G.clear_sel()
+					G.set_focus(null)
+					return
+				if G.started:
+					_toggle_pause()
+			KEY_G:
+				Quality.cycle()
+				G.hud.render_quality()
+				G.message("Qualité graphique : %s." % Quality.NAMES[Quality.level], 2)
 			KEY_M:
 				G.muted = not G.muted
 				Fx.set_music(not G.muted and G.started)
 				G.message("Son coupé." if G.muted else "Son rétabli.", 2)
 			KEY_P:
-				G.hud.set_speed(0 if G.speed else 1)
+				_toggle_pause()
 			KEY_F1:
 				G.spawn_adventurer(1)
 			KEY_F2:
@@ -286,6 +307,17 @@ func _unhandled_input(e: InputEvent) -> void:
 		_on_motion(e)
 	elif e is InputEventMouseButton:
 		_on_button(e)
+
+## Pause (Échap, P) : la vitesse d'avant revient à la reprise.
+var _speed_before := 1
+func _toggle_pause() -> void:
+	if G.speed:
+		_speed_before = G.speed
+		G.hud.set_speed(0)
+		G.message("Pause. Échap pour reprendre.", 2)
+	else:
+		G.hud.set_speed(_speed_before if _speed_before > 0 else 1)
+		G.message("Reprise.", 1.5)
 
 func _on_motion(e: InputEventMouseMotion) -> void:
 	var sp := e.position
@@ -383,6 +415,7 @@ func _on_button(e: InputEventMouseButton) -> void:
 				gd.sel(true)
 				G.set_focus(null)
 			else:
+				G.hud.rank_panel.visible = false
 				var who = pick_at(sp, G.advs + G.vills)
 				if who == null:
 					var p = ground_at(sp)
@@ -390,6 +423,9 @@ func _on_button(e: InputEventMouseButton) -> void:
 						who = Nav.OCC.get(Nav.idx_of(p))
 						if who != null and D.WALLISH.has(who.id):
 							who = null
+						# la grotte : rang du donjon
+						if who == null and (U.fdist(p, U.CAVE_POS) < 9 or U.fdist(p, G.cave.entrance) < 4):
+							G.hud.show_rank(sp)
 				G.set_focus(who)
 		drag = null
 
@@ -486,13 +522,14 @@ var grass_hits := 0
 const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2],
 	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
 	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 28, 6]]
-const PROG_RESEARCH := ["base", "ferme", "guerrier", "ranger", "mine", "bucheron", "magicien", "clerc", "auberge", "poste"]
+const PROG_RESEARCH := ["ferme", "guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
+	"magicien", "mandragore", "alambic", "echoppe", "clerc", "rucher", "ciergerie", "temple", "auberge", "poste"]
 ## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
 const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 16, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
 	["puits", -50, -2], ["balayeur", 20, -2], ["arene", -43, 9], ["crypte", 29, -23], ["fontaine", -8, 6], ["camp", -55, 9],
 	["ogres", -50, 6], ["kiosque", -14, 6], ["faille", 39, -23], ["statue", 1, 5]]
-const PROG_LATE_RESEARCH := ["comptoir", "rats", "fripier", "guilde", "ecurie", "puits", "proprete", "arene", "crypte",
-	"embellir", "camp", "arsenal", "ogres", "faille", "agrandir"]
+const PROG_LATE_RESEARCH := ["comptoir", "rats", "fripier", "guilde", "ecurie", "clocher", "puits", "proprete", "arene", "crypte",
+	"fleurs", "lampion", "fontaine", "kiosque", "statue", "camp", "arsenal", "ogres", "faille", "agrandir"]
 
 func _progtest() -> void:
 	G.speed = 12
@@ -669,24 +706,23 @@ func _prog_summary() -> void:
 ## Vérifie l'arbre de recherche : verrous, prix croissants, déblocages.
 func _test_research() -> void:
 	var ck := func(n: String, ok: bool): print("[autotest] recherche, %s : %s" % [n, "ok" if ok else "ERREUR"])
-	ck.call("rien à bâtir au départ", D.B_ORDER.all(func(b): return not G.bld_known(b)) and G.bld_known("route") and G.bld_known("demolir"))
-	G.start_build("taverne")
-	ck.call("taverne refusée", G.build_mode == "")
+	ck.call("au départ : première tournée et ses bâtiments, 3 récits", G.has_research("base") and G.tales == D.START_TALES and ["taverne", "champ", "brasserie", "maison"].all(G.bld_known) and not G.bld_known("ferme"))
 	ck.call("guerrier verrouillé", not G.can_research("guerrier"))
-	ck.call("base pour 1 récit", G.tales == 1 and G.do_research("base", true) and G.tales == 0)
-	ck.call("base débloque", ["taverne", "champ", "brasserie"].all(G.bld_known) and not G.bld_known("ferme"))
 	G.tales = 999
 	ck.call("guerrier attend un héros", not G.do_research("guerrier", true))
 	G.first_hero = true
 	ck.call("guerrier attend un village", not G.can_research("guerrier") and G.research_lock("guerrier").contains("Village"))
 	G.town_lv = D.TOWN_CLASS
 	ck.call("magicien après guerrier et ranger", not G.can_research("magicien"))
-	ck.call("guerrier : fonderie et forge, pas la mine", G.do_research("guerrier", true) and G.bld_known("forgeron") and G.bld_known("fonderie") and not G.bld_known("mine"))
+	ck.call("guerrier : ouvre la fonderie sans la bâtir", G.do_research("guerrier", true) and not G.bld_known("fonderie") and G.can_research("fonderie") and not G.can_research("forgeron"))
+	ck.call("fonderie puis forge", G.do_research("fonderie", true) and G.bld_known("fonderie") and G.do_research("forgeron", true) and G.bld_known("forgeron") and not G.bld_known("mine"))
 	ck.call("mine refusée sans récit peu commun", G.rare == 0 and not G.do_research("mine", true))
 	G.rare = 2
 	ck.call("mine pour 2 peu communs", G.do_research("mine", true) and G.bld_known("mine") and G.rare == 0)
 	G.do_research("ranger", true)
-	ck.call("bûcheron après ranger", G.bld_known("archerie") and not G.bld_known("bucheron"))
+	G.do_research("scierie", true)
+	G.do_research("archerie", true)
+	ck.call("bûcheron après l'archerie", G.bld_known("archerie") and not G.bld_known("bucheron"))
 	G.rare = 0
 	ck.call("donjon : 10 peu communs", G.research_rare("rats") == 10 and not G.do_research("rats", true))
 	G.tales = 0
@@ -917,7 +953,7 @@ func _autotest(real: float) -> void:
 		var hs := G.buildings.filter(func(b): return b.id == "maison")
 		var fol := G.vills.filter(func(v): return not v.magic and not v.gone)
 		var off := fol.filter(func(v): return v.job != null and v.home != null and U.fdist(v.home.pos, v.job.pos) > D.HOUSE_R)
-		var full := hs.filter(func(h): return G.residents(h).size() > D.HOUSE_CAP)
+		var full := hs.filter(func(h): return G.residents(h).size() > h.house_cap())
 		print("[autotest] maisons : %d, follets logés %d / %d, postes hors de portée %d, maisons surpeuplées %d : %s" % [hs.size(), fol.filter(func(v): return v.home != null).size(), fol.size(), off.size(), full.size(), "ok" if off.is_empty() and full.is_empty() and fol.all(func(v): return v.home != null) else "ERREUR"])
 		if hs.size():
 			var h0 = hs[0]
@@ -1019,7 +1055,9 @@ func _autotest(real: float) -> void:
 				G.hud.toggle_overview()
 			if arg.begins_with("--tree="):
 				if OS.get_cmdline_user_args().has("--treestart"):
-					G.research = {"base": true, "guerrier": true, "ferme": true, "comptoir": true, "poste": true}
+					G.research = D.START_RESEARCH.duplicate()
+					for r in ["guerrier", "fonderie", "forgeron", "ferme", "comptoir", "poste"]:
+						G.research[r] = true
 					G.unlocked = {"ranger": false, "guerrier": true, "magicien": false, "clerc": false}
 					G.tales = 43
 					G.rare = 3
@@ -1346,11 +1384,7 @@ func _uitest(real: float) -> void:
 	test_t += real
 	var steps := [
 		func(): _click(_btn_center(G.hud.start_screen.find_children("*", "Button", true, false)[0])),
-		func(): print("[uitest] arbre ouvert=%s, onglets=%d" % [G.hud.tree.visible, G.hud.tab_btns.filter(func(b): return b.visible).size()]),
-		func(): _click(_btn_center(G.hud.tree_nodes.base.btn)),
-		func():
-			print("[uitest] recherche en cours : %s" % ("ok" if G.studying("heros") == "base" and G.hud.study_chips.heros.p.visible and not G.research.has("base") else "ERREUR"))
-			G.studies.heros.t = G.studies.heros.len,
+		func(): print("[uitest] départ, taverne en main : %s" % ("ok" if G.build_mode == "taverne" and not G.hud.tree.visible and G.has_research("base") else "ERREUR")),
 		func(): _click(cam.unproject_position(Vector3(-20, 0, 6))),
 		func():
 			G.gold = 1000
@@ -1381,20 +1415,14 @@ func _uitest(real: float) -> void:
 			cam_target = Vector3(-10, 0, 6)
 			zoom = 30,
 		func():
-			# doléance : un clic montre le lieu, L replie le registre
+			# doléance (registre de l'écran TAB) : un clic ferme l'écran et montre le lieu
 			G.spawn_adventurer(1)
 			G.advs[0].gripe("taverne_pleine", G.buildings[1])
+			G.hud.toggle_overview()
 			G.hud.render_hud(),
 		func(): _click(_btn_center(G.hud.book_rows[0].b)),
 		func():
-			print("[uitest] doléance, le clic montre le bâtiment : %s" % ("ok" if G.focus == G.buildings[1] and U.fdist(cam_target, G.buildings[1].pos) < 0.1 else "ERREUR"))
-			var e := InputEventKey.new()
-			e.physical_keycode = KEY_L
-			e.pressed = true
-			Input.parse_input_event(e),
-		func():
-			print("[uitest] doléance, L replie le registre : %s" % ("ok" if not G.hud.book_body.visible else "ERREUR"))
-			G.hud.toggle_book(),
+			print("[uitest] doléance, le clic montre le bâtiment : %s" % ("ok" if G.focus == G.buildings[1] and U.fdist(cam_target, G.buildings[1].pos) < 0.1 and not G.hud.ov.visible else "ERREUR")),
 		func():
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--uishot="):

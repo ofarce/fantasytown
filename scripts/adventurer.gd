@@ -492,6 +492,9 @@ func _stagger(dt: float) -> void:
 	for v in G.vills:
 		if v.magic or v.gone or not v.g.visible or v.bump_cd > G.city.clock or U.fdist(v.g.position, g.position) > 1.1:
 			continue
+		# sous un pont, le follet ne croise pas l'ivrogne qui passe dessus
+		if G.bridge_at(v.g.position) != null and absf(v.g.position.y - g.position.y) > 0.5:
+			continue
 		if randf() > D.BUMP_RATE * 0.5:
 			return
 		v.bump_cd = G.city.clock + D.BUMP_CD
@@ -812,9 +815,9 @@ func arrive() -> void:
 				G.anim(0.35, func(k: float): gg.position = p0.lerp(p1, k), func(): U.face(gg, st.look), gg)
 				if tb.id == "taverne" and exploit != "":
 					_tell_exploit(tb)
-			elif tb.id == "auberge":
+			elif tb.id == "auberge" or tb.id == "bains":
 				g.visible = false
-				wait = 8.0
+				wait = 8.0 if tb.id == "auberge" else 6.0
 			else:
 				# on entre : personne ne consomme debout sur la route
 				var b0 = tb
@@ -832,7 +835,7 @@ func arrive() -> void:
 				wait = 22.0
 				say(U.pick(["Cherche compagnons, pas trop bavards.", "Héros cherche groupe. Sait porter les sacs.", "Je m'inscris ! Pour la gloire (et le butin)."]), 3)
 				return
-			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "forgeron": "Je veux %s." % D.WEAPONS[aff].want, "archerie": "Je veux %s." % D.WEAPONS[aff].want, "echoppe": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…", "camp": "Montrez-moi par quel bout on tient ce truc !", "fripier": "Un pantalon, vite ! N'importe lequel !"}
+			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "forgeron": "Je veux %s." % D.WEAPONS[aff].want, "archerie": "Je veux %s." % D.WEAPONS[aff].want, "echoppe": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…", "bains": U.pick(["Ahhh, l'eau chaude…", "Je ne ressors plus.", "Quelqu'un a vu mon savon ?"]), "camp": "Montrez-moi par quel bout on tient ce truc !", "fripier": "Un pantalon, vite ! N'importe lequel !"}
 			if lead() or (D.SHOPS.has(tb.id) and shop_list(tb.id, tb.out).size()):
 				say(L.get(tb.id, "…"), 5.0 if tb.id == "auberge" else 3.0)
 		"queue":
@@ -1017,6 +1020,10 @@ func finish_service() -> void:
 			thirst += 20
 			if not gain_xp(2):
 				say(U.pick(["Le mannequin a perdu. Je crois.", "Je sens que je progresse !", "J'ai des ampoules partout. C'est bon signe ?", "Encore une séance et je descends !"]), 3, "win")
+	elif b.id == "bains" and pay(D.B.bains.price):
+		fatigue = maxf(0, fatigue - D.BATH_REST)
+		mood(5, "bains")
+		say(U.pick(["Je suis tout fripé, mais reposé !", "Neuf comme un slime !", "Ça détend les épaules."]), 2.5, "win")
 	elif b.id == "auberge" and fatigue > 30 and pay(D.B.auberge.price):
 		fatigue = 0
 		mood(8, "auberge")
@@ -1095,6 +1102,12 @@ func decide(fin: bool = true) -> void:
 				"temple": "Le temple manque de bâtons ! Il faut un rucher, une ciergerie et des employés pour livrer.",
 				"echoppe": "L'échoppe manque de baguettes ! Il faut un jardin de mandragores, un alambic et des employés pour livrer.",
 				"forgeron": "La forge manque d'armes ! Il faut une mine, une fonderie et des employés pour livrer."}[my], 6)
+	# fourbu : un bain d'abord, s'il y a des thermes avec de la place
+	if fatigue > D.BATH_TIRED and line_cd <= 0 and purse >= D.B.bains.price:
+		var bath = G.room_b("bains", 1, g.position)
+		if bath != null and (fatigue > 70 or randf() < 0.6):
+			service(bath)
+			return
 	if fatigue > 70:
 		var inn = G.room_b("auberge", 1, g.position)
 		if inn != null and purse >= D.B.auberge.price:
@@ -1360,7 +1373,7 @@ func status_text() -> String:
 			return "Discute"
 		if outing != "":
 			return "Flâne au bord du lac" if outing == "lac" else "Se prélasse dans l'herbe"
-		return {"taverne": "Attablé en terrasse", "auberge": "Dort à l'auberge", "camp": "S'entraîne au camp", "guilde": "Cherche un groupe à la guilde"}.get(tb.id if tb != null else "", "Consomme") if tb != null else "Patiente devant l'entrée"
+		return {"taverne": "Attablé en terrasse", "auberge": "Dort à l'auberge", "bains": "Se délasse aux bains", "camp": "S'entraîne au camp", "guilde": "Cherche un groupe à la guilde"}.get(tb.id if tb != null else "", "Consomme") if tb != null else "Patiente devant l'entrée"
 	if state == "queue":
 		return "Fait la queue : %s" % tb.d.name
 	return {"brawl": "Bagarre de rue !", "dazed": "Assommé", "dungeon": "Au combat, niveau %d" % (floor_i() + 1), "dungeonWait": "Au combat en groupe, niveau %d" % (floor_i() + 1), "fight": "Défend la ville !", "cell": "Dégrise au poste de garde"}.get(state, ("Attend sa compagnie" + (" à table" if hold and seat >= 0 else "")) if party != null else "Hésite")

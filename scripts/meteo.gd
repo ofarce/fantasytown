@@ -448,7 +448,7 @@ static func _ramp(cols: Array) -> GradientTexture1D:
 ## pick (couleur tirée au hasard), shadow.
 static func _emit(o: Dictionary) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = o.n
+	p.amount = Quality.particles(o.n)
 	p.lifetime = o.life
 	p.preprocess = o.get("pre", o.life)
 	p.local_coords = false

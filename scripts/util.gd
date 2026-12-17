@@ -242,6 +242,17 @@ static func on_deposit(p: Vector3, h: float) -> bool:
 	return false
 
 ## Un gisement de la sorte k touche-t-il presque le carré centré en p (écart au plus reach) ?
+## Un lac à moins de `reach` du bord du carré centré en p de demi-côté h ? (bains)
+static func near_water(p: Vector3, h: float, reach: float) -> bool:
+	var n := ceili(h)
+	for j in range(-n, n + 1):
+		for i in range(-n, n + 1):
+			if absi(i) != n and absi(j) != n:
+				continue
+			if lake_sd(p.x + i * h / n, p.z + j * h / n) < reach:
+				return true
+	return false
+
 static func near_deposit(p: Vector3, h: float, k: String, reach: float = 4.0) -> bool:
 	for g in DEPOSITS:
 		if g.k != k:

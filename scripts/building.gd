@@ -32,6 +32,12 @@ var _pile := -1
 var is_v := false
 ## aventuriers attablés / logés / en route (taverne, auberge)
 var guests: Array = []
+## bains : habitants venus tremper les pieds (les héros sont dans guests)
+var resting: Array = []
+
+## Habitants en pause ici : la buvette les compte dans guests, les bains à part.
+func break_list() -> Array:
+	return guests if id == "buvette" else resting
 ## guilde : [aventurier, temps d'attente]
 var queue: Array = []
 var fights := 0
@@ -223,6 +229,8 @@ func up_cost() -> int:
 		return farm_up_cost()
 	if id == "balayeur":
 		return int(d.cost) * lv if lv < D.BROOM_MAX_LV else 0
+	if id == "maison":
+		return int(d.cost) * lv if lv < D.HOUSE_MAX_LV else 0
 	if not D.PUBLIC.has(id) or lv >= D.PUBLIC_MAX_LV:
 		return 0
 	return int(d.cost) * lv
@@ -235,11 +243,19 @@ func cap_text() -> String:
 		return "%d stalles" % stable_slots()
 	if id == "balayeur":
 		return "%d balai%s enchanté%s" % [lv, "s" if lv > 1 else "", "s" if lv > 1 else ""]
+	if id == "maison":
+		return "%d lits" % house_cap()
 	return "%d places" % room()
+
+## Maison des follets : D.HOUSE_CAP lits par niveau.
+func house_cap() -> int:
+	return D.HOUSE_CAP * lv
 
 func max_lv() -> int:
 	if id == "balayeur":
 		return D.BROOM_MAX_LV
+	if id == "maison":
+		return D.HOUSE_MAX_LV
 	return D.FARM_MAX_LV if id == "ferme" else (D.PUBLIC_MAX_LV if D.PUBLIC.has(id) else 1)
 
 func has_room(n: int = 1) -> bool:
@@ -296,7 +312,7 @@ func absence() -> String:
 		match worker.state:
 			"toWork": return "l'employé arrive au travail"
 			"exit", "pick", "drop": return "l'employé est parti livrer"
-			"toBreak", "break": return "l'employé est en pause à la buvette"
+			"toBreak", "break": return "l'employé est en pause aux bains" if worker.brk != null and worker.brk.id == "bains" else "l'employé est en pause à la buvette"
 			"fronde": return "l'employé manifeste devant la taverne"
 			"gone": return "l'employé a démissionné"
 		return "l'employé est absent (%s)" % worker.status_text().to_lower()
@@ -353,8 +369,11 @@ func draw_stock() -> void:
 	if id == "auberge": rows.append(["Clients %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if line.size(): rows.append(["File d'attente : %d" % line_count(), "away"])
 	if id == "balayeur": rows.append(["Saletés dans la zone : %d" % G.city.dirt_near(self).size(), "ok"])
-	if id == "maison": rows.append(["Habitants %d/%d" % [G.residents(self).size(), D.HOUSE_CAP], "away" if G.residents(self).size() >= D.HOUSE_CAP else "ok"])
+	if id == "maison": rows.append(["Habitants %d/%d" % [G.residents(self).size(), house_cap()], "away" if G.residents(self).size() >= house_cap() else "ok"])
 	if id == "buvette": rows.append(["En pause %d/%d" % [guests.size(), D.BREAK_ROOM], "away" if guests.size() >= D.BREAK_ROOM else "ok"])
+	if id == "bains":
+		rows.append(["Baigneurs %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
+		if resting.size(): rows.append(["Personnel au bain %d/%d" % [resting.size(), D.BREAK_ROOM], "ok"])
 	if needs and worker != null and not worker.magic and worker.morale < D.MORALE_SLOW: rows.append(["Moral de %s : %d %%" % [worker.first, roundi(worker.morale)], "no" if worker.morale < D.MORALE_RUDE else "away"])
 	if floor_i > 0: rows.append(["Niveau %d · %d/%d héros" % [floor_i + 1, guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "guilde" and queue.size(): rows.append(["Cherchent un groupe : %d" % queue.size(), "ok"])

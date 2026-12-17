@@ -21,7 +21,7 @@ const INFO_W := 330
 const HOVER_W := 340
 ## catégories de la barre de construction (« garde » : recrutement, pas un bâtiment)
 const CATS := [
-	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
+	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
 	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "carriere"]},
 	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
@@ -35,7 +35,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -89,6 +89,8 @@ var hint_l: Label
 var tree: Control
 var tree_tabs := {}
 var tree_pages := {}
+## cadre de chaque page (la page elle-même, ou le défilement qui la contient)
+var tree_boxes := {}
 var tree_nodes := {}
 var tree_tales: Label
 var tree_gold: Label
@@ -142,12 +144,16 @@ var info_alert: Label
 var card_scroll: ScrollContainer
 var s_gold_cap: Label
 var cave_toggle: Button
+## fiche du donjon (rang, expérience, note), ouverte d'un clic sur la grotte
+var rank_panel: PanelContainer
+var rank_note: Label
 var cat := 0
 var cat_rows: Array = []
 var tab_btns: Array = []
 var cards := {}
 var mode_l: Label
 var shown_mode := "?"
+var quality_btn: Button = null
 var hover: PanelContainer
 var hover_id := ""
 var h_title: Label
@@ -437,7 +443,7 @@ func _build_top() -> void:
 	for s in [0, 1, 2, 3]:
 		var b := Button.new()
 		b.text = "II" if s == 0 else "x%d" % s
-		b.tooltip_text = "Pause (P)" if s == 0 else "Vitesse x%d" % s
+		b.tooltip_text = "Pause (P ou Échap)" if s == 0 else "Vitesse x%d" % s
 		b.custom_minimum_size = Vector2(38, 38)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", Registre.txt)
@@ -456,8 +462,8 @@ func _build_top() -> void:
 	st.add_theme_constant_override("separation", 10)
 	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(st)
-	_study_chip(st, "heros", ICONS.tale, "Recherche de héros en cours (1 s par récit, 3 s par récit peu commun)")
-	_study_chip(st, "or", ICONS.rare, "Recherche de la ville ou du donjon en cours (1 s par récit, 3 s par récit peu commun)")
+	_study_chip(st, "heros", ICONS.tale, "Recherche de héros en cours")
+	_study_chip(st, "or", ICONS.rare, "Recherche de la ville ou du donjon en cours")
 
 ## ----------------------------------------------------------- éphéméride
 ## Un jour = un cycle de D.FOOD_CYCLE s : les héros mangent, les fermes récoltent. La page se détache à chaque cycle ;
@@ -553,11 +559,13 @@ func _build_cave() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	p.add_child(v)
+	# en tête, toujours visibles : réputation, récits, habitants, héros (et de quoi replier la colonne)
 	var t := HBoxContainer.new()
 	t.add_theme_constant_override("separation", 8)
-	var title := lbl("La Grotte Rentable", 29, INK, Registre.tit)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t.add_child(title)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 0)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_child(h)
 	cave_toggle = Button.new()
 	cave_toggle.text = "–"
 	cave_toggle.tooltip_text = "Replier / déplier la colonne"
@@ -574,9 +582,6 @@ func _build_cave() -> void:
 	town_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(town_l)
 	# la ville en cinq chiffres
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 0)
-	v.add_child(h)
 	var a := _chip(ICONS.rep, "", "Réputation de la ville", 22, 21)
 	s_rep = a[1]
 	rep_chip = a[0]
@@ -602,7 +607,27 @@ func _build_cave() -> void:
 			h.add_child(gap)
 		all[i].get_child(0).add_theme_constant_override("separation", 3)
 		h.add_child(all[i])
-	# le donjon : rang, expérience, note
+	# le donjon : rang, expérience, note ; fiche ouverte d'un clic sur la grotte (`show_rank`)
+	rank_panel = panel(Vector2(14, 10))
+	rank_panel.visible = false
+	rank_panel.custom_minimum_size.x = 320
+	add_child(rank_panel)
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 4)
+	rank_panel.add_child(rv)
+	var rt := HBoxContainer.new()
+	var rtl := lbl("Le donjon", 22, INK, Registre.tit)
+	rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rt.add_child(rtl)
+	var rx := Button.new()
+	rx.text = "✕"
+	rx.focus_mode = Control.FOCUS_NONE
+	rx.custom_minimum_size = Vector2(26, 26)
+	rx.add_theme_font_override("font", G.ui_font)
+	style_button(rx, PARCH2, Color("#f0a090"), 8, 2)
+	rx.pressed.connect(func(): rank_panel.visible = false)
+	rt.add_child(rx)
+	rv.add_child(rt)
 	var x := HBoxContainer.new()
 	x.add_theme_constant_override("separation", 8)
 	cxp_label = lbl("Rang 1", 15)
@@ -615,7 +640,11 @@ func _build_cave() -> void:
 	x.add_child(cxp_small)
 	stars = lbl("", 14, OCRE)
 	x.add_child(stars)
-	v.add_child(x)
+	rv.add_child(x)
+	rank_note = lbl("", 13, Color(INK, 0.8), Registre.reg)
+	rank_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rank_note.custom_minimum_size.x = 300
+	rv.add_child(rank_note)
 	floors_box = VBoxContainer.new()
 	floors_box.add_theme_constant_override("separation", 0)
 	# marge rouge du papier à comptes, entre les numéros et les noms
@@ -759,8 +788,9 @@ func render_book() -> void:
 	book_state.text = "Propreté %d %% · Charme %d %%%s" % [G.city.cleanliness(), G.city.charm(), (" · Personnel %d %%" % roundi(sm)) if sm >= 0 else ""]
 	if not book_body.visible:
 		return
-	# moins de lignes quand une fiche est ouverte en dessous
-	var most := 3 if info.visible else BOOK_ROWS
+	if not ov.visible:
+		return
+	var most := BOOK_ROWS
 	# l'ordre ne change pas sous la souris : on cliquerait sur la mauvaise plainte
 	var hovered := book.get_global_rect().has_point(book.get_global_mouse_position())
 	var ks: Array = G.city.top_gripes().map(func(x): return x[0])
@@ -799,6 +829,7 @@ func _on_gripe(i: int) -> void:
 	var pl: Dictionary = G.city.gripe_place(book_order[i])
 	if pl.is_empty():
 		return
+	ov.visible = false
 	G.set_focus(pl.b)
 	G.main.show_place(pl.pos)
 	G.message("Conseil : %s" % D.GRIPES[book_order[i]][2], 5)
@@ -925,7 +956,7 @@ func _build_bottom() -> void:
 	bottom_box = HBoxContainer.new()
 	bottom_box.add_theme_constant_override("separation", 4)
 	p.add_child(bottom_box)
-	for id in ["route", "route_emp", "demolir", "recherche"]:
+	for id in ["route", "route_emp", "pont", "demolir", "recherche"]:
 		bottom_box.add_child(_make_card(id))
 	var sep := ColorRect.new()
 	sep.color = Color(WOOD, 0.3)
@@ -1210,6 +1241,20 @@ func _build_screens() -> void:
 		U.NEXT_SEED = randi_range(1, 99999)
 		get_tree().reload_current_scene())
 	mh.add_child(reroll)
+	var qh := HBoxContainer.new()
+	qh.alignment = BoxContainer.ALIGNMENT_CENTER
+	qh.add_theme_constant_override("separation", 14)
+	v.add_child(qh)
+	qh.add_child(lbl("Qualité graphique", 16))
+	quality_btn = Button.new()
+	quality_btn.add_theme_font_size_override("font_size", Registre.fs(16))
+	quality_btn.custom_minimum_size.x = 130
+	style_button(quality_btn)
+	quality_btn.pressed.connect(func():
+		Quality.cycle()
+		render_quality())
+	qh.add_child(quality_btn)
+	render_quality()
 	a = _screen("La taverne est tombée", 54)
 	over_screen = a[0]
 	over_screen.visible = false
@@ -1222,12 +1267,19 @@ func _build_screens() -> void:
 	again.pressed.connect(func(): get_tree().reload_current_scene())
 	v.add_child(again)
 
+## Libellé et explication du bouton de qualité graphique (écran d'accueil ; touche G en jeu).
+func render_quality() -> void:
+	if quality_btn == null:
+		return
+	quality_btn.text = Quality.NAMES[Quality.level]
+	quality_btn.tooltip_text = Quality.HINTS[Quality.level] + "\nCliquez pour changer (G en cours de partie)."
+
 func _on_go() -> void:
 	start_screen.visible = false
 	G.started = true
-	Fx.set_music(true)
-	toggle_tree()
-	G.message("Vous connaissez une seule histoire, mais elle est bonne. Dépensez ce récit dans « Première tournée ».", 8)
+	Fx.set_music(not G.muted)
+	G.start_build("taverne")
+	G.message("Posez la taverne au bord de la route : les premiers héros sont en chemin. Vos trois récits attendent dans l'arbre de recherche (T).", 8)
 
 func show_over(text: String) -> void:
 	over_text.text = text
@@ -1430,10 +1482,13 @@ func bump_tales() -> void:
 	tw.tween_property(p, "scale", Vector2.ONE, 0.35)
 
 ## ----------------------------------------------------------- arbre de recherche (T)
-const TREE_W := 1240.0
+const TREE_W := 1400.0
 const TREE_H := 760.0
 const NODE_W := 208.0
 const NODE_H := 104.0
+## carte carrée d'une recherche de la ville et du donjon, et d'une classe de héros
+const NODE_S := 108.0
+const HERO_C := 236.0
 
 func _build_tree() -> void:
 	tree = ColorRect.new()
@@ -1498,7 +1553,17 @@ func _build_tree() -> void:
 		var pg := Control.new()
 		pg.custom_minimum_size = Vector2(TREE_W, TREE_H)
 		pg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(pg)
+		if br == "heros":
+			v.add_child(pg)
+			tree_boxes[br] = pg
+		else:
+			var sc := ScrollContainer.new()
+			sc.custom_minimum_size = Vector2(TREE_W + 14, TREE_H)
+			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			sc.theme = Registre.scroll_theme()
+			v.add_child(sc)
+			sc.add_child(pg)
+			tree_boxes[br] = sc
 		tree_pages[br] = pg
 		pg.draw.connect(_draw_links.bind(br))
 	_tree_heros(tree_pages.heros)
@@ -1558,9 +1623,9 @@ func _hero_card(pg: Control, id: String, rect: Rect2) -> void:
 	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
-	v.add_child(_center_lbl(R.n, 26 if rect.size.x > 260 else 24, INK, Registre.tit))
-	v.add_child(_wrap_lbl(R.desc, 13, rect.size.x - 30))
-	v.add_child(_chain_row(R.ids, id != "base" and R.ids.size() > 1, 76 if id != "base" else 92))
+	v.add_child(_center_lbl(R.n, 24, INK, Registre.tit))
+	var ch: Array = R.get("chain", [])
+	v.add_child(_chain_row(ch, id != "base", (rect.size.x - 20) / ch.size() - (14 if id != "base" else 0)))
 	if R.has("item"):
 		v.add_child(_center_lbl("Objet fabriqué : " + R.item, 14, BROWN))
 	var st := _wrap_lbl("", 12, rect.size.x - 30, Color(INK, 0.8))
@@ -1580,32 +1645,33 @@ func _hero_card(pg: Control, id: String, rect: Rect2) -> void:
 
 ## Branche Héros : la tournée, puis guerrier et ranger (ateliers d'abord, récolte automatique ensuite),
 ## puis magicien et prêtre, qui demandent les deux premières classes et leurs récits peu communs.
+## Cartes carrées ; chacune ouvre les recherches de sa chaîne dans la branche Ville.
 func _tree_heros(pg: Control) -> void:
-	_hero_card(pg, "base", Rect2(TREE_W / 2 - 220, 0, 440, 196))
-	var w := 300.0
-	var sw := 280.0
-	var y1 := 216.0
-	_hero_card(pg, "guerrier", Rect2(0, y1, w, 270))
-	_hero_card(pg, "mine", Rect2(w + 20, y1 + 30, sw, 220))
-	_hero_card(pg, "ranger", Rect2(TREE_W - w, y1, w, 270))
-	_hero_card(pg, "bucheron", Rect2(TREE_W - w - 20 - sw, y1 + 30, sw, 220))
-	var y2 := y1 + 290
-	_hero_card(pg, "magicien", Rect2(TREE_W / 2 - w - 12, y2, w, TREE_H - y2))
-	_hero_card(pg, "clerc", Rect2(TREE_W / 2 + 12, y2, w, TREE_H - y2))
+	var w := HERO_C
+	var gy := (TREE_H - 3 * w) / 2.0
+	_hero_card(pg, "base", Rect2(TREE_W / 2 - w / 2, 0, w, w))
+	_hero_card(pg, "guerrier", Rect2(TREE_W / 2 - w * 1.5 - 60, w + gy, w, w))
+	_hero_card(pg, "ranger", Rect2(TREE_W / 2 + w * 0.5 + 60, w + gy, w, w))
+	_hero_card(pg, "magicien", Rect2(TREE_W / 2 - w - 30, 2 * (w + gy), w, w))
+	_hero_card(pg, "clerc", Rect2(TREE_W / 2 + 30, 2 * (w + gy), w, w))
 
 func _tree_grid(pg: Control, br: String) -> void:
-	# arbre vertical : la profondeur (pos[0]) descend, les voies (pos[1]) forment les colonnes
+	# arbre vertical : la ligne (pos[0]) descend, toujours sous les préalables ; les voies (pos[1]) forment les colonnes.
+	# Cartes carrées ; la page défile quand l'arbre est plus haut que le cadre.
 	var cols := 3
+	var rows := 1
 	for k in D.RESEARCH:
 		if D.RESEARCH[k].branch == br:
 			cols = maxi(cols, D.RESEARCH[k].pos[1])
-	var px := (TREE_W - NODE_W) / float(cols)
-	var py := (TREE_H - NODE_H) / 4.0
+			rows = maxi(rows, D.RESEARCH[k].pos[0] + 1)
+	var px := (TREE_W - NODE_S) / float(cols)
+	var py := NODE_S + 36.0
+	pg.custom_minimum_size.y = maxf(TREE_H - 8, (rows - 1) * py + NODE_S + 8)
 	for id in D.RESEARCH:
 		var R: Dictionary = D.RESEARCH[id]
 		if R.branch != br:
 			continue
-		var rect := Rect2(R.pos[1] * px, R.pos[0] * py, NODE_W, NODE_H)
+		var rect := Rect2(R.pos[1] * px, R.pos[0] * py, NODE_S, NODE_S)
 		var b := Button.new()
 		b.position = rect.position
 		b.size = rect.size
@@ -1622,17 +1688,25 @@ func _tree_grid(pg: Control, br: String) -> void:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(row)
-		for k in R.get("icons", R.ids.slice(0, 3) if R.ids.size() else ["forgeron"]):
+		var ic: Array = R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"])
+		for k in ic:
 			if k != "garde":
-				row.add_child(bicon_rect(k, Vector2(64, 44)))
-		v.add_child(_center_lbl(R.n, 16))
+				row.add_child(bicon_rect(k, Vector2(64 if ic.size() == 1 else 40, 40)))
+		var nl := _center_lbl(R.n, 14)
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.custom_minimum_size.x = NODE_S - 10
+		nl.add_theme_constant_override("line_spacing", -6)
+		v.add_child(nl)
 		if br == "donjon" and R.ids.size():
-			v.add_child(_center_lbl(D.FLOORS[D.floor_of(R.ids[0])].n, 12, Color(INK, 0.8)))
-		var st := _center_lbl("", 12, BROWN)
+			v.add_child(_center_lbl("Niveau %d" % (D.floor_of(R.ids[0]) + 1), 11, Color(INK, 0.8)))
+		var st := _center_lbl("", 11, BROWN)
 		v.add_child(st)
 		var names: Array = R.ids.map(func(k): return "Recrutement de gardes" if k == "garde" else D.B[k].name)
 		var nx: Array = _next_of(id).map(func(k): return D.RESEARCH[k].n)
-		b.tooltip_text = R.desc + (("\nDébloque : " + ", ".join(names)) if names.size() else "") + (("\nOuvre ensuite : " + ", ".join(nx)) if nx.size() else "")
+		var dsc: String = R.get("desc", D.B[R.ids[0]].desc if R.ids.size() else "")
+		if br == "donjon" and R.ids.size():
+			dsc = "Niveau %d, %s.\n%s" % [D.floor_of(R.ids[0]) + 1, D.FLOORS[D.floor_of(R.ids[0])].n, dsc]
+		b.tooltip_text = dsc + (("\nDébloque : " + ", ".join(names)) if names.size() else "") + (("\nOuvre ensuite : " + ", ".join(nx)) if nx.size() else "")
 		tree_nodes[id] = {"rect": rect, "panel": null, "btn": b, "st": st, "sig": "", "inner": v}
 
 ## Recherches qui demandent `id` (celles qu'il ouvre).
@@ -1684,7 +1758,7 @@ func _draw_links(br: String) -> void:
 func set_branch(br: String) -> void:
 	tree_branch = br
 	for k in tree_tabs:
-		tree_pages[k].visible = k == br
+		tree_boxes[k].visible = k == br
 		style_button(tree_tabs[k], GOLD if k == br else Color("#fffaf0"))
 
 func toggle_tree() -> void:
@@ -1718,15 +1792,14 @@ func render_study() -> void:
 		if id == "":
 			continue
 		var k := G.study_k(slot)
-		var left := G.study_left(slot)
-		C.l.text = "%s · %d s" % [D.RESEARCH[id].n, left]
+		C.l.text = D.RESEARCH[id].n
 		C.fill.size.x = 146 * k
 		if C.id != id:
 			C.id = id
 			var nx: Array = _next_of(id).map(func(k2): return D.RESEARCH[k2].n)
 			C.p.tooltip_text = C.tip + ("\nEnsuite : " + ", ".join(nx) if nx.size() else "\nDernière recherche de sa voie.")
 		if tree.visible and tree_nodes.has(id):
-			tree_nodes[id].st.text = ("Recherche en cours : %d %% · encore %d s" if slot == "heros" else "En cours : %d %% · %d s") % [roundi(k * 100), left]
+			tree_nodes[id].st.text = ("Recherche en cours : %d %%" if slot == "heros" else "En cours : %d %%") % roundi(k * 100)
 
 ## Met à jour l'arbre sans recréer les boutons (un clic en cours ne doit pas se perdre).
 func render_tree() -> void:
@@ -1774,12 +1847,12 @@ func render_tree() -> void:
 			if busy:
 				N.st.text = "Recherche en cours : %d %%" % roundi(G.study_k("heros") * 100)
 			elif done and id == "base":
-				N.st.text = "✓ Débloqué. Les héros débutants prennent la route."
+				N.st.text = "Les héros débutants prennent la route."
 			elif done:
 				if not D.HERO_CHAINS.has(id):
-					N.st.text = "✓ Débloqué."
+					N.st.text = ""
 				else:
-					N.st.text = "✓ Des %ss arrivent en ville !" % R.n.to_lower() if arrived else "✓ Bâtissez la chaîne : le premier objet fabriqué attirera la classe."
+					N.st.text = "Des %ss arrivent en ville !" % R.n.to_lower() if arrived else "Sa chaîne se recherche dans la branche Ville : le premier objet fabriqué attirera la classe."
 			elif after != "":
 				N.st.text = "Prochaine étape : s'ouvre à la fin de « %s »." % D.RESEARCH[after].n + ("" if G.first_hero or not D.HERO_CHAINS.has(id) else " Il faudra aussi un premier héros en ville.")
 			else:
@@ -1792,7 +1865,7 @@ func render_tree() -> void:
 			N.inner.modulate.a = 1.0 if done or busy or open else 0.55
 			if wait:
 				b.add_theme_stylebox_override("disabled", sb(bg, WOOD, 3, 12, 5))
-			N.st.text = "✓ débloqué" if done else (price if lock == "" else "%s · après %s" % [price, D.RESEARCH[R.req[0]].n])
+			N.st.text = "" if done else (price if lock == "" else "%s · après %s" % [price, D.RESEARCH[R.req[0]].n])
 			if not done and lock.begins_with("Une recherche"):
 				N.st.text = "%s · une recherche à la fois" % price
 			if after != "":
@@ -1801,14 +1874,25 @@ func render_tree() -> void:
 				N.st.text = "Ensuite · %s" % price
 			if busy:
 				N.st.text = "En cours : %d %%" % roundi(G.study_k("or") * 100)
+			elif id == "vitesse" and rank > 0:
+				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
 			elif rank > 0:
 				N.st.text = "Rang %d · places ×%d · suivant : %s" % [rank, 1 << rank, price]
 			N.st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			N.st.add_theme_constant_override("line_spacing", -6)
-			N.st.custom_minimum_size.x = NODE_W - 12
+			N.st.custom_minimum_size.x = N.rect.size.x - 10
+			N.st.add_theme_font_size_override("font_size", 11)
 			N.st.add_theme_color_override("font_color", GREEN.darkened(0.3) if done else (NEXT_C.darkened(0.35) if after != "" else (BROWN if can or lock != "" else RED)))
 	for br in tree_pages:
 		tree_pages[br].queue_redraw()
+
+## Fiche du donjon, ouverte près du clic sur la grotte.
+func show_rank(sp: Vector2) -> void:
+	render_cave()
+	rank_panel.visible = true
+	rank_panel.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	rank_panel.position = (sp + Vector2(20, -rank_panel.size.y - 20)).clamp(Vector2(8, 90), vs - rank_panel.size - Vector2(8, 8))
 
 func set_stars(r: int) -> void:
 	if stars != null:
@@ -1868,7 +1952,7 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · X : démolir · T : recherche · L : doléances\nAlt maintenu : indications des bâtiments\nTAB : aventuriers · P : pause · Échap : annuler" % CATS.size()
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nG : qualité graphique · M : son · F11 : plein écran" % CATS.size()
 			return r
 		"route":
 			r.name = "Route"
@@ -1880,6 +1964,12 @@ func _card_info(id: String) -> Dictionary:
 			r.desc = "Allée pavée réservée aux feux follets : les héros n'y passent pas. Elle mène à l'entrée des employés (flèche au sol, derrière les ateliers), seul accès pour la matière première."
 			r.note = "Glissez pour tracer."
 			r.key = "E"
+		"pont":
+			r.name = "Pont"
+			r.desc = "Fait passer une route au-dessus d'une autre, sans carrefour. Posez-le sur une route droite, puis tracez l'autre route par-dessus, dans l'autre sens : les follets passent dessous sans croiser les héros."
+			r.gold = D.BRIDGE_COST
+			r.note = "Démolir le pont rend son prix ; la route du dessous reste."
+			r.key = "B"
 		"demolir":
 			r.name = "Démolir"
 			r.desc = "Démolir un bâtiment ou une route. Coût remboursé à 100 %."
@@ -1965,7 +2055,7 @@ func render_build() -> void:
 			mode_l.text = ""
 		else:
 			var nm: String = _card_info(m).name
-			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
+			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "cliquez sur une route droite" if m == "pont" else "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
 	var st: int = G.stone_total()
 	# on ne montre que ce que la recherche a débloqué
 	var first_cat := -1
@@ -2013,9 +2103,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if k.physical_keycode == KEY_T:
 		toggle_tree()
 		return
-	if k.physical_keycode == KEY_L:
-		toggle_book()
-		return
 	if ov.visible or tree.visible:
 		return
 	match k.physical_keycode:
@@ -2029,6 +2116,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				_on_bld("route")
 		KEY_E:
 			_on_bld("route_emp")
+		KEY_B:
+			if G.bld_known("pont"):
+				_on_bld("pont")
 		KEY_X:
 			_on_bld("demolir")
 
@@ -2040,6 +2130,7 @@ func render_cave() -> void:
 	cxp_label.text = "Rang %d" % cv.lvl
 	cxp_fill.size.x = (cxp_fill.get_parent().size.x - 4) * clampf(float(cv.xp) / cv.need(), 0, 1)
 	cxp_small.text = "%d/%d XP" % [cv.xp, cv.need()]
+	rank_note.text = "Chaque expédition rapporte de l'XP au donjon, d'autant plus que le combat est serré (réussite proche de 50 %%). Rang %d : jusqu'à %d monstres par niveau.\nÉtoiles : la note du donjon, qui monte avec les niveaux ouverts et leurs monstres." % [cv.lvl, cv.max_per()]
 	set_stars(cv.rating())
 	Gfx.clear_children(floors_box)
 	dg_crowd = null
@@ -2369,13 +2460,13 @@ func _render_building(b: Building) -> void:
 			(info_sell.get_child(i) as Button).disabled = not b.connected or have < lot[1]
 	if b.id == "ferme":
 		more.append(["Niveau", "%d / %d · %d nourriture par cycle" % [b.lv, D.FARM_MAX_LV, b.farm_food()]])
-	elif D.PUBLIC.has(b.id) or b.id == "balayeur":
+	elif D.PUBLIC.has(b.id) or b.id == "balayeur" or b.id == "maison":
 		more.append(["Niveau", "%d / %d · %s" % [b.lv, b.max_lv(), b.cap_text()]])
 	if b.max_lv() > 1:
 		var uc: int = b.up_cost()
 		info_up.visible = b.build_k >= 1.0
 		info_up.disabled = uc == 0 or G.gold < uc
-		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else "+50 % de capacité")
+		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else ("+%d lits" % D.HOUSE_CAP if b.id == "maison" else "+50 % de capacité"))
 		info_up.text = "Niveau maximal" if uc == 0 else "Agrandir · %d or" % uc
 		info_up.tooltip_text = "" if uc == 0 else "Niveau %d : %s" % [b.lv + 1, gain]
 	if b.id == "taverne" or b.id == "auberge":
@@ -2397,7 +2488,7 @@ func _render_building(b: Building) -> void:
 		more.append(["Transporteurs", "%d / %d%s" % [hn, G.haul_n(), " · remplaçant dans %d s" % ceili(b.haul_t) if b.haul_t > 0 else (" · aucune maison à portée" if b.homeless and hn < G.haul_n() else "")], INK if hn >= G.haul_n() else red])
 	if b.id == "maison":
 		var rs: Array = G.residents(b)
-		more.append(["Habitants", "%d / %d" % [rs.size(), D.HOUSE_CAP], red if rs.size() >= D.HOUSE_CAP else INK])
+		more.append(["Habitants", "%d / %d" % [rs.size(), b.house_cap()], red if rs.size() >= b.house_cap() else INK])
 		more.append(["Zone", "%d cases autour" % roundi(D.HOUSE_R / 2)])
 		if not b.connected:
 			more.append(["Accès", "à relier par une route ou une route des employés", red])
@@ -2558,16 +2649,17 @@ func _build_overview() -> void:
 	left.add_child(lbl("Par niveau", 18, BROWN))
 	ov_lvl = VBoxContainer.new()
 	left.add_child(ov_lvl)
-	var sc := ScrollContainer.new()
-	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	h.add_child(sc)
-	ov_list = VBoxContainer.new()
-	ov_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ov_list.add_theme_constant_override("separation", 2)
-	sc.add_child(ov_list)
-	v.add_child(lbl("TAB pour fermer · héros classés du moins au plus satisfait · cliquez une ligne pour voir la fiche · causes et départs : 5 dernières minutes", 13, Color(INK, 0.7), Registre.reg))
+	# le registre des doléances n'apparaît qu'ici
+	var bk := VBoxContainer.new()
+	bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bk.add_theme_constant_override("separation", 4)
+	h.add_child(bk)
+	bk.add_child(lbl("Doléances", 18, BROWN))
+	book.get_parent().remove_child(book)
+	book.position = Vector2.ZERO
+	bk.add_child(book)
+	book_toggle.visible = false
+	v.add_child(lbl("TAB pour fermer · cliquez une doléance pour voir où · causes et départs : 5 dernières minutes", 13, Color(INK, 0.7), Registre.reg))
 
 func toggle_overview() -> void:
 	tree.visible = false
@@ -2599,7 +2691,6 @@ func render_overview() -> void:
 	ov_title.text = "Aventuriers en ville : %d   ·   satisfaction moyenne : %s" % [advs.size(), str(roundi(avg / advs.size())) if advs.size() else "–"]
 	Gfx.clear_children(ov_cls)
 	Gfx.clear_children(ov_lvl)
-	Gfx.clear_children(ov_list)
 	var cols := {"apprenti": Color("#b9a27c"), "ranger": Color("#2f7a3a"), "guerrier": Color("#9aa0aa"), "magicien": Color("#5a3aa0"), "clerc": Color("#e0c050")}
 	for k in D.CLASSES:
 		var n := advs.filter(func(x): return x.cls == k).size()
@@ -2616,19 +2707,7 @@ func render_overview() -> void:
 		ov_lvl.add_child(lbl("personne", 14, Color(INK, 0.6)))
 	ov_graph.queue_redraw()
 	_render_why(advs)
-	var sorted := advs.duplicate()
-	sorted.sort_custom(func(a, b): return a.sat < b.sat or (a.sat == b.sat and a.name < b.name))
-	var head := _ov_line(["Satisf. ▲", "Nom", "Race", "Classe", "Niv.", "Groupe", "Réussite", "État"], true)
-	ov_list.add_child(head)
-	for x in sorted:
-		var ch: Dictionary = G.cave.chance_for(x)
-		var line := _ov_line(["%d" % roundi(x.sat), x.name, D.RACES[x.race].n, x.cls_name(), str(x.level), x.party.name if x.party != null else "–", "%d %%" % roundi(ch.chance * 100), x.status_text()], false)
-		var who = x
-		line.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and G.advs.has(who):
-				ov.visible = false
-				G.set_focus(who))
-		ov_list.add_child(line)
+	render_book()
 
 func _ov_line(cells: Array, head: bool) -> Control:
 	var p := PanelContainer.new()

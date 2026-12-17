@@ -10,6 +10,45 @@ static func _light(n: Node3D, col: int, inten: float, rng: float, p: Vector3) ->
 	n.add_child(L)
 	return L
 
+## Pont en dos d'âne, tablier le long de x sur trois cases (de -3 à 3), 1,7 au sommet (`G.bridge_lift`) :
+## planches, garde-corps, culées de pierre ; la route d'en bas passe dessous, le long de z.
+static func bridge() -> Node3D:
+	var n := Node3D.new()
+	var P := Gfx.part
+	var box := Gfx.box
+	var cyl := Gfx.cyl
+	var h := func(x: float) -> float: return 1.7 * (1.0 - (x / 3.0) * (x / 3.0))
+	var segs := 10
+	for i in segs:
+		var x0 := -3.0 + 6.0 * i / segs
+		var x1 := -3.0 + 6.0 * (i + 1) / segs
+		var y0: float = h.call(x0)
+		var y1: float = h.call(x1)
+		var sl := Vector2(x1 - x0, y1 - y0).length()
+		var a := atan2(y1 - y0, x1 - x0)
+		var pl: MeshInstance3D = P.call(n, box.call(sl + 0.04, 0.16, 1.7), 0xb08450 if i % 2 == 0 else 0xa27846, (x0 + x1) / 2, (y0 + y1) / 2 - 0.02, 0)
+		pl.rotation.z = a
+		# longerons sous le tablier
+		for z in [-0.75, 0.75]:
+			var lg: MeshInstance3D = P.call(n, box.call(sl + 0.04, 0.18, 0.14), 0x5a3720, (x0 + x1) / 2, (y0 + y1) / 2 - 0.16, z, {"outline": false})
+			lg.rotation.z = a
+		# garde-corps : main courante
+		for z in [-0.82, 0.82]:
+			var rl: MeshInstance3D = P.call(n, box.call(sl + 0.02, 0.08, 0.08), 0x6b4424, (x0 + x1) / 2, (y0 + y1) / 2 + 0.62, z)
+			rl.rotation.z = a
+	# poteaux du garde-corps
+	for i in range(0, segs + 1, 2):
+		var x := -3.0 + 6.0 * i / segs
+		for z in [-0.82, 0.82]:
+			P.call(n, box.call(0.1, 0.66, 0.1), 0x5a3720, x, h.call(x) + 0.3, z)
+	# culées de pierre aux deux bouts, piles de part et d'autre de la route du dessous
+	for x in [-2.6, 2.6]:
+		P.call(n, box.call(0.9, 0.5, 1.9), 0x9a948a, x, 0.2, 0)
+	for x in [-1.25, 1.25]:
+		for z in [-0.7, 0.7]:
+			P.call(n, cyl.call(0.13, 0.15, h.call(x) - 0.1, 8), 0x7a6a5a, x, (h.call(x) - 0.1) / 2, z)
+	return n
+
 static func make(id: String) -> Node3D:
 	var n := Node3D.new()
 	var beam := 0x5a3720
@@ -342,6 +381,38 @@ static func make(id: String) -> Node3D:
 			for q in [[-2.3, -1.4], [-2.35, -0.8]]:
 				P.call(n, sph.call(0.32, 8), 0xd8c8a0, q[0], 0.5, q[1]).scale = Vector3(1, 0.75, 1.15)
 			Gfx.sign_board(n, "Entrepôt", 1.6, 0.42, 0, 3.15, 1.3, 0, "#4a3418")
+		"bains":
+			# thermes : maison de bains au fond, bassin fumant devant, colonnes, serviettes et seaux
+			P.call(n, box.call(5.9, 0.22, 5.9), 0xb8b0a2, 0, 0.11, 0)
+			P.call(n, box.call(4.6, 2.0, 2.2), 0xe8dcc0, 0, 1.2, -1.6)
+			beams.call(4.6, 2.0, 2.2, 0.2)
+			Gfx.roof(n, 5.2, 1.3, 2.8, 0x3a9aa8, 0, 2.2, -1.6)
+			door.call(-0.48, 0.2)
+			win.call(-1.45, 1.35, -0.48)
+			win.call(1.45, 1.35, -0.48)
+			# bassin : margelle de pierre, eau, marches
+			P.call(n, box.call(4.4, 0.45, 2.7), 0x9a948a, 0, 0.42, 1.35)
+			P.call(n, box.call(3.9, 0.06, 2.2), 0x4ab8d0, 0, 0.62, 1.35, {"outline": false, "em": 0x3aa0c0, "emi": 0.25})
+			for q in [[-1.6, 0.5], [1.6, 0.5]]:
+				P.call(n, box.call(0.5, 0.12, 0.35), 0xc8c0b0, q[0], 0.7, 2.75)
+			# colonnes aux coins du bassin
+			for x in [-2.35, 2.35]:
+				for z in [0.15, 2.6]:
+					P.call(n, cyl.call(0.16, 0.18, 1.6, 10), 0xf0e8d8, x, 1.0, z)
+					P.call(n, box.call(0.44, 0.14, 0.44), 0xd8d0c0, x, 1.85, z)
+			# serviettes pendues, seaux, savon géant
+			for q in [[-0.9, 0xffffff], [-0.4, 0xe07a8a], [0.1, 0x7ab0e0]]:
+				P.call(n, box.call(0.38, 0.55, 0.04), q[1], q[0] + 0.9, 1.25, -0.47)
+			for x in [-2.6, 2.6]:
+				P.call(n, cyl.call(0.2, 0.16, 0.35, 10), 0x8a5a2a, x, 0.4, -0.2)
+			P.call(n, box.call(0.45, 0.22, 0.3), 0xf6e0f0, 1.4, 0.78, 1.0).rotation.y = 0.4
+			# canards en bois sur l'eau
+			for q in [[-0.8, 1.0], [0.6, 1.8]]:
+				P.call(n, sph.call(0.16, 8), 0xf5c82e, q[0], 0.72, q[1])
+				P.call(n, sph.call(0.09, 8), 0xf5c82e, q[0] + 0.12, 0.86, q[1])
+			Gfx.sign_board(n, "Bains", 1.4, 0.42, 0, 2.45, -0.4, 0, "#1f5a64")
+			fx.append({"smoke": Vector3(-0.8, 0.8, 1.3)})
+			fx.append({"smoke": Vector3(0.9, 0.8, 1.5)})
 		"buvette":
 			# petite cabane du personnel : auvent, banc, tonneau en perce, tabliers pendus, panneau « Personnel »
 			P.call(n, box.call(3.3, 0.25, 3.1), 0x9a948a, 0, 0.12, 0)
@@ -949,6 +1020,8 @@ static func icon_svg(id: String) -> String:
 		"camp": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M3 36 L27 26 L51 36 L27 41z" fill="#c8a878" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M27 34 V8" stroke="#6a4426" stroke-width="3"/><path d="M17 14 H37" stroke="#6a4426" stroke-width="3" stroke-linecap="round"/><rect x="20" y="16" width="14" height="14" rx="4" fill="#e0c060" stroke="#3a2314" stroke-width="2"/><circle cx="27" cy="9" r="5" fill="#d8b458" stroke="#3a2314" stroke-width="2"/><rect x="24" y="20" width="6" height="5" fill="#c83a2a"/><path d="M6 6 L18 22 M18 6 L6 22" stroke="#c4c9d2" stroke-width="3" stroke-linecap="round"/><path d="M4 8 l4 -4 M20 8 l-4 -4" stroke="#3a2314" stroke-width="2"/></svg>'
 		"maison": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="12" y="20" width="30" height="20" fill="#e6dcc4" stroke="#3a2314" stroke-width="2"/><path d="M6 22 L27 7 L48 22z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="34" y="6" width="5" height="10" fill="#8a7a6a" stroke="#3a2314" stroke-width="1.5"/><circle cx="36.5" cy="4.5" r="3.5" fill="#9fdcff" stroke="#3a2314" stroke-width="1.2"/><rect x="23" y="28" width="8" height="12" fill="#6b3f20" stroke="#3a2314" stroke-width="1.5"/><rect x="15" y="26" width="6" height="6" fill="#9fdcff" stroke="#3a2314" stroke-width="1.5"/><rect x="33" y="26" width="6" height="6" fill="#9fdcff" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
 		"entrepot": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="42" height="22" fill="#d2b88c" stroke="#3a2314" stroke-width="2"/><path d="M2 20 L27 5 L52 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="19" y="24" width="16" height="16" fill="#2a2018" stroke="#3a2314" stroke-width="1.5"/><path d="M27 24 V40" stroke="#7a4a26" stroke-width="1.5"/><rect x="8" y="30" width="9" height="9" fill="#b08048" stroke="#3a2314" stroke-width="1.5"/><path d="M8 30 L17 39 M17 30 L8 39" stroke="#6a4424" stroke-width="1"/><rect x="38" y="28" width="8" height="11" rx="2" fill="#8a5428" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
+		"bains": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M6 14 L27 3 L48 14z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="9" y="14" width="36" height="12" fill="#efe4c8" stroke="#3a2314" stroke-width="2"/><rect x="4" y="27" width="46" height="12" rx="3" fill="#a8a294" stroke="#3a2314" stroke-width="2"/><rect x="8" y="29" width="38" height="6" rx="2" fill="#5ac0d8"/><path d="M17 24 c-3 -4 3 -6 0 -10 M27 24 c-3 -4 3 -6 0 -10 M37 24 c-3 -4 3 -6 0 -10" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="33" cy="31" r="2.5" fill="#f5c82e" stroke="#3a2314" stroke-width="1"/></svg>' % r
+		"pont": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M2 36 H52" stroke="#cfc6b0" stroke-width="7"/><path d="M27 41 V30" stroke="#2f7fc8" stroke-width="3" stroke-dasharray="3 2"/><path d="M4 30 C14 10 40 10 50 30" fill="none" stroke="#6b4424" stroke-width="7" stroke-linecap="round"/><path d="M4 30 C14 10 40 10 50 30" fill="none" stroke="#c89a5a" stroke-width="3.5" stroke-linecap="round"/><path d="M12 20 V27 M20 15 V23 M27 13 V21 M34 15 V23 M42 20 V27" stroke="#3a2314" stroke-width="2"/></svg>'
 		"buvette": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="10" y="20" width="34" height="20" fill="#d8c49a" stroke="#3a2314" stroke-width="2"/><path d="M5 22 L27 8 L49 22z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M14 26 h11 v14 h-11z" fill="#f3ead6" stroke="#3a2314" stroke-width="1.5"/><path d="M16 26 c0 -3 7 -3 7 0" fill="none" stroke="#3a2314" stroke-width="1.5"/><rect x="30" y="24" width="10" height="13" rx="2" fill="#f5b82e" stroke="#3a2314" stroke-width="1.5"/><path d="M40 27 h3 v6 h-3" fill="none" stroke="#3a2314" stroke-width="2"/><path d="M30 25 h10" stroke="#ffffff" stroke-width="3"/></svg>' % r
 		"garde": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><circle cx="27" cy="15" r="8" fill="#ffcfa8" stroke="#3a2314" stroke-width="2"/><path d="M18 12 L27 1 L36 12z" fill="#c8ccd6" stroke="#3a2314" stroke-width="2"/><path d="M14 41c0-10 6-15 13-15s13 5 13 15z" fill="#3466b4" stroke="#3a2314" stroke-width="2"/><path d="M44 4v36" stroke="#7a5030" stroke-width="3"/></svg>'
 	return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="10" y="18" width="34" height="22" rx="2" fill="#f1dfb8" stroke="#3a2314" stroke-width="2"/><path d="M5 20 L27 4 L49 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="23" y="27" width="8" height="13" fill="#6b3f20" stroke="#3a2314" stroke-width="1.5"/><rect x="14" y="24" width="6" height="6" fill="#ffd37a" stroke="#3a2314" stroke-width="1.5"/><rect x="34" y="24" width="6" height="6" fill="#ffd37a" stroke="#3a2314" stroke-width="1.5"/></svg>' % r

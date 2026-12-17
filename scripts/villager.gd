@@ -116,7 +116,8 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb
 		say(intro, 4)
 
 func spd() -> float:
-	return speed * (1.0 if G.on_road(g.position) else 0.67) * work_k()
+	var k := G.haul_fast() if job == null and not magic else 1.0
+	return speed * k * (1.0 if G.on_road(g.position) else 0.67) * work_k()
 
 ## Variation du moral, consignée avec sa cause (clé de D.STAFF_MOODS). Le balai enchanté ne se plaint jamais.
 func mood(d: float, why: String) -> void:
@@ -162,7 +163,8 @@ func _try_break() -> bool:
 	var best = null
 	var bd := 1e9
 	for b in G.buildings:
-		if b.id == "buvette" and b.build_k >= 1.0 and b.connected and b.guests.size() < D.BREAK_ROOM:
+		var ok: bool = (b.id == "buvette" and b.build_k >= 1.0 and b.connected) or (b.id == "bains" and b.is_open())
+		if ok and b.break_list().size() < D.BREAK_ROOM:
 			var l := U.fdist(b.pos, g.position)
 			if l < bd:
 				bd = l
@@ -170,12 +172,12 @@ func _try_break() -> bool:
 	if best == null:
 		return false
 	brk = best
-	best.guests.append(self)
+	best.break_list().append(self)
 	best.draw_stock()
 	g.visible = true
 	c.b.rotation.x = 0
 	if randf() < 0.5:
-		say(U.pick(["Je fais une pause. Une vraie.", "Je reviens dans cinq minutes. Peut-être.", "Si on me cherche, je suis à la buvette.", "Ils m'ont usé, ces héros."]), 2.5)
+		say(U.pick(["Je vais tremper mes pieds.", "Un bain, et je reviens. Promis.", "Ils m'ont usé, ces héros."] if best.id == "bains" else ["Je fais une pause. Une vraie.", "Je reviens dans cinq minutes. Peut-être.", "Si on me cherche, je suis à la buvette.", "Ils m'ont usé, ces héros."]), 2.5)
 	if w != null:
 		state = "exit"
 		after_exit = "toBreak"
@@ -221,7 +223,7 @@ func leave_fronde() -> void:
 
 func _end_break() -> void:
 	if brk != null and G.buildings.has(brk):
-		brk.guests.erase(self)
+		brk.break_list().erase(self)
 		brk.draw_stock()
 		g.position = brk.door()
 	brk = null
@@ -384,8 +386,8 @@ func status_text() -> String:
 		"toWork": return "Va au travail"
 		"pick": return "Va chercher une livraison"
 		"drop": return "Livre"
-		"toBreak": return "Va souffler à la buvette"
-		"break": return "En pause à la buvette"
+		"toBreak": return "Va tremper les pieds aux bains" if brk != null and brk.id == "bains" else "Va souffler à la buvette"
+		"break": return "Les pieds dans l'eau aux bains" if brk != null and brk.id == "bains" else "En pause à la buvette"
 		"gone": return "A rendu son tablier"
 		"fronde": return "Manifeste devant la taverne"
 	return "Attend"
@@ -727,7 +729,10 @@ func update(dt: float) -> void:
 					wait = D.BREAK_DUR
 					g.visible = false
 					G.city.breaks += 1
-					if G.take_beer(1) > 0:
+					if brk.id == "bains":
+						mood(D.BATH_GAIN, "bains")
+						Lbl.float_text(brk.pos + Vector3(0, 3.2, 0.6), U.pick(["Ahhh, l'eau tiède…", "Pieds au chaud !", "Plouf."]), "g")
+					elif G.take_beer(1) > 0:
 						mood(D.BREAK_GAIN, "pause")
 						Lbl.float_text(brk.pos + Vector3(0, 3.2, 0.6), U.pick(["Pause !", "Santé, les collègues !", "Ahhh…"]), "g")
 					else:

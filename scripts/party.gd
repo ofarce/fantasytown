@@ -136,6 +136,10 @@ func next() -> void:
 			if D.SHOPS.has(f.id) and f.is_open() and ms.any(func(m): return m.shop_list(f.id, f.out).size() > 0):
 				bb = f
 				break
+	if bb == null and _avg("fatigue") > D.BATH_TIRED:
+		var bath = G.room_b("bains", ms.size(), ms[0].g.position)
+		if bath != null and ms.all(func(m): return m.purse >= D.B.bains.price):
+			bb = bath
 	if bb == null and _avg("fatigue") > 70:
 		var inn = G.room_b("auberge", ms.size(), ms[0].g.position)
 		if inn != null:

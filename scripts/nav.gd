@@ -264,7 +264,7 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 		return true
 	d *= minf(speed * dt, L) / L
 	obj.position += d
-	obj.position.y = U.height_at(obj.position.x, obj.position.z)
+	obj.position.y = U.height_at(obj.position.x, obj.position.z) + G.bridge_lift(obj.position, d)
 	var yaw := atan2(d.x, d.z)
 	var dy := wrapf(yaw - obj.rotation.y, -PI, PI)
 	obj.rotation.y += dy * minf(1, dt * 12)

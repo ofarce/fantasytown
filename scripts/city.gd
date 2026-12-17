@@ -4,6 +4,8 @@ extends RefCounted
 
 ## une doléance est oubliée au bout de ce délai (secondes de jeu)
 const MEMORY := 30.0
+## sauf la saleté, vite oubliée : la rue balayée, on n'y pense plus
+const MEMORY_K := {"sale": 10.0}
 const DIRT_MAX := 80
 ## sans balayeur, les rats finissent par faire le ménage
 const DIRT_LIFE := 240.0
@@ -64,7 +66,7 @@ func update(dt: float) -> void:
 	decors = G.buildings.filter(func(b): return D.DECOR.has(b.id))
 	for k in gripes.keys():
 		for id in gripes[k].keys():
-			if clock - gripes[k][id].t > MEMORY:
+			if clock - gripes[k][id].t > MEMORY_K.get(k, MEMORY):
 				gripes[k].erase(id)
 		if gripes[k].is_empty():
 			gripes.erase(k)
@@ -310,7 +312,7 @@ func feel(a) -> void:
 			a.mood(minf(80 - a.sat, v), "decor")
 		if a.bt <= 0 and randf() < 0.1:
 			a.say("%s, %s comme moi ! Quelle allure." % [st[0].statue_of, D.RACES[a.race].n.to_lower()] if st.size() else U.pick(["Joli quartier.", "Ça sent la rose. Enfin, surtout la bière.", "Ma mère adorerait cet endroit.", "Je me sens presque civilisé."]), 2.5, "win")
-	elif a.sat < 50 and G.has_research("embellir") and randf() < 0.12:
+	elif a.sat < 50 and G.has_research("fleurs") and randf() < 0.12:
 		if a.bt <= 0:
 			a.say(U.pick(["C'est d'un triste, ici…", "Même la grotte a plus de charme.", "Un pot de fleurs, c'est trop demander ?"]), 2.5, "sad")
 		a.gripe("morne")

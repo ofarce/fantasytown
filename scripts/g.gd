@@ -123,12 +123,12 @@ func reset() -> void:
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
 	selected = []; focus = null; build_mode = ""; spawn_t = 3.0
-	shop_warned = {}; research = {}; studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
+	shop_warned = {}; research = D.START_RESEARCH.duplicate(); studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	if hud: hud.beer_seen = -1
 	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
-	ROADS = {}; NET = {}; SROADS = {}; SNET = {}
+	ROADS = {}; NET = {}; SROADS = {}; SNET = {}; BRIDGES = {}
 	city = City.new()
 	Lbl.all = []
 	Fx.smokes = []
@@ -506,16 +506,24 @@ func harvest_k() -> float:
 func has_research(id: String) -> bool:
 	return research.has(id)
 
+## Vitesse des transporteurs (recherche « Transporteurs rapides »).
+func haul_fast() -> float:
+	return 1.0 + D.HAUL_FAST * research_rank("vitesse")
+
 ## Rang d'une recherche répétable (0 : jamais faite).
 func research_rank(id: String) -> int:
 	var v = research.get(id, 0)
 	return 1 if v is bool else int(v)
 
-## Déjà au maximum ? (une recherche répétable ne l'est jamais)
+## Déjà au maximum ? (une recherche répétable ne l'est qu'à son rang maximal `max`, s'il y en a un)
 func research_done(id: String) -> bool:
-	return research.has(id) and not D.RESEARCH[id].get("repeat", false)
+	var R: Dictionary = D.RESEARCH[id]
+	if not R.get("repeat", false):
+		return research.has(id)
+	return R.has("max") and research_rank(id) >= R.max
 
-## Prix en récits ordinaires (research_rare : en récits peu communs) ; une recherche répétable double à chaque rang.
+## Prix en récits ordinaires (research_rare : en récits peu communs) ; une recherche répétable double à chaque rang
+## (`step` : augmente du prix de base à chaque rang).
 func research_cost(id: String) -> int:
 	return _rank_k(id, D.RESEARCH[id].get("cost", 0))
 
@@ -523,7 +531,11 @@ func research_rare(id: String) -> int:
 	return _rank_k(id, D.RESEARCH[id].get("rare", 0))
 
 func _rank_k(id: String, n: int) -> int:
-	return n * (1 << mini(research_rank(id), 30)) if D.RESEARCH[id].get("repeat", false) else n
+	if not D.RESEARCH[id].get("repeat", false):
+		return n
+	if D.RESEARCH[id].get("step", false):
+		return n * (research_rank(id) + 1)
+	return n * (1 << mini(research_rank(id), 30))
 
 ## Prix lisible : « 15 récits + 2 peu communs ».
 func price_text(o: int, r: int) -> String:
@@ -581,7 +593,7 @@ func do_research(id: String, instant := false) -> bool:
 		var slot := study_slot(id)
 		var dur: float = cost * D.RESEARCH_SEC + rc * D.RESEARCH_RARE_SEC
 		studies[slot] = {"id": id, "t": 0.0, "len": maxf(dur, D.RESEARCH_MIN)}
-		message("Recherche lancée : %s. %s (%d s)" % [R.n, "Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…", ceili(studies[slot].len)], 5)
+		message("Recherche lancée : %s. %s" % [R.n, "Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…"], 5)
 		if hud:
 			hud.render_tree()
 			hud.render_study()
@@ -626,7 +638,9 @@ func finish_research(id: String, announce := false) -> void:
 	research[id] = research_rank(id) + 1 if R.get("repeat", false) else true
 	Fx.sfx("research")
 	var names: Array = R.ids.filter(func(b): return D.B.has(b)).map(func(b): return D.B[b].name)
-	if id == "agrandir":
+	if id == "vitesse":
+		message("Transporteurs rapides (rang %d/%d) : +%d %% de vitesse." % [research_rank(id), R.max, roundi(haul_fast() * 100 - 100)], 6)
+	elif id == "agrandir":
 		message("Niveaux agrandis (rang %d) : chaque accès au donjon a désormais %d fois plus de places." % [research_rank(id), 1 << research_rank(id)], 6)
 		for b in buildings:
 			if b.floor_i > 0:
@@ -645,7 +659,7 @@ func finish_research(id: String, announce := false) -> void:
 		if announce:
 			var bl: Array = R.ids.filter(func(x): return D.B.has(x))
 			var title := "Accès débloqué : niveau %d" % (D.floor_of(R.ids[0]) + 1) if R.branch == "donjon" and bl.size() else "Recherche terminée : %s" % R.n
-			hud.reward(title, research_lines(id, names), 8.0, bl if bl.size() else R.get("icons", []), bl)
+			hud.reward(title, research_lines(id, names), 8.0, bl if bl.size() else R.get("icons", R.get("chain", [])), bl)
 			Fx.sfx("fanfare")
 
 ## Lignes de la bannière de fin de recherche : ce qu'elle apporte, chiffres à l'appui.
@@ -671,6 +685,10 @@ func research_lines(id: String, names: Array) -> Array:
 		lines.append(["Le premier fabriqué attire", "les %ss" % R.n.to_lower()])
 	if R.has("harvest"):
 		lines.append(["En attendant la récolte automatique", "clic maintenu sur %s" % D.DEPOSIT_N[R.harvest]])
+	# une classe ouvre les recherches de sa chaîne dans la branche Ville
+	var opens: Array = D.RESEARCH.keys().filter(func(k): return D.RESEARCH[k].req.has(id) and D.RESEARCH[k].branch != R.branch)
+	if opens.size():
+		lines.append(["À rechercher dans la branche Ville", ", ".join(opens.map(func(k): return D.RESEARCH[k].n))])
 	if D.CLASS_TALE.has(id):
 		lines.append(["Leurs exploits au donjon", "des récits peu communs"])
 	match id:
@@ -680,6 +698,11 @@ func research_lines(id: String, names: Array) -> Array:
 			lines.append(["Récolte à la main", "plus nécessaire"])
 		"agrandir":
 			lines.append(["Places par accès", "×%d" % (1 << research_rank(id))])
+		"vitesse":
+			lines.append(["Vitesse des transporteurs", "+%d %% (rang %d sur %d)" % [roundi(haul_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
+		"ponts":
+			lines.append(["Outil Pont", "%d or, sur une route droite" % D.BRIDGE_COST])
+			lines.append(["Dessous", "les follets passent sans croiser les héros"])
 		"arsenal":
 			lines.append(["La forge vend aussi", "haches, masses, lances, boucliers"])
 		"transport", "transport_2", "transport_3", "transport_4", "transport_5":
@@ -717,6 +740,8 @@ func building_promise(b: String) -> Array:
 
 ## Bâtiment débloqué par la recherche ? (route et démolition sont toujours disponibles)
 func bld_known(id: String) -> bool:
+	if id == "pont":
+		return research.has("ponts")
 	var r := D.research_of(id)
 	return r == "" or research.has(r)
 
@@ -995,7 +1020,7 @@ func house_for(p: Vector3, near: bool = false):
 	var best = null
 	var bd := 1e9
 	for h in buildings:
-		if not house_ok(h) or residents(h).size() >= D.HOUSE_CAP:
+		if not house_ok(h) or residents(h).size() >= h.house_cap():
 			continue
 		var d := U.fdist(h.pos, p)
 		if (not near or d <= D.HOUSE_R) and d < bd:
@@ -1008,7 +1033,7 @@ func free_beds() -> int:
 	var n := 0
 	for h in buildings:
 		if house_ok(h):
-			n += maxi(0, D.HOUSE_CAP - residents(h).size())
+			n += maxi(0, h.house_cap() - residents(h).size())
 	return n
 
 ## Maison démolie : ses habitants cherchent un autre toit (à portée de leur poste), sinon quittent la ville.
@@ -1074,7 +1099,7 @@ func _auto_house(b) -> bool:
 func remove_villager(v) -> void:
 	v.release()
 	if v.brk != null and buildings.has(v.brk):
-		v.brk.guests.erase(v)
+		v.brk.break_list().erase(v)
 		v.brk.draw_stock()
 	if v.scene != null:
 		for sc in scenes:
@@ -1887,6 +1912,9 @@ var dirt_mm: MultiMesh  # toutes les routes (terre battue), route principale com
 var SROADS := {}
 ## cases que les feux follets atteignent depuis la route principale (routes et routes des employés)
 var SNET := {}
+## ponts (recherche « Ponts ») : clé de la case → {"axis": 0 tablier le long de x, 1 le long de z ; "node"}.
+## La route d'origine passe dessous (axe perpendiculaire), une autre passe dessus : pas de carrefour.
+var BRIDGES := {}
 var staff_mm: MultiMesh
 ## modes de test : chaque entrée des employés est reliée d'office par une route des employés (`link_entry`)
 var auto_entry := false
@@ -2007,6 +2035,9 @@ var road_last = null  # dernière case tracée pendant un glisser
 
 ## Les chemins de terre se posent case par case (1×1), gratuitement.
 func add_road(c: Vector3) -> void:
+	# un pont reste tel quel : la route passe dessus
+	if BRIDGES.has(rkey(c)):
+		return
 	# une route des héros remplace la route des employés tracée là
 	if SROADS.has(rkey(c)):
 		_linking = true
@@ -2037,6 +2068,8 @@ func remove_staff_road(c: Vector3) -> void:
 	var k := rkey(c)
 	if not SROADS.has(k):
 		return
+	if BRIDGES.has(k):
+		remove_bridge(c)
 	var r: Dictionary = SROADS[k]
 	var last := staff_mm.visible_instance_count - 1
 	if r.i != last:
@@ -2129,16 +2162,16 @@ func pave_main() -> void:
 	compute_net()
 
 ## cases bordant un bâtiment (côté sud d'abord, puis est, ouest, nord)
+## (un pont ne sert jamais de porte)
 func _edge(p: Vector3, h: int) -> Array:
 	var out := []
 	var px := roundi(p.x)
 	var pz := roundi(p.z)
 	for side in [[0, 1], [1, 0], [-1, 0], [0, -1]]:
 		for o in range(-h + 1, h, 2):
-			if side[0] == 0:
-				out.append(Vector2i(px + o, pz + side[1] * (h + 1)))
-			else:
-				out.append(Vector2i(px + side[0] * (h + 1), pz + o))
+			var c := Vector2i(px + o, pz + side[1] * (h + 1)) if side[0] == 0 else Vector2i(px + side[0] * (h + 1), pz + o)
+			if not BRIDGES.has("%d,%d" % [c.x, c.y]):
+				out.append(c)
 	return out
 
 func linked(p: Vector3, h: int) -> bool:
@@ -2204,33 +2237,9 @@ func face_angle(p: Vector3, h: int, id := ""):
 
 func compute_net() -> void:
 	update_road_mask()
-	NET.clear()
-	var q := []
-	for k in ROADS:
-		if ROADS[k].main:
-			NET[k] = true
-			q.append(k)
-	while q.size():
-		var parts: PackedStringArray = q.pop_back().split(",")
-		var x := int(parts[0])
-		var z := int(parts[1])
-		for dd in [[2, 0], [-2, 0], [0, 2], [0, -2]]:
-			var k := "%d,%d" % [x + dd[0], z + dd[1]]
-			if ROADS.has(k) and not NET.has(k):
-				NET[k] = true
-				q.append(k)
+	NET = _flood(ROADS.keys().filter(func(k): return ROADS[k].main), false)
 	# réseau des feux follets : la route, plus les routes des employés qui s'y raccordent
-	SNET = NET.duplicate()
-	q = SNET.keys()
-	while q.size():
-		var parts: PackedStringArray = q.pop_back().split(",")
-		var x := int(parts[0])
-		var z := int(parts[1])
-		for dd in [[2, 0], [-2, 0], [0, 2], [0, -2]]:
-			var k := "%d,%d" % [x + dd[0], z + dd[1]]
-			if (ROADS.has(k) or SROADS.has(k)) and not SNET.has(k):
-				SNET[k] = true
-				q.append(k)
+	SNET = _flood(NET.keys(), true)
 	for b in buildings:
 		var was: bool = b.connected
 		b.connected = link_of(b.id, b.pos, b.half)
@@ -2250,10 +2259,147 @@ func compute_net() -> void:
 			elif (b.id == "maison" or D.STAFF_ONLY.has(b.id)) and not b.connected:
 				_lay_staff_path(b.pos + Vector3(1, 0, b.half + 1), true)
 
+## Réseau atteint depuis `seeds` : routes des héros (staff : routes des employés aussi).
+## Un pont ne fait pas carrefour : on le traverse tout droit, dans l'axe par lequel on y est entré ;
+## la route du dessous (axe perpendiculaire au tablier) doit être du bon type, le tablier prolonge la route qui y mène.
+func _flood(seeds: Array, staff: bool) -> Dictionary:
+	var out := {}
+	var seen := {}
+	var q := []
+	for k in seeds:
+		if BRIDGES.has(k):
+			# pont sur la route principale : on n'en repart que le long de la route du dessous
+			if ROADS.has(k) and ROADS[k].main:
+				out[k] = true
+				q.append([k, 1 - BRIDGES[k].axis])
+			continue
+		out[k] = true
+		q.append([k, -1])
+	var road := func(k: String) -> bool: return ROADS.has(k) or (staff and SROADS.has(k))
+	while q.size():
+		var it: Array = q.pop_back()
+		var parts: PackedStringArray = it[0].split(",")
+		var x := int(parts[0])
+		var z := int(parts[1])
+		for dd in [[2, 0, 0], [-2, 0, 0], [0, 2, 1], [0, -2, 1]]:
+			if it[1] >= 0 and dd[2] != it[1]:
+				continue
+			var k := "%d,%d" % [x + dd[0], z + dd[1]]
+			var ax := -1
+			if BRIDGES.has(k):
+				ax = dd[2]
+				# entrée par le dessous : la route qui passe sous le tablier doit être du bon type
+				if ax != BRIDGES[k].axis and not road.call(k):
+					continue
+				if seen.has(k + "|%d" % ax):
+					continue
+				seen[k + "|%d" % ax] = true
+			elif not road.call(k) or out.has(k):
+				continue
+			out[k] = true
+			q.append([k, ax])
+	return out
+
+func can_bridge(c: Vector3) -> bool:
+	return bridge_why(c) == ""
+
+## Pourquoi on ne peut pas poser de pont ici (vide si on peut).
+func bridge_why(c: Vector3) -> String:
+	var k := rkey(c)
+	if BRIDGES.has(k):
+		return "Il y a déjà un pont ici."
+	if not ROADS.has(k) and not SROADS.has(k):
+		return "Un pont se pose sur une route : la nouvelle route passera par-dessus."
+	var nx := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
+	var nz := _road_at(c + Vector3(0, 0, 2)) or _road_at(c - Vector3(0, 0, 2))
+	if nx == nz:
+		return "Il faut une route bien droite (pas un carrefour ni un bout de route)."
+	# le tablier enjambe la route : ses deux rampes doivent être libres
+	var d := Vector3(0, 0, 2) if nx else Vector3(2, 0, 0)
+	for s in [c + d, c - d]:
+		if not can_road(s):
+			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route)."
+	if gold < D.BRIDGE_COST:
+		return "Pas assez d'or (%d)." % D.BRIDGE_COST
+	return ""
+
+func _road_at(c: Vector3) -> bool:
+	var k := rkey(c)
+	return ROADS.has(k) or SROADS.has(k) or BRIDGES.has(k)
+
+func add_bridge(c: Vector3) -> void:
+	var why := bridge_why(c)
+	if why != "":
+		message(why)
+		return
+	var k := rkey(c)
+	# la route existante file le long d'un axe ; le tablier prend l'autre
+	var along_x := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
+	var axis := 1 if along_x else 0
+	gold -= D.BRIDGE_COST
+	outgo["bâtiments"] = outgo.get("bâtiments", 0) + D.BRIDGE_COST
+	var n := BMesh.bridge()
+	n.position = Vector3(c.x, U.height_at(c.x, c.z), c.z)
+	n.rotation.y = 0.0 if axis == 0 else PI / 2
+	world.add_child(n)
+	BRIDGES[k] = {"axis": axis, "node": n}
+	# héros et follets peuvent fouler la case (dessus ou dessous)
+	Nav.set_road(Nav.idx_of(c), true)
+	Nav.set_staff(Nav.idx_of(c), true)
+	Fx.sfx("build")
+	for i in 6:
+		Fx.puff(n.position + Vector3(U.rnd(-1.5, 1.5), 0.5, U.rnd(-1.5, 1.5)), "", 0xd8c8a0, 2)
+	compute_net()
+	message("Pont posé : tracez une route par-dessus, dans l'autre sens.", 4)
+
+func remove_bridge(c: Vector3, refund := true) -> void:
+	var k := rkey(c)
+	if not BRIDGES.has(k):
+		return
+	var br: Dictionary = BRIDGES[k]
+	if is_instance_valid(br.node):
+		br.node.queue_free()
+	BRIDGES.erase(k)
+	Nav.set_road(Nav.idx_of(c), ROADS.has(k))
+	Nav.set_staff(Nav.idx_of(c), SROADS.has(k))
+	if refund:
+		gold += D.BRIDGE_COST
+	compute_net()
+
+## Pont sous la position p (null sinon).
+func bridge_at(p: Vector3):
+	if BRIDGES.is_empty():
+		return null
+	return BRIDGES.get(rkey(cell_of(p)))
+
+## Hauteur du tablier à franchir pour qui avance de d en p (0 : pas sur un tablier ; on passe dessous
+## quand on suit la route d'en bas). Tablier en dos d'âne sur trois cases, 1,7 au sommet.
+func bridge_lift(p: Vector3, d: Vector3) -> float:
+	if BRIDGES.is_empty():
+		return 0.0
+	for k in BRIDGES:
+		var parts: PackedStringArray = k.split(",")
+		var bx := float(parts[0])
+		var bz := float(parts[1])
+		var ax: int = BRIDGES[k].axis
+		var along := p.x - bx if ax == 0 else p.z - bz
+		var across := p.z - bz if ax == 0 else p.x - bx
+		if absf(along) >= 3.0 or absf(across) >= 1.2:
+			continue
+		var da := absf(d.x) if ax == 0 else absf(d.z)
+		var dc := absf(d.z) if ax == 0 else absf(d.x)
+		if da < dc:
+			return 0.0
+		var t := along / 3.0
+		return 1.7 * (1.0 - t * t)
+	return 0.0
+
 func remove_road(c: Vector3) -> void:
 	var k := rkey(c)
 	if not ROADS.has(k):
 		return
+	if BRIDGES.has(k):
+		remove_bridge(c)
 	var r: Dictionary = ROADS[k]
 	var mm := dirt_mm
 	var last := mm.visible_instance_count - 1
@@ -2332,7 +2478,8 @@ func start_build(id: String) -> void:
 		foot.visible = true
 		grid.visible = true
 		hud.render_build()
-		message({"route_emp": "Cliquez ou glissez pour tracer une route des employés (gratuite) : seuls les feux follets y passent, jamais les héros. Reliez-la à l'entrée des employés (flèche au sol, derrière les ateliers) : la matière première n'entre que par là. Échap pour finir.",
+		message({"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
+			"route_emp": "Cliquez ou glissez pour tracer une route des employés (gratuite) : seuls les feux follets y passent, jamais les héros. Reliez-la à l'entrée des employés (flèche au sol, derrière les ateliers) : la matière première n'entre que par là. Échap pour finir.",
 			"route": "Cliquez ou glissez pour tracer un chemin de terre, case par case (gratuit). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
 			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}[id], 6)
@@ -2383,7 +2530,7 @@ func _mark_zones(id: String) -> void:
 			world.add_child(dep_marks)
 		var any := false
 		for h in buildings:
-			if house_ok(h) and residents(h).size() < D.HOUSE_CAP:
+			if house_ok(h) and residents(h).size() < h.house_cap():
 				Chaland.ring(h.pos, D.HOUSE_R, Chaland.VERT).reparent(dep_marks)
 				any = true
 		if not any:
@@ -2465,6 +2612,8 @@ func can_place(p: Vector3, id: String) -> bool:
 		return false
 	if D.FERTILE.has(id) and not U.fertile_ok(p, h):
 		return false
+	if id == "bains" and not U.near_water(p, h, D.BATH_WATER):
+		return false
 	if not Chaland.covered(p, id):
 		return false
 	if id != "porte":
@@ -2526,7 +2675,9 @@ func paint_hover(c: Vector3) -> void:
 	foot.scale = Vector3(2, 1, 2)
 	foot.position = Vector3(c.x, 0.1, c.z)
 	if m == "route" or m == "route_emp":
-		foot.material_override = ghost_ok_m if can_road(c) or (m == "route" and SROADS.has(rkey(c))) else ghost_bad_m
+		foot.material_override = ghost_ok_m if can_road(c) or (m == "route" and SROADS.has(rkey(c)) and not BRIDGES.has(rkey(c))) else ghost_bad_m
+	elif m == "pont":
+		foot.material_override = ghost_ok_m if can_bridge(c) else ghost_bad_m
 	elif m == "muraille":
 		foot.material_override = ghost_ok_m if (can_place(c, "muraille") and can_afford("muraille")) else ghost_bad_m
 	else:
@@ -2561,6 +2712,10 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 			put.call(c)
 		road_last = c
 		return
+	if m == "pont":
+		if not dragging:
+			add_bridge(c)
+		return
 	if m == "muraille":
 		if not can_place(c, "muraille"):
 			return
@@ -2581,6 +2736,10 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 	var b = Nav.OCC.get(Nav.idx_of(c))
 	if b != null and not dragging:
 		demolish(b)
+		return
+	# un pont se démolit seul : la route du dessous reste
+	if b == null and BRIDGES.has(rkey(c)):
+		remove_bridge(c)
 		return
 	if b == null and SROADS.has(rkey(c)):
 		remove_staff_road(c)
@@ -2674,6 +2833,8 @@ func try_place() -> void:
 			why = "%s : à bâtir à côté d'%s (cerclé de vert)." % [D.B[build_mode].name, D.DEPOSIT_N[D.DEPOSIT[build_mode]]]
 		elif D.FERTILE.has(build_mode) and not U.fertile_ok(ghost_pos, D.half_of(build_mode)):
 			why = "%s : rien ne pousse ici. À bâtir entièrement sur une terre fertile (éclairée en vert)." % D.B[build_mode].name
+		elif build_mode == "bains" and not U.near_water(ghost_pos, D.half_of(build_mode), D.BATH_WATER):
+			why = "Des bains sans eau ? À bâtir au bord d'un lac."
 		elif not Chaland.covered(ghost_pos, build_mode):
 			why = Chaland.why(build_mode)
 		message(why)

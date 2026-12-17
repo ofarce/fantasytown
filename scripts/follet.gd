@@ -14,7 +14,7 @@ const JOBS := {
 	"mandragore": ["magicien", "oreilles"], "alambic": ["magicien", "lunettes"], "echoppe": ["magicien", "pointu"],
 	"rucher": ["pretre", "voile"], "ciergerie": ["pretre", "couronne"], "temple": ["pretre", "aureole"],
 	"ferme": ["table", "paille"], "champ": ["table", "paille"], "brasserie": ["table", "beret"], "auberge": ["table", "toque"],
-	"fripier": ["ville", "melon"], "ecurie": ["ville", "bombe"], "guilde": ["ville", "gibus"], "camp": ["ville", "casque"],
+	"fripier": ["ville", "melon"], "ecurie": ["ville", "bombe"], "bains": ["ville", "melon"], "guilde": ["ville", "gibus"], "camp": ["ville", "casque"],
 	"carriere": ["pierre", "foulard"], "tour": ["pierre", "casque"], "poste": ["pierre", "casque"],
 	"": ["transport", "casquette"]}
 ## souvenir gardé par un héros reconverti : la coiffe de son ancienne classe
