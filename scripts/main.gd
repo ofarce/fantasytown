@@ -110,7 +110,7 @@ func _ready() -> void:
 		hud.start_screen.visible = false
 		G.started = true
 		G.muted = true
-	elif not uitest and not OS.get_cmdline_user_args().any(func(a): return a.begins_with("--shot")):
+	elif not uitest and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot")):
 		# pas d'écran d'accueil : la partie commence aussitôt, taverne en main
 		hud.call_deferred("_on_go")
 
