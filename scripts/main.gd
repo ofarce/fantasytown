@@ -804,6 +804,47 @@ func _test_bridge() -> void:
 	G.remove_road(spot[1])
 	print("[autotest] pont : le tablier relie un bâtiment par sa rampe %s, rampe inconstructible %s, pont retiré : délié %s" % ["ok" if on else "ERREUR (relié %s, porte %s)" % [b.connected, b.door_pos], "ok" if no_place else "ERREUR", "ok" if off else "ERREUR"])
 
+## Champ d'orge sur une terre fertile, relié seulement par une route des employés tracée jusqu'à lui.
+func _test_field() -> void:
+	G.gold += 500
+	var spot = null
+	for l in U.FERTILE:
+		for i in 80:
+			var p := G.snap(l.c + Vector3(U.rnd(-l.r, l.r), 0, U.rnd(-l.r, l.r)), "champ")
+			if G.can_place(p, "champ") and not G.link_of("champ", p, D.half_of("champ")):
+				spot = p
+				break
+		if spot != null:
+			break
+	if spot == null:
+		print("[autotest] champ : ERREUR, aucune terre fertile libre")
+		return
+	var h := D.half_of("champ")
+	var b := Building.new("champ", spot.x, spot.z)
+	G.buildings.append(b)
+	b.build_k = 1.0
+	G.compute_net()
+	var before: bool = b.connected
+	var laid := false
+	for c in G._edge(spot, h):
+		if G._lay_staff_path(Vector3(c.x, 0, c.y), true):
+			laid = true
+			break
+	G.compute_net()
+	var cells: Array = G._edge(spot, h).filter(func(c): return G.SROADS.has("%d,%d" % [c.x, c.y]))
+	print("[autotest] champ : relié par une route des employés %s (avant %s, tracée %s, cases de bord pavées %s, porte %s)" % ["ok" if b.connected and not before else "ERREUR", before, laid, cells, b.door_pos])
+	b.remove()
+	G.compute_net()
+	# une entrée des employés reliée fait partie du réseau des follets (on la traverse pour aller plus loin)
+	var ent_ok := true
+	var n_ent := 0
+	for e in G.buildings:
+		if e.entry_k >= 0 and e.entry_free():
+			n_ent += 1
+			if G.SNET.has(G.rkey(Nav.cell_pos(e.entry_k))) != e.entry_linked() or G.NET.has(G.rkey(Nav.cell_pos(e.entry_k))):
+				ent_ok = false
+	print("[autotest] entrées traversables par les follets (%d) : %s" % [n_ent, "ok" if ent_ok else "ERREUR"])
+
 func _test_depot() -> void:
 	var mine = G.find_b("mine")
 	var v = G.vills.filter(func(x): return not x.magic)[0] if G.vills.size() else null
@@ -1071,6 +1112,7 @@ func _autotest(real: float) -> void:
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
 		_test_depot()
 		_test_bridge()
+		_test_field()
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)

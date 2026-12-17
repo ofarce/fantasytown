@@ -1304,6 +1304,8 @@ func toast(t: String, dur: float, gold := false) -> void:
 	toast_l.text = t
 	_wrap_over(toast_l, Registre.txt, Registre.fs(17), 700)
 	_center_top(toast_p)
+	# la hauteur d'un texte renvoyé à la ligne n'est juste qu'après la mise en page : on recadre une image plus tard
+	_center_top.call_deferred(toast_p)
 	toast_p.modulate.a = 1
 	toast_t = dur
 

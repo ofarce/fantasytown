@@ -2332,7 +2332,14 @@ func _flood(seeds: Array, staff: bool) -> Dictionary:
 			continue
 		out[k] = true
 		q.append([k, -1])
-	var road := func(k: String) -> bool: return ROADS.has(k) or (staff and SROADS.has(k)) or RAMPS.has(k)
+	# une entrée des employés libre fait partie du réseau des follets : pavée comme une route des employés,
+	# on peut la traverser pour aller plus loin (champ → entrée de la brasserie → route)
+	var ents := {}
+	if staff:
+		for b in buildings:
+			if b.entry_k >= 0 and b.entry_free():
+				ents[rkey(Nav.cell_pos(b.entry_k))] = true
+	var road := func(k: String) -> bool: return ROADS.has(k) or (staff and (SROADS.has(k) or ents.has(k))) or RAMPS.has(k)
 	while q.size():
 		var it: Array = q.pop_back()
 		var parts: PackedStringArray = it[0].split(",")
