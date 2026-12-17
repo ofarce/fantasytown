@@ -677,7 +677,8 @@ func update(dt: float) -> void:
 				moving = not Nav.move_to(g, job.door(), spd(), dt, false, true)
 				if not moving:
 					state = "work"
-					if helper:
+					# le balai enchanté attend dans sa cabane, pas sur la route
+					if helper or magic:
 						g.visible = false
 					elif Work.POSTS.has(job.id):
 						w = Work.new(self, job)
@@ -703,6 +704,7 @@ func update(dt: float) -> void:
 						if sweep != null:
 							sweep_t = 0.0
 							state = "sweep"
+							g.visible = true
 				if not helper and randf() < dt and (w == null or w.can_leave()) and D.CHAINS.any(func(ch): return ch[0] == job.id):
 					_self_haul()
 				if state == "work" and not helper and randf() < dt * 0.5 and (w == null or w.can_leave()):

@@ -70,6 +70,8 @@ var shop_warned := {}
 var research := {}
 ## recherches en cours, une par monnaie : "heros" (récits) et "or" -> {id, t : temps écoulé, len : durée totale}
 var studies := {}
+## recherches mises en pause, déjà payées : id → {t, len} (reprises là où elles en étaient)
+var paused := {}
 var tales := 0
 var tales_total := 0
 ## récits peu communs : exploits du donjon racontés à la taverne par les héros de classe 1
@@ -123,7 +125,7 @@ func reset() -> void:
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
 	selected = []; focus = null; build_mode = ""; spawn_t = 3.0
-	shop_warned = {}; research = D.START_RESEARCH.duplicate(); studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
+	shop_warned = {}; research = D.START_RESEARCH.duplicate(); studies = {}; paused = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	if hud: hud.beer_seen = -1
@@ -557,16 +559,27 @@ func research_lock(id: String) -> String:
 		return "Attirez un premier héros en ville"
 	if D.HERO_CHAINS.has(id) and town_lv < D.TOWN_CLASS:
 		return "Il faut au moins un %s (%d héros en ville)" % [town_name(D.TOWN_CLASS), D.TOWN[D.TOWN_CLASS][1]]
-	var busy := studying(study_slot(id))
-	if busy != "":
-		return "Une recherche est déjà en cours : %s" % D.RESEARCH[busy].n
 	return ""
 
 func research_afford(id: String) -> bool:
 	return tales >= research_cost(id) and rare >= research_rare(id)
 
 func can_research(id: String) -> bool:
-	return not research_done(id) and research_lock(id) == "" and research_afford(id)
+	return not research_done(id) and research_lock(id) == "" and (paused.has(id) or research_afford(id))
+
+func is_paused(id: String) -> bool:
+	return paused.has(id)
+
+## Met en pause la recherche en cours de cette file : son avancement est gardé, elle se reprend sans repayer.
+func pause_study(slot: String) -> void:
+	if not studies.has(slot):
+		return
+	var S: Dictionary = studies[slot]
+	paused[S.id] = {"t": S.t, "len": S.len}
+	studies.erase(slot)
+	if hud:
+		hud.render_tree()
+		hud.render_study()
 
 func do_research(id: String, instant := false) -> bool:
 	if research_done(id):
@@ -576,8 +589,25 @@ func do_research(id: String, instant := false) -> bool:
 		message(lock + ".")
 		return false
 	var R: Dictionary = D.RESEARCH[id]
+	# reprise d'une recherche en pause : déjà payée, elle repart de son avancement
+	if paused.has(id) and not instant:
+		var ps := study_slot(id)
+		var cur := studying(ps)
+		pause_study(ps)
+		studies[ps] = {"id": id, "t": paused[id].t, "len": paused[id].len}
+		paused.erase(id)
+		message("Recherche reprise : %s (%d %%)%s." % [R.n, roundi(study_k(ps) * 100), "" if cur == "" else ", « %s » mise en pause" % D.RESEARCH[cur].n], 5)
+		if hud:
+			hud.render_tree()
+			hud.render_study()
+		return true
 	var cost := research_cost(id)
 	var rc := research_rare(id)
+	if paused.has(id):
+		# terminée d'office (tests) : rien à repayer
+		cost = 0
+		rc = 0
+		paused.erase(id)
 	if tales < cost or rare < rc:
 		var miss: Array = []
 		if tales < cost:
@@ -591,9 +621,11 @@ func do_research(id: String, instant := false) -> bool:
 	if hud: hud.bump_tales()
 	if not instant:
 		var slot := study_slot(id)
+		var cur := studying(slot)
+		pause_study(slot)
 		var dur: float = cost * D.RESEARCH_SEC + rc * D.RESEARCH_RARE_SEC
 		studies[slot] = {"id": id, "t": 0.0, "len": maxf(dur, D.RESEARCH_MIN)}
-		message("Recherche lancée : %s. %s" % [R.n, "Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…"], 5)
+		message("Recherche lancée : %s. %s" % [R.n, ("« %s » est mise en pause : reprenez-la quand vous voulez." % D.RESEARCH[cur].n) if cur != "" else ("Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…")], 5)
 		if hud:
 			hud.render_tree()
 			hud.render_study()

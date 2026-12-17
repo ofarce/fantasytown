@@ -754,7 +754,16 @@ func _test_research() -> void:
 	G.rare = 100
 	G.do_research("proprete")
 	var gdur: float = G.studies.or.len
-	ck.call("recherche de ville : %d s, une à la fois" % gdur, gdur == maxf(G.research_cost("proprete") * D.RESEARCH_SEC, D.RESEARCH_MIN) and not G.has_research("proprete") and not G.can_research("agrandir"))
+	ck.call("recherche de ville : %d s" % gdur, gdur == maxf(G.research_cost("proprete") * D.RESEARCH_SEC, D.RESEARCH_MIN) and not G.has_research("proprete"))
+	# pause : une autre recherche prend la file, la première garde son avancement et reprend sans repayer
+	G.step_study(gdur / 2)
+	var half := G.study_k("or")
+	G.do_research("agrandir")
+	var t_after := G.tales
+	ck.call("pause pour en lancer une autre", G.studying("or") == "agrandir" and G.is_paused("proprete") and G.can_research("proprete"))
+	G.do_research("proprete")
+	ck.call("reprise à %d %%, sans repayer" % roundi(half * 100), G.studying("or") == "proprete" and absf(G.study_k("or") - half) < 0.01 and G.tales == t_after and G.is_paused("agrandir"))
+	G.paused.erase("agrandir")
 	G.step_study(gdur + 0.1)
 	ck.call("recherche de ville terminée", G.has_research("proprete") and G.studies.is_empty())
 	G.rare = 0

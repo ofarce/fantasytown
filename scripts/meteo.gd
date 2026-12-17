@@ -862,6 +862,8 @@ static func _dragon() -> void:
 ## lune de sang et dragon dès le niveau 5. Règles : fonctions de requête (`prod_k`, `chance_bonus`…)
 ## appelées par les bâtiments, la grotte et les héros ; effets propres dans `_play` (vent, fées, ramassables).
 
+## rotation des temps en jeu (false : toujours « Grand beau » ; F6, --meteo et --meteocycle marchent encore)
+const ENABLED := false
 const FADE := 15.0
 const FIRST := 600.0
 ## poids du tirage (planche : beau temps 30, soit l'intervalle entre deux temps)
@@ -943,6 +945,8 @@ const DUR_K := 0.3
 
 static func _step_cycle(dt: float) -> void:
 	if hold or not G.started or G.over or G.main.shot_path != "":
+		return
+	if not ENABLED and not quick and id == "clair":
 		return
 	played += dt
 	if fade_dir != 0:

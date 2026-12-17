@@ -1641,7 +1641,7 @@ func _hero_card(pg: Control, id: String, rect: Rect2) -> void:
 	b.custom_minimum_size.x = minf(rect.size.x - 24, 290)
 	b.pressed.connect(_on_research.bind(id))
 	v.add_child(b)
-	tree_nodes[id] = {"rect": rect, "panel": p, "btn": b, "st": st, "sig": ""}
+	tree_nodes[id] = {"rect": rect, "panel": p, "btn": b, "st": st, "sig": "", "tip0": b.tooltip_text}
 
 ## Branche Héros : la tournée, puis guerrier et ranger (ateliers d'abord, récolte automatique ensuite),
 ## puis magicien et prêtre, qui demandent les deux premières classes et leurs récits peu communs.
@@ -1707,7 +1707,7 @@ func _tree_grid(pg: Control, br: String) -> void:
 		if br == "donjon" and R.ids.size():
 			dsc = "Niveau %d, %s.\n%s" % [D.floor_of(R.ids[0]) + 1, D.FLOORS[D.floor_of(R.ids[0])].n, dsc]
 		b.tooltip_text = dsc + (("\nDébloque : " + ", ".join(names)) if names.size() else "") + (("\nOuvre ensuite : " + ", ".join(nx)) if nx.size() else "")
-		tree_nodes[id] = {"rect": rect, "panel": null, "btn": b, "st": st, "sig": "", "inner": v}
+		tree_nodes[id] = {"rect": rect, "panel": null, "btn": b, "st": st, "sig": "", "inner": v, "tip0": b.tooltip_text}
 
 ## Recherches qui demandent `id` (celles qu'il ouvre).
 func _next_of(id: String) -> Array:
@@ -1771,6 +1771,10 @@ func toggle_tree() -> void:
 		render_tree()
 
 func _on_research(id: String) -> void:
+	# un clic sur la recherche en cours la met en pause
+	if G.is_studying(id):
+		G.pause_study(G.study_slot(id))
+		return
 	if not G.do_research(id):
 		return
 	if id == D.FIRST_RESEARCH:
@@ -1825,27 +1829,31 @@ func render_tree() -> void:
 		var shown: bool = done or busy or R.req.all(func(r): return G.research.has(r))
 		N.shown = shown
 		(N.panel if hero else N.btn).visible = shown
-		var sig := str([done, lock, can, cost, rc, arrived, rank, G.studies.keys().map(G.studying)])
+		var held: bool = G.is_paused(id)
+		var sig := str([done, lock, can, cost, rc, arrived, rank, G.studies.keys().map(G.studying), held])
 		if sig == N.sig:
 			continue
 		N.sig = sig
 		var price := G.price_text(cost, rc)
-		# en attente de la recherche en cours : affichée comme disponible, sans grisé
-		var wait: bool = not done and lock.begins_with("Une recherche")
-		var open: bool = lock == "" or wait
+		var open: bool = lock == "" or busy
 		var bg := Color("#cfe3ae") if done else (Color("#ffe9a8") if busy else (Color("#fff6dd") if open else (Color("#ffe1c2") if after != "" else Color(PARCH2, 0.6))))
 		var b: Button = N.btn
-		b.disabled = not can
+		b.disabled = not (can or busy)
+		if busy:
+			b.tooltip_text = N.get("tip0", b.tooltip_text) + "\n\nClic : mettre en pause (l'avancement est gardé)."
+		elif held:
+			b.tooltip_text = N.get("tip0", b.tooltip_text) + "\n\nEn pause à %d %% : clic pour reprendre, sans repayer." % roundi(G.paused[id].t / G.paused[id].len * 100)
+		else:
+			b.tooltip_text = N.get("tip0", b.tooltip_text)
 		if hero:
 			(N.panel as PanelContainer).add_theme_stylebox_override("panel", sb(bg, NEXT_C if after != "" else (WOOD if done or open else Color(WOOD, 0.5)), 4 if after != "" else 3, 12, 10))
 			style_button(b, GOLD, GOLD.lightened(0.2), 10, 2)
-			b.text = "Débloqué" if done else (price if rc > 0 else "Débloquer · " + price)
-			b.visible = not done and not busy
-			if wait:
-				b.add_theme_stylebox_override("disabled", sb(Color("#fffaf0"), RED, 2, 10, 5))
-				b.add_theme_color_override("font_disabled_color", RED)
+			b.text = "Mettre en pause" if busy else ("Reprendre" if held else (price if rc > 0 else "Débloquer · " + price))
+			b.visible = not done
 			if busy:
 				N.st.text = "Recherche en cours : %d %%" % roundi(G.study_k("heros") * 100)
+			elif held:
+				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
 			elif done and id == "base":
 				N.st.text = "Les héros débutants prennent la route."
 			elif done:
@@ -1863,17 +1871,16 @@ func render_tree() -> void:
 				var ds := sb(bg, WOOD, 3, 12, 5)
 				b.add_theme_stylebox_override("disabled", ds)
 			N.inner.modulate.a = 1.0 if done or busy or open else 0.55
-			if wait:
-				b.add_theme_stylebox_override("disabled", sb(bg, WOOD, 3, 12, 5))
 			N.st.text = "" if done else (price if lock == "" else "%s · après %s" % [price, D.RESEARCH[R.req[0]].n])
-			if not done and lock.begins_with("Une recherche"):
-				N.st.text = "%s · une recherche à la fois" % price
 			if after != "":
 				N.inner.modulate.a = 1.0
 				b.add_theme_stylebox_override("disabled", sb(bg, NEXT_C, 4, 12, 5))
 				N.st.text = "Ensuite · %s" % price
 			if busy:
 				N.st.text = "En cours : %d %%" % roundi(G.study_k("or") * 100)
+			elif held:
+				N.inner.modulate.a = 1.0
+				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
 			elif id == "vitesse" and rank > 0:
 				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
 			elif rank > 0:
