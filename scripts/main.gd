@@ -99,6 +99,8 @@ func _ready() -> void:
 	hud.render_build()
 	hud.render_cave()
 	hud.render_hud()
+	# modes de test : les routes des employés se tracent toutes seules jusqu'aux entrées
+	G.auto_entry = autotest or progtest or perf or uitest
 	if (autotest or progtest or perf) and not uitest:
 		hud.start_screen.visible = false
 		G.started = true
@@ -470,6 +472,7 @@ func _process(delta: float) -> void:
 	Lbl.update_all(cam)
 
 ## ----------------------------------------------------------- partie automatique (tests)
+var staff_hits := 0
 var grass_hits := 0
 
 ## Joueur automatique partant de zéro (sans triche) : affiche l'heure de jeu de chaque étape pour régler le rythme.
@@ -668,6 +671,8 @@ func _test_research() -> void:
 	G.tales = 999
 	ck.call("guerrier attend un héros", not G.do_research("guerrier", true))
 	G.first_hero = true
+	ck.call("guerrier attend un village", not G.can_research("guerrier") and G.research_lock("guerrier").contains("Village"))
+	G.town_lv = D.TOWN_CLASS
 	ck.call("magicien après guerrier et ranger", not G.can_research("magicien"))
 	ck.call("guerrier : fonderie et forge, pas la mine", G.do_research("guerrier", true) and G.bld_known("forgeron") and G.bld_known("fonderie") and not G.bld_known("mine"))
 	ck.call("mine refusée sans récit peu commun", G.rare == 0 and not G.do_research("mine", true))
@@ -793,8 +798,15 @@ func _check_grass() -> void:
 			continue
 		var near := false
 		for o in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
-			if Nav.walkable(Nav.idx_of(a.g.position + o)):
+			var k := Nav.idx_of(a.g.position + o)
+			if Nav.staff_walkable(k) if a.is_v else Nav.walkable(k):
 				near = true
+		# un héros ne met jamais le pied sur une route ou une entrée des employés
+		var hk := Nav.idx_of(a.g.position)
+		if not a.is_v and not Nav.walkable(hk) and (Nav.SG[hk] == 1 or Nav.ENT.has(hk)):
+			if staff_hits < 3:
+				print("[autotest] ERREUR : héros %s sur une route des employés en %s" % [a.name, a.g.position])
+			staff_hits += 1
 		if not near:
 			if grass_hits < 5:
 				print("[autotest] hors route : %s (%s/%s) en %s" % [a.name, a.state, a.get("action") if not a.is_v else "", a.g.position])
@@ -828,6 +840,18 @@ func _autotest(real: float) -> void:
 		G.cancel_build()
 		print("[autotest] employés : %d bâtiments à pourvoir, %s" % [G.buildings.filter(func(b): return b.needs).size(), "tous pourvus" if G.buildings.all(func(b): return not b.needs or b.worker != null) else "ERREUR"])
 		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size(), " ; isolés : ", G.buildings.filter(func(b): return not b.connected).map(func(b): return "%s %s" % [b.id, b.pos]))
+		var ents := G.buildings.filter(func(b): return D.STAFF_IN.has(b.id))
+		var hs := G.buildings.filter(func(b): return b.id == "maison")
+		var fol := G.vills.filter(func(v): return not v.magic and not v.gone)
+		var off := fol.filter(func(v): return v.job != null and v.home != null and U.fdist(v.home.pos, v.job.pos) > D.HOUSE_R)
+		var full := hs.filter(func(h): return G.residents(h).size() > D.HOUSE_CAP)
+		print("[autotest] maisons : %d, follets logés %d / %d, postes hors de portée %d, maisons surpeuplées %d : %s" % [hs.size(), fol.filter(func(v): return v.home != null).size(), fol.size(), off.size(), full.size(), "ok" if off.is_empty() and full.is_empty() and fol.all(func(v): return v.home != null) else "ERREUR"])
+		if hs.size():
+			var h0 = hs[0]
+			var rs: Array = G.residents(h0)
+			G.demolish(h0)
+			print("[autotest] maison démolie : %d habitants, relogés %d, partis %d, encore rattachés %d : %s" % [rs.size(), rs.filter(func(v): return v.home != null and not v.gone).size(), rs.filter(func(v): return v.gone).size(), G.vills.filter(func(v): return v.home == h0).size(), "ok" if G.vills.all(func(v): return v.home != h0) else "ERREUR"])
+		print("[autotest] entrées des employés : %d, reliées %d ; en défaut : %s" % [ents.size(), ents.filter(func(b): return b.entry_linked()).size(), ents.filter(func(b): return not b.entry_linked()).map(func(b): return "%s %s %s" % [b.id, b.pos, "bouchée" if not b.entry_free() else "non reliée"])])
 		var acc: Array = G.buildings.filter(func(x): return x.floor_i > 0)
 		var _near_tv: Vector3 = G.buildings.filter(func(x): return x.id == "taverne")[0].pos + Vector3(-6, 0, -11)
 		for b in G.buildings:
@@ -878,6 +902,8 @@ func _autotest(real: float) -> void:
 				lone.append(ch[1])
 		var far_ok := true
 		for ch in D.CHAINS:
+			if Chaland.FREE.has(ch[1]):
+				continue
 			for sx in range(-100, 101, 20):
 				var q := Vector3(sx, 0, 100)
 				if not G.buildings.any(func(b): return b.id == ch[0] and Chaland.in_reach(b.pos, q)) and G.can_place(q, ch[1]):
@@ -1150,7 +1176,11 @@ func _autotest(real: float) -> void:
 			print("[autotest] ennemi en ", e.g.position, " pv ", e.hp)
 		print("[autotest] taverne pv : ", G.taverne().hp if G.taverne() != null else -1, " ; bâtiments : ", G.buildings.size(), " ; stocks : ", G.buildings.map(func(b): return "%s %d/%d" % [b.id, b.inp, b.out]))
 		var cv: Cave = G.cave
-		print("[autotest] bière=%d nourriture=%d niveaux du donjon : %s ; hors route : %d" % [G.beer, G.food, cv.floors.map(func(f): return "%d/%d" % [f.wins, f.tries]), grass_hits])
+		print("[autotest] bière=%d nourriture=%d niveaux du donjon : %s ; hors route : %d ; héros sur les routes des employés : %d" % [G.beer, G.food, cv.floors.map(func(f): return "%d/%d" % [f.wins, f.tries]), grass_hits, staff_hits])
+		var prods := G.buildings.filter(func(b): return D.PRODUCERS.has(b.id) and b.connected)
+		var short := prods.filter(func(b): return G.haulers_of(b).size() < G.haul_n())
+		print("[autotest] transporteurs attitrés : palier %d, %d bâtiments producteurs, %d à court : %s ; ville : %s (%d héros), menace %d" % [G.haul_n(), prods.size(), short.size(), "ok" if short.is_empty() else "ERREUR %s" % [short.map(func(b): return "%s %d/%d" % [b.id, G.haulers_of(b).size(), G.haul_n()])], G.town_name(), G.advs.size(), roundi(G.threat)])
+		print("[autotest] livraisons par l'entrée des employés : ", G.delivered, " ; bière en cave par taverne : ", G.buildings.filter(func(b): return b.id == "taverne").map(func(b): return b.beer_left()))
 		var stuck: Array = G.advs.filter(func(a): return a.state == "queue" and (a.tb == null or not a.tb.line.any(func(e): return e.ms.has(a))))
 		print("[autotest] files d'attente : longueurs max %s ; héros perdus hors file : %d" % [line_seen, stuck.size()])
 		print("[autotest] flâneries : %d au lac, %d dans les prés ; saynètes au grand air : %d à deux, %d en solo" % [G.outings.lac, G.outings.pre, G.outings.sayn, G.outings.solo])

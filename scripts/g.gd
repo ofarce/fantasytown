@@ -10,7 +10,13 @@ var hud
 var camera: Camera3D
 
 var gold := D.START_GOLD
-var beer := 1000
+## bière : somme des caves des tavernes (tonneaux `inp` et tonneau en perce `tap`), voir `take_beer`
+var beer: int:
+	get: return beers()
+## bière de départ, versée dans la cave de la première taverne bâtie
+var beer_start := 0
+## livraisons faites par les feux follets, par matière (bilan des tests)
+var delivered := {}
 var food := 60
 var food_t := 0.0
 ## jour du calendrier : un par cycle de nourriture (D.FOOD_CYCLE), affiché par l'éphéméride du HUD
@@ -32,6 +38,9 @@ var calm := 0.0
 var earned := 0
 ## or gagné et dépensé par source depuis le début (relevés du --progtest)
 var income := {}
+## flux réels (or, nourriture) : [horloge de la ville, quantité], lus par `flow_rate` pour le compteur du HUD
+var flows := {"or": [], "food": []}
+const FLOW_WINDOW := 60.0
 var outgo := {}
 var wave := 0
 var waves_won := 0
@@ -78,6 +87,8 @@ var faction := ""
 var scene_t := 3.0
 var brawl_t := 25.0
 var job_t := 0.0
+## niveau de ville atteint (indice de D.TOWN)
+var town_lv := 0
 var muted := false
 var cave: Cave
 var city: City
@@ -105,18 +116,18 @@ func _init() -> void:
 ## Remet tout l'état à zéro (nouvelle partie).
 func reset() -> void:
 	built = {}
-	beer = D.START_BEER; food = D.START_FOOD; food_t = 0.0; day = 1; pay_t = 0.0; strike = false; overview = false
+	beer_start = D.START_BEER; delivered = {}; food = D.START_FOOD; food_t = 0.0; day = 1; pay_t = 0.0; strike = false; overview = false
 	dry_t = 0.0; arena_t = 0.0; fronde = {}
-	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; wave = 0; waves_won = 0
+	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; flows = {"or": [], "food": []}; wave = 0; waves_won = 0
 	countdown = -1.0; over = false; started = false; speed = 1
 	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
 	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
 	selected = []; focus = null; build_mode = ""; spawn_t = 3.0
 	shop_warned = {}; research = {}; studies = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
-	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0
+	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
-	ROADS = {}; NET = {}
+	ROADS = {}; NET = {}; SROADS = {}; SNET = {}
 	city = City.new()
 	Lbl.all = []
 	Fx.smokes = []
@@ -173,6 +184,29 @@ func ore_mesh() -> Mesh:
 	return _ore
 
 ## ----------------------------------------------------------- requêtes
+## Chopes en cave dans toutes les tavernes.
+func beers() -> int:
+	var n := 0
+	for b in buildings:
+		if b.id == "taverne":
+			n += b.beer_left()
+	return n
+
+## Tire n chopes : d'abord à la taverne b, puis dans les caves les mieux garnies. Rend le nombre tiré.
+func take_beer(n: int, b = null) -> int:
+	var got := 0
+	if b != null and b.id == "taverne":
+		got += b.take_beer(n)
+	while got < n:
+		var best = null
+		for t in buildings:
+			if t.id == "taverne" and t.beer_left() > 0 and (best == null or t.beer_left() > best.beer_left()):
+				best = t
+		if best == null:
+			break
+		got += best.take_beer(n - got)
+	return got
+
 func taverne():
 	for b in buildings:
 		if b.id == "taverne":
@@ -259,8 +293,26 @@ func nearest_defender(p: Vector3, r: float):
 	return best
 
 ## ----------------------------------------------------------- or et messages
+## Note un flux récurrent (recette ou dépense) pour le compteur du HUD.
+func flow(k: String, n: int) -> void:
+	if n != 0 and city != null:
+		flows[k].append([city.clock, n])
+
+## Solde réel d'un cycle (30 s) d'après les dernières secondes de jeu : recettes moins paie, impôt et entretien.
+func flow_rate(k: String) -> float:
+	if city == null:
+		return 0.0
+	var l: Array = flows[k]
+	while l.size() and city.clock - l[0][0] > FLOW_WINDOW:
+		l.pop_front()
+	var sum := 0.0
+	for e in l:
+		sum += e[1]
+	return sum * D.PAY_CYCLE / clampf(city.clock, D.PAY_CYCLE, FLOW_WINDOW)
+
 func add_gold(n: int, p = null, add_threat: bool = true, src: String = "?") -> void:
 	gold += n
+	flow("or", n)
 	earned += n
 	income[src] = income.get(src, 0) + n
 	if add_threat and calm <= 0:
@@ -473,6 +525,8 @@ func research_lock(id: String) -> String:
 			return "Recherche requise : %s" % D.RESEARCH[r].n
 	if D.HERO_CHAINS.has(id) and not first_hero:
 		return "Attirez un premier héros en ville"
+	if D.HERO_CHAINS.has(id) and town_lv < D.TOWN_CLASS:
+		return "Il faut au moins un %s (%d héros en ville)" % [town_name(D.TOWN_CLASS), D.TOWN[D.TOWN_CLASS][1]]
 	var busy := studying(study_slot(id))
 	if busy != "":
 		return "Une recherche est déjà en cours : %s" % D.RESEARCH[busy].n
@@ -564,8 +618,8 @@ func finish_research(id: String, announce := false) -> void:
 		message("Accès débloqué : niveau %d, %s. À bâtir : %s." % [fi + 1, D.FLOORS[fi].n, ", ".join(names)], 6)
 	else:
 		message("Recherche terminée : %s.%s" % [R.n, (" Débloqué : %s." % ", ".join(names)) if names.size() else ""], 6)
-	if id == "transport":
-		spawn_haulers()
+	if D.HAUL_IDS.has(id):
+		assign_jobs()
 	if hud:
 		hud.render_build()
 		hud.render_tree()
@@ -610,8 +664,8 @@ func research_lines(id: String, names: Array) -> Array:
 			lines.append(["Places par accès", "×%d" % (1 << research_rank(id))])
 		"arsenal":
 			lines.append(["La forge vend aussi", "haches, masses, lances, boucliers"])
-		"transport":
-			lines.append(["Transporteurs", "+3, à leur poste tout de suite"])
+		"transport", "transport_2", "transport_3", "transport_4", "transport_5":
+			lines.append(["Transporteurs", "%d par bâtiment producteur, posé ou à venir" % (D.HAUL_IDS.find(id) + 1)])
 	return lines
 
 ## « 2 minerais », « 1 lingot », « 3 bâtons étranges ».
@@ -838,6 +892,7 @@ func access_enter(b, a) -> void:
 	if fee > 0 and gold >= fee:
 		gold -= fee
 		outgo["entretien"] = outgo.get("entretien", 0) + fee
+		flow("or", -fee)
 		Lbl.float_text(top, "-%d or" % fee, "r")
 		if hud: hud.bump_gold()
 	var toll: int = D.acc(b.id, "toll", 0)
@@ -904,8 +959,97 @@ func _cheer(p: Vector3, rad: float, n: float) -> void:
 ## ----------------------------------------------------------- habitants
 func add_villager(nm: String, tunic: int, p: Vector3, intro: String, from = null, magic: bool = false) -> Villager:
 	var v := Villager.new(nm, tunic, p, intro, from, magic)
+	if not magic:
+		v.home = house_for(p)
 	vills.append(v)
 	return v
+
+## ----------------------------------------------------------- maisons des feux follets
+## Habitants logés dans la maison h.
+func residents(h) -> Array:
+	return vills.filter(func(v): return v.home == h and not v.gone)
+
+func house_ok(h) -> bool:
+	return buildings.has(h) and h.id == "maison" and h.connected and (h.build_k >= 1.0 or auto_entry)
+
+## Maison libre la plus proche de p ; `near` : à D.HOUSE_R au plus (poste d'un employé). null : aucune.
+func house_for(p: Vector3, near: bool = false):
+	var best = null
+	var bd := 1e9
+	for h in buildings:
+		if not house_ok(h) or residents(h).size() >= D.HOUSE_CAP:
+			continue
+		var d := U.fdist(h.pos, p)
+		if (not near or d <= D.HOUSE_R) and d < bd:
+			bd = d
+			best = h
+	return best
+
+## Lits libres dans toutes les maisons.
+func free_beds() -> int:
+	var n := 0
+	for h in buildings:
+		if house_ok(h):
+			n += maxi(0, D.HOUSE_CAP - residents(h).size())
+	return n
+
+## Maison démolie : ses habitants cherchent un autre toit (à portée de leur poste), sinon quittent la ville.
+func rehouse(h) -> void:
+	for v in vills.duplicate():
+		if v.home != h or v.gone:
+			continue
+		var nh = house_for(v.job.pos if v.job != null else v.g.position, v.job != null)
+		if nh != null:
+			v.home = nh
+		else:
+			evict(v)
+
+## Plus de toit : l'habitant s'en va, son poste attend une nouvelle maison.
+func evict(v) -> void:
+	var b = v.job
+	v.release()
+	if v.carry > 0:
+		v.carry = 0
+		v.show_load()
+	if v.w != null:
+		v._end_work()
+	if v.brk != null:
+		v._end_break()
+	v.home = null
+	v.gone = true
+	v.g.visible = true
+	v.state = "gone"
+	v.say(U.pick(["Plus de toit ? Je m'en vais.", "Dormir dehors ? Je suis un feu follet, pas un champignon !", "Adieu, la ville !"]), 4, "sad")
+	if b != null and buildings.has(b):
+		v.job = null
+		b.worker = null
+		b.draw_stock()
+		Lbl.float_text(b.pos + Vector3(0, 3.8, 0), "Sans toit !", "r")
+	message("%s n'a plus de maison et quitte la ville. Bâtissez une maison des follets à 10 cases au plus de son poste." % v.first, 5)
+
+## Modes de test : une maison gratuite à portée du poste b, posée d'office (vrai si réussi).
+func _auto_house(b) -> bool:
+	# loin de la route principale, où les tests posent leurs bâtiments ; puis une route des employés jusqu'au réseau
+	var best = null
+	var bs := -1e9
+	var r := int(D.HOUSE_R) - 2
+	for dx in range(-r, r + 1, 2):
+		for dz in range(-r, r + 1, 2):
+			var p := Vector3(roundf((b.pos.x + dx) / 2) * 2, 0, roundf((b.pos.z + dz) / 2) * 2)
+			var d := U.fdist(p, b.pos)
+			var front := p + Vector3(1, 0, D.half_of("maison") + 1)
+			var sc := absf(p.z - U.RZ) - d * 0.3
+			if sc > bs and d <= D.HOUSE_R - 1 and can_place(p, "maison") and (SNET.has(rkey(front)) or can_road(front)):
+				bs = sc
+				best = p
+	if best == null:
+		return false
+	var h := Building.new("maison", best.x, best.z)
+	buildings.append(h)
+	_lay_staff_path(best + Vector3(1, 0, D.half_of("maison") + 1), true)
+	h.connected = linked_staff(h.pos, h.half)
+	h.door_pos = road_door(h.pos, h.half)
+	return h.connected
 
 func remove_villager(v) -> void:
 	v.release()
@@ -951,11 +1095,9 @@ func quit_job(v) -> void:
 		Lbl.float_text(b.pos + Vector3(0, 3.8, 0), "Démission !", "r")
 		message("%s rend son tablier : %s ferme en attendant un remplaçant (%d s)." % [v.first, b.d.name, int(D.REHIRE)], 6)
 	else:
-		message("%s, transporteur, rend son tablier. Un cousin éloigné arrivera bientôt." % v.first, 5)
-		later(D.REHIRE, func():
-			if not over and has_research("transport"):
-				var p: Vector3 = taverne().door() if taverne() != null else U.SPAWN
-				add_villager("%s le Cousin éloigné" % U.pick(D.FIRST), U.pick(D.TUNICS), p, "On m'a dit qu'il y avait une place ?"))
+		if v.post != null and buildings.has(v.post):
+			v.post.haul_t = D.REHIRE
+		message("%s, transporteur, rend son tablier. Un remplaçant arrivera dans %d s." % [v.first, int(D.REHIRE)], 5)
 
 ## Un habitant bousculé appelle la garde : le garde libre le plus proche (s'il y a un poste) ramasse l'ivrogne.
 func report_drunk(a, v) -> void:
@@ -1053,24 +1195,57 @@ func end_fronde(how: String) -> void:
 	if hud: hud.render_fronde()
 
 ## Chaque bâtiment relié à la route vient avec son employé, déjà sur le pas de la porte.
+## ----------------------------------------------------------- niveaux de ville
+func town_name(i: int = -1) -> String:
+	return D.TOWN[town_lv if i < 0 else i][0]
+
+## Le nombre de héros en ville fait monter la ville d'un niveau (jamais redescendre).
+func step_town() -> void:
+	while town_lv < D.TOWN.size() - 1 and advs.size() >= D.TOWN[town_lv + 1][1]:
+		town_lv += 1
+		var lines := [["Héros en ville", "%d" % advs.size()]]
+		if town_lv == D.TOWN_CLASS:
+			lines.append(["Classes de héros", "Guerrier et Ranger à rechercher (T)"])
+		if town_lv == D.TOWN_WAVES:
+			lines.append(["Attention", "vagues d'attaque et bagarres de rue"])
+		if town_lv < D.TOWN.size() - 1:
+			lines.append(["Prochain niveau", "%s à %d héros" % [town_name(town_lv + 1), D.TOWN[town_lv + 1][1]]])
+		Fx.sfx("fanfare", null)
+		if hud:
+			hud.reward("La ville devient : %s" % town_name(), lines, 6.0)
+		else:
+			print("[ville] ", town_name())
+
 func assign_jobs() -> void:
-	for b in buildings:
+	if _linking:
+		return
+	for b in buildings.duplicate():
 		if b.id == "balayeur" and b.connected and b.build_k >= 1.0:
 			# niveaux de la cabane : un balai de plus par niveau
 			b.brooms = b.brooms.filter(func(mb): return vills.has(mb))
 			while vills.has(b.worker) and b.brooms.size() < b.lv - 1:
 				b.brooms.append(_wake_broom(b))
+		b.homeless = false
 		if b.needs and b.connected and not vills.has(b.worker) and b.hire_t <= 0:
 			if b.id == "balayeur":
 				# pas d'employé à la cabane du balayeur : un balai enchanté s'éveille et sort tout seul
 				b.worker = _wake_broom(b)
 				b.draw_stock()
 				continue
-			var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), b.door(), "Je prends le poste à : %s !" % b.d.name)
+			# un feu follet ne prend un poste qu'à portée d'une maison qui a un lit libre
+			var h = house_for(b.pos, true)
+			if h == null and auto_entry and _auto_house(b):
+				h = house_for(b.pos, true)
+			if h == null:
+				b.homeless = true
+				continue
+			var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je prends le poste à : %s !" % b.d.name)
+			v.home = h
 			v.job = b
 			v.state = "toWork"
 			b.worker = v
 			b.draw_stock()
+		_assign_haulers(b)
 
 func _wake_broom(b) -> Villager:
 	var mb := add_villager("%s le Balai" % U.pick(["Fridolin", "Brindille", "Balthazar", "Paillette", "Frotte-Pavé", "Plumeau", "Ramasse-Miette", "Poussière", "Escoubette"]), 0, b.door(), "Fsht ! Un balai enchanté s'éveille !", null, true)
@@ -1078,23 +1253,56 @@ func _wake_broom(b) -> Villager:
 	mb.state = "toWork"
 	return mb
 
-## Recherche « Transporteurs » : trois cousins du tavernier arrivent pour livrer à la place des employés.
-## Ils sortent de la taverne (ou arrivent par la route s'il n'y en a pas), pour qu'on les voie aussitôt à l'œuvre.
-func spawn_haulers() -> void:
-	var tv = taverne()
-	var p: Vector3 = tv.door() if tv != null and tv.connected else U.SPAWN
-	add_villager("Gaston le Cousin", 0x8a6a3a, p, "Salut cousin ! On porte quoi ?")
-	add_villager("Mireille la Cousine", 0x7a5a8a, p + Vector3(0.6, 0, 0), "Les transporteurs sont là !")
-	add_villager("Norbert le Petit-Cousin", 0x4a7a5a, p + Vector3(-0.6, 0, 0), "Y a à manger ?")
-	Fx.puff(p, "", 0xe8d8b8, 6)
-	message("Trois cousins du tavernier sortent de la taverne : ils livreront désormais les marchandises, les employés restent à leur poste.", 6)
+## ----------------------------------------------------------- transporteurs attitrés
+## Paliers de la recherche « Transporteurs » : un transporteur par bâtiment producteur et par palier.
+func haul_n() -> int:
+	return D.HAUL_IDS.filter(func(r): return research.has(r)).size()
 
-## Manque-t-il des transporteurs ? (un pour trois bâtiments à employé, trois au moins ; seulement après la recherche)
+## Transporteurs vivants de b.
+func haulers_of(b) -> Array:
+	return b.haulers.filter(func(v): return vills.has(v) and not v.gone)
+
+## Bâtiment producteur relié qui attend un transporteur (null : aucun).
+func _post_wanting(p: Vector3):
+	var best = null
+	var bd := 1e9
+	for b in buildings:
+		if D.PRODUCERS.has(b.id) and b.connected and b.build_k >= 1.0 and b.haul_t <= 0 and haulers_of(b).size() < haul_n() and house_for(b.pos, true) != null:
+			var d := U.fdist(b.pos, p)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+## Chaque bâtiment producteur reçoit ses transporteurs (logés à 10 cases au plus), dès la recherche et pour chaque bâtiment posé ensuite.
+func _assign_haulers(b) -> void:
+	if not D.PRODUCERS.has(b.id) or not b.connected or b.build_k < 1.0:
+		return
+	b.haulers = haulers_of(b)
+	while b.haulers.size() < haul_n() and b.haul_t <= 0:
+		var h = house_for(b.pos, true)
+		if h == null and auto_entry and _auto_house(b):
+			h = house_for(b.pos, true)
+		if h == null:
+			b.homeless = true
+			return
+		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je livre pour : %s !" % b.d.name)
+		v.home = h
+		v.post = b
+		b.haulers.append(v)
+
+## Un héros reconverti devient transporteur d'un bâtiment qui en manque (sinon transporteur libre).
+func give_post(v) -> void:
+	var b = _post_wanting(v.g.position)
+	if b == null:
+		return
+	v.post = b
+	v.home = house_for(b.pos, true)
+	b.haulers.append(v)
+
+## Manque-t-il des transporteurs ? (après la recherche, un bâtiment producteur en attend un et une maison a un lit à portée)
 func need_haulers() -> bool:
-	if not has_research("transport"):
-		return false
-	var want := maxi(3, buildings.filter(func(b): return b.needs and b.connected).size() / 3)
-	return vills.filter(func(v): return v.job == null and not v.gone).size() < want
+	return haul_n() > 0 and _post_wanting(U.TOWN_C) != null
 
 ## ----------------------------------------------------------- vagues
 func announce_wave() -> void:
@@ -1579,7 +1787,7 @@ func step_brawls(dt: float) -> void:
 			message("%s remporte la bagarre de rue !" % wp.name if wp != null else "Match nul dans la bagarre de rue. Tout le monde a mal.", 4)
 		i -= 1
 	brawl_t -= dt
-	if brawl_t > 0 or brawls.size():
+	if brawl_t > 0 or brawls.size() or town_lv < D.TOWN_WAVES:
 		return
 	brawl_t = U.rnd(18, 30)
 	var free := func(p): return p.ms.size() and p.ms.all(func(m): return m.g.visible and m.brawl == null and m.scene == null and m.state != "fight" and m.action != "leave" and m.state != "dungeonWait")
@@ -1627,6 +1835,14 @@ func step_brawls(dt: float) -> void:
 var ROADS := {}
 var NET := {}
 var dirt_mm: MultiMesh  # toutes les routes (terre battue), route principale comprise
+## routes des employés (pavées, réservées aux feux follets) : clé → {i}
+var SROADS := {}
+## cases que les feux follets atteignent depuis la route principale (routes et routes des employés)
+var SNET := {}
+var staff_mm: MultiMesh
+## modes de test : chaque entrée des employés est reliée d'office par une route des employés (`link_entry`)
+var auto_entry := false
+var _linking := false
 var road_mask_img: Image
 var road_mask: ImageTexture
 
@@ -1654,15 +1870,23 @@ func build_roads() -> void:
 	dirt_mm.instance_count = 9000
 	dirt_mm.visible_instance_count = 0
 	_road_mmi(dirt_mm, Style.road_material(false, road_mask) if Style.painted() else _dirt_mat())
+	staff_mm = MultiMesh.new()
+	staff_mm.transform_format = MultiMesh.TRANSFORM_3D
+	staff_mm.use_colors = true
+	staff_mm.mesh = box
+	staff_mm.instance_count = 9000
+	staff_mm.visible_instance_count = 0
+	_road_mmi(staff_mm, Style.road_material(true, road_mask) if Style.painted() else _dirt_mat())
 
 ## Masque des routes : rouge = route, bleu = bâtiment (un texel par case).
 func update_road_mask() -> void:
 	if road_mask == null:
 		return
 	road_mask_img.fill(Color.BLACK)
-	for k in ROADS:
+	# vert : routes des employés (pavées, voir Style.road_material)
+	for k in ROADS.keys() + SROADS.keys():
 		var xz: PackedStringArray = k.split(",")
-		road_mask_img.set_pixel((int(xz[0]) + Nav.GH - 1) / 2, (int(xz[1]) + Nav.GH - 1) / 2, Color(1, 0, 0))
+		road_mask_img.set_pixel((int(xz[0]) + Nav.GH - 1) / 2, (int(xz[1]) + Nav.GH - 1) / 2, Color(1, 1 if SROADS.has(k) else 0, 0))
 	# bleu : emprise des bâtiments (l'herbe y disparaît, et s'écrase tout autour)
 	for b in buildings:
 		if world.has_method("clear_flora"):
@@ -1719,7 +1943,10 @@ func _dirt_mat() -> StandardMaterial3D:
 	return mat
 
 func can_road(c: Vector3) -> bool:
-	if absf(c.x) > U.TOWN_R - 1 or absf(c.z) > U.TOWN_R - 1 or ROADS.has(rkey(c)):
+	if absf(c.x) > U.TOWN_R - 1 or absf(c.z) > U.TOWN_R - 1 or ROADS.has(rkey(c)) or SROADS.has(rkey(c)):
+		return false
+	# une entrée des employés reste fermée aux héros
+	if Nav.ENT.has(Nav.idx_of(c)):
 		return false
 	if U.fdist(c, U.CAVE_POS) < 9 or not U.land_ok(c, 1.0):
 		return false
@@ -1732,11 +1959,99 @@ var road_last = null  # dernière case tracée pendant un glisser
 
 ## Les chemins de terre se posent case par case (1×1), gratuitement.
 func add_road(c: Vector3) -> void:
+	# une route des héros remplace la route des employés tracée là
+	if SROADS.has(rkey(c)):
+		_linking = true
+		remove_staff_road(c)
+		_linking = false
 	if not can_road(c):
 		return
 	place_road(c, false)
 	compute_net()
 	Fx.sfx("road")
+
+## Route des employés : mêmes règles qu'un chemin, case par case et gratuite ; les héros n'y passent pas.
+func add_staff_road(c: Vector3) -> void:
+	if not can_road(c):
+		return
+	var i := staff_mm.visible_instance_count
+	staff_mm.set_instance_transform(i, Transform3D(Basis(), Vector3(c.x, 0.03, c.z)))
+	staff_mm.set_instance_color(i, Color(0.82, 0.86, 0.95) if not Style.painted() else Color(1, 1, 1).darkened(randf() * 0.05))
+	SROADS[rkey(c)] = {"i": i}
+	if world.has_method("clear_flora"):
+		world.clear_flora(c.x - 1.4, c.z - 1.4, c.x + 1.4, c.z + 1.4)
+	Nav.set_staff(Nav.idx_of(c), true)
+	staff_mm.visible_instance_count = i + 1
+	compute_net()
+	Fx.sfx("road")
+
+func remove_staff_road(c: Vector3) -> void:
+	var k := rkey(c)
+	if not SROADS.has(k):
+		return
+	var r: Dictionary = SROADS[k]
+	var last := staff_mm.visible_instance_count - 1
+	if r.i != last:
+		staff_mm.set_instance_transform(r.i, staff_mm.get_instance_transform(last))
+		staff_mm.set_instance_color(r.i, staff_mm.get_instance_color(last))
+		for kk in SROADS:
+			if SROADS[kk].i == last:
+				SROADS[kk].i = r.i
+				break
+	SROADS.erase(k)
+	Nav.set_staff(Nav.idx_of(c), false)
+	staff_mm.visible_instance_count = last
+	compute_net()
+
+## Trace une route des employés de l'entrée de b jusqu'au réseau (modes de test) ; vrai si l'entrée est reliée.
+func link_entry(b) -> bool:
+	if b.entry_k < 0 or b.entry_linked() or not b.entry_free():
+		return b.entry_linked()
+	_lay_staff_path(Nav.cell_pos(b.entry_k), false)
+	return b.entry_linked()
+
+## Retire les routes des employés sous l'emprise d'un bâtiment (modes de test).
+func _clear_staff(p: Vector3, h: int) -> void:
+	_linking = true
+	for k in SROADS.keys():
+		var xz: PackedStringArray = k.split(",")
+		if absf(float(xz[0]) - p.x) < h and absf(float(xz[1]) - p.z) < h:
+			remove_staff_road(Vector3(float(xz[0]), 0, float(xz[1])))
+	_linking = false
+
+## Route des employés la plus courte de la case start jusqu'au réseau des follets (start pavée aussi si `with_start`).
+func _lay_staff_path(start: Vector3, with_start: bool) -> bool:
+	if with_start and SNET.has(rkey(start)):
+		return true
+	var prev := {rkey(start): null}
+	var q := [start]
+	var goal = null
+	while q.size() and goal == null:
+		var c: Vector3 = q.pop_front()
+		for dd in [Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 2), Vector3(0, 0, -2)]:
+			var n: Vector3 = c + dd
+			var k := rkey(n)
+			if prev.has(k) or prev.size() > 4000:
+				continue
+			if SNET.has(k):
+				prev[k] = c
+				goal = c
+				break
+			if can_road(n):
+				prev[k] = c
+				q.append(n)
+	if goal == null:
+		return false
+	_linking = true
+	var c = goal
+	while c != null and rkey(c) != rkey(start):
+		add_staff_road(c)
+		c = prev[rkey(c)]
+	if with_start:
+		add_staff_road(start)
+	_linking = false
+	compute_net()
+	return true
 
 func place_road(c: Vector3, is_main: bool) -> void:
 	var mm := dirt_mm  # la route principale a le même aspect que les chemins du joueur
@@ -1784,6 +2099,13 @@ func linked(p: Vector3, h: int) -> bool:
 			return true
 	return false
 
+## Bordé par une case du réseau des feux follets (route ou route des employés reliée) ?
+func linked_staff(p: Vector3, h: int) -> bool:
+	for c in _edge(p, h):
+		if SNET.has("%d,%d" % [c.x, c.y]):
+			return true
+	return false
+
 ## Case de route reliée qui sert de porte (null si aucune).
 func road_door(p: Vector3, h: int):
 	var fallback = null
@@ -1822,15 +2144,34 @@ func compute_net() -> void:
 			if ROADS.has(k) and not NET.has(k):
 				NET[k] = true
 				q.append(k)
+	# réseau des feux follets : la route, plus les routes des employés qui s'y raccordent
+	SNET = NET.duplicate()
+	q = SNET.keys()
+	while q.size():
+		var parts: PackedStringArray = q.pop_back().split(",")
+		var x := int(parts[0])
+		var z := int(parts[1])
+		for dd in [[2, 0], [-2, 0], [0, 2], [0, -2]]:
+			var k := "%d,%d" % [x + dd[0], z + dd[1]]
+			if (ROADS.has(k) or SROADS.has(k)) and not SNET.has(k):
+				SNET[k] = true
+				q.append(k)
 	for b in buildings:
 		var was: bool = b.connected
-		b.connected = linked(b.pos, b.half)
+		b.connected = linked_staff(b.pos, b.half) if b.id == "maison" else linked(b.pos, b.half)
 		b.door_pos = road_door(b.pos, b.half)
 		b.face_road(true)
+		b.place_entry()
 		if not was and b.connected and not D.DECOR.has(b.id):
 			Lbl.float_text(b.pos + Vector3(0, 4, 0), "Relié à la route !", "g")
 		b.draw_stock()
 	assign_jobs()
+	if auto_entry and not _linking:
+		for b in buildings.duplicate():
+			if D.STAFF_IN.has(b.id) and b.connected and not b.entry_linked():
+				link_entry(b)
+			elif b.id == "maison" and not b.connected:
+				_lay_staff_path(b.pos + Vector3(1, 0, b.half + 1), true)
 
 func remove_road(c: Vector3) -> void:
 	var k := rkey(c)
@@ -1904,7 +2245,7 @@ func start_build(id: String) -> void:
 	if not bld_known(id):
 		message("À débloquer d'abord dans l'arbre de recherche (T) : %s." % D.RESEARCH[D.research_of(id)].n)
 		return
-	if id != "taverne" and id != "demolir" and id != "route" and taverne() == null:
+	if id != "taverne" and id != "demolir" and id != "route" and id != "route_emp" and taverne() == null:
 		message("D'abord la taverne ! On ne bâtit pas une ville sans bière.")
 		return
 	cancel_build()
@@ -1914,7 +2255,8 @@ func start_build(id: String) -> void:
 		foot.visible = true
 		grid.visible = true
 		hud.render_build()
-		message({"route": "Cliquez ou glissez pour tracer un chemin de terre, case par case (gratuit). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
+		message({"route_emp": "Cliquez ou glissez pour tracer une route des employés (gratuite) : seuls les feux follets y passent, jamais les héros. Reliez-la à l'entrée des employés (flèche au sol, derrière les ateliers) : la matière première n'entre que par là. Échap pour finir.",
+			"route": "Cliquez ou glissez pour tracer un chemin de terre, case par case (gratuit). Personne ne marche dans l'herbe : tout doit être relié par la route. Un bâtiment ne fonctionne que s'il touche une route reliée à la route principale. Échap pour finir.",
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
 			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}[id], 6)
 		return
@@ -1957,13 +2299,26 @@ func _mark_deposits(k: String) -> void:
 ## Où poser id : terres fertiles éclairées, zones de chalandise des fournisseurs cerclées de vert.
 func _mark_zones(id: String) -> void:
 	Fertile.highlight(D.FERTILE.has(id))
-	if Chaland.supplier(id) == "":
+	# poste d'un feu follet : zones des maisons qui ont un lit libre, en vert
+	if D.needs_worker(id) and id != "balayeur":
+		if dep_marks == null:
+			dep_marks = Node3D.new()
+			world.add_child(dep_marks)
+		var any := false
+		for h in buildings:
+			if house_ok(h) and residents(h).size() < D.HOUSE_CAP:
+				Chaland.ring(h.pos, D.HOUSE_R, Chaland.VERT).reparent(dep_marks)
+				any = true
+		if not any:
+			message("Aucune maison des follets n'a de lit libre : sans elle, %s n'aura pas d'employé." % D.B[id].name, 5)
+	if Chaland.supplier(id) == "" or Chaland.FREE.has(id):
 		return
 	if dep_marks == null:
 		dep_marks = Node3D.new()
 		world.add_child(dep_marks)
+	var before := dep_marks.get_child_count()
 	Chaland.mark(dep_marks, id)
-	if dep_marks.get_child_count() == 0:
+	if dep_marks.get_child_count() == before:
 		message(Chaland.why(id), 5)
 
 func _ghostify(n: Node) -> void:
@@ -2034,6 +2389,15 @@ func can_place(p: Vector3, id: String) -> bool:
 			var xz: PackedStringArray = k.split(",")
 			if absf(float(xz[0]) - p.x) < h and absf(float(xz[1]) - p.z) < h:
 				return false
+	# modes de test : les routes des employés tracées d'office cèdent la place (`_clear_staff`)
+	for k in SROADS:
+		var xz: PackedStringArray = k.split(",")
+		if absf(float(xz[0]) - p.x) < h and absf(float(xz[1]) - p.z) < h and not auto_entry:
+			return false
+	for k in Nav.ENT:
+		var e := Nav.cell_pos(k)
+		if absf(e.x - p.x) < h and absf(e.z - p.z) < h:
+			return false
 	if U.fdist(p, cave.entrance) < 2.5:
 		return false
 	return true
@@ -2078,13 +2442,15 @@ func paint_hover(c: Vector3) -> void:
 	foot.visible = true
 	foot.scale = Vector3(2, 1, 2)
 	foot.position = Vector3(c.x, 0.1, c.z)
-	if m == "route":
-		foot.material_override = ghost_ok_m if can_road(c) else ghost_bad_m
+	if m == "route" or m == "route_emp":
+		foot.material_override = ghost_ok_m if can_road(c) or (m == "route" and SROADS.has(rkey(c))) else ghost_bad_m
 	elif m == "muraille":
 		foot.material_override = ghost_ok_m if (can_place(c, "muraille") and can_afford("muraille")) else ghost_bad_m
 	else:
 		var b = Nav.OCC.get(Nav.idx_of(c))
 		var r = ROADS.get(rkey(c))
+		if r == null and SROADS.has(rkey(c)):
+			r = {"main": false}
 		if b != null:
 			var h: float = b.half * 2 + 0.3
 			foot.scale = Vector3(h, 1, h)
@@ -2097,18 +2463,19 @@ func paint_hover(c: Vector3) -> void:
 
 func paint_at(c: Vector3, dragging: bool) -> void:
 	var m := build_mode
-	if m == "route":
+	if m == "route" or m == "route_emp":
+		var put := add_road if m == "route" else add_staff_road
 		# glisser vite saute des cases : on relie à la case précédente par un tracé en L (cases voisines par un côté)
 		if dragging and road_last != null:
 			var p: Vector3 = road_last
 			while p.x != c.x:
 				p.x += signf(c.x - p.x) * 2
-				add_road(p)
+				put.call(p)
 			while p.z != c.z:
 				p.z += signf(c.z - p.z) * 2
-				add_road(p)
+				put.call(p)
 		else:
-			add_road(c)
+			put.call(c)
 		road_last = c
 		return
 	if m == "muraille":
@@ -2131,6 +2498,9 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 	var b = Nav.OCC.get(Nav.idx_of(c))
 	if b != null and not dragging:
 		demolish(b)
+		return
+	if b == null and SROADS.has(rkey(c)):
+		remove_staff_road(c)
 		return
 	var r = ROADS.get(rkey(c))
 	if r != null and b == null:
@@ -2196,6 +2566,8 @@ func try_place() -> void:
 	built[id] = built.get(id, 0) + 1
 	if D.B[id].has("stone"):
 		use_stone(D.B[id].stone)
+	if auto_entry:
+		_clear_staff(ghost_pos, D.half_of(id))
 	var nb := Building.new(id, ghost_pos.x, ghost_pos.z)
 	nb.paid = price
 	if price == 0 and D.B[id].cost > 0:
@@ -2240,7 +2612,7 @@ func sell(b, good: String, n: int, price: int) -> bool:
 		message("Pas assez de %s à vendre." % D.GOODS[good][1])
 		return false
 	if good == "beer":
-		beer -= n
+		take_beer(n)
 	else:
 		food -= n
 	add_gold(price, b.pos + Vector3(0, 3, 0), true, "comptoir")
@@ -2281,7 +2653,9 @@ func step_food(dt: float) -> void:
 	var hungry := 0
 	for a in eaters:
 		if food > 0:
+			var before := food
 			food = maxi(0, food - Meteo.eat_k())
+			flow("food", food - before)
 			a.hungry = false
 			if a.g.visible and randf() < 0.08:
 				city.add_dirt(a.g.position, "os")
@@ -2342,6 +2716,7 @@ func step_pay(dt: float) -> void:
 		if n > 0:
 			gold -= n
 			outgo["paie"] = outgo.get("paie", 0) + n
+			flow("or", -n)
 			var tv = taverne()
 			if tv != null:
 				Lbl.float_text(tv.pos + Vector3(0, 5.2, 0), "−%d or (paie)" % n)
@@ -2375,6 +2750,7 @@ func _levy_tax() -> void:
 		return
 	gold -= n
 	outgo["impôt"] = outgo.get("impôt", 0) + n
+	flow("or", -n)
 	var tv = taverne()
 	if tv != null:
 		Lbl.float_text(tv.pos + Vector3(0, 6.2, 0), "−%d or (impôt du Baron)" % n)
@@ -2403,6 +2779,9 @@ func update(dt: float, t: float) -> void:
 			calm -= dt
 		else:
 			threat = minf(100, threat + gold * 0.0001 * dt)
+		# pas de jaloux avant le Petit bourg : la menace reste à zéro
+		if town_lv < D.TOWN_WAVES:
+			threat = 0.0
 		if threat >= 100 and countdown < 0 and enemies.is_empty():
 			announce_wave()
 	if countdown >= 0:
@@ -2435,4 +2814,5 @@ func update(dt: float, t: float) -> void:
 	if job_t <= 0:
 		job_t = 1
 		assign_jobs()
+		step_town()
 	update_herald(dt)

@@ -16,6 +16,8 @@ var guards_hired := 0
 var inp := 0
 var out := 0
 var res_in := 0
+## taverne : chopes qui restent dans le tonneau en perce (la cave `inp` compte des tonneaux pleins)
+var tap := 0
 var res_out := 0
 var prod := 0.0
 var working := false
@@ -41,12 +43,21 @@ var formed := 0
 ## or payé à la construction (remboursé à la démolition)
 var paid := 0
 var door_pos = null
+## entrée des employés (D.STAFF_IN) : case de la grille (-1 : aucune), flèche au sol, angle de la façade
+var entry_k := -1
+var entry_node: Node3D = null
+var face_a := 0.0
+## poste à pourvoir sans maison des follets libre à portée (fiche en rouge)
+var homeless := false
 var flag_cloth: MeshInstance3D = null
 var flag_state := ""
 var sel_ring: MeshInstance3D
 var food_t := 0.0
 ## poste quitté (démission) : secondes avant l'arrivée d'un remplaçant
 var hire_t := 0.0
+## bâtiment producteur : ses transporteurs attitrés, et le délai avant de remplacer celui qui a démissionné
+var haulers: Array = []
+var haul_t := 0.0
 ## ferme : niveau d'agrandissement (1 à D.FARM_MAX_LV)
 var lv := 1
 ## file d'attente dans la rue : {ms (héros), party (compagnie ou null), t (attente)} ; une compagnie attend en bloc
@@ -90,7 +101,7 @@ func _init(bid: String, x: float, z: float) -> void:
 	pad = Site.pad(g.position, half)
 	Fx.puff(Vector3(x, 0, z), "", 0xe8d8b8, 12)
 	needs = D.needs_worker(id)
-	connected = G.linked(g.position, half)
+	connected = G.linked_staff(g.position, half) if id == "maison" else G.linked(g.position, half)
 	if id == "porte":
 		var nb := func(dx: float, dz: float): return Nav.OCC.get(Nav.idx_of(Vector3(x + dx, 0, z + dz)))
 		var wx := false
@@ -108,8 +119,14 @@ func _init(bid: String, x: float, z: float) -> void:
 	for k in cells:
 		Nav.set_occ(k, self)
 	door_pos = G.road_door(g.position, half)
+	face_a = g.rotation.y
 	face_road(false)
+	place_entry()
 	floor_i = D.floor_of(id)
+	if id == "taverne" and G.beer_start > 0:
+		inp = G.beer_start / D.KEG
+		tap = G.beer_start % D.KEG
+		G.beer_start = 0
 	if needs:
 		_make_flag()
 	sel_ring = Gfx.ring(0xffd447)
@@ -129,6 +146,8 @@ func face_road(turn: bool) -> void:
 	if a == null:
 		return
 	faced = true
+	face_a = a
+	place_entry()
 	if not turn:
 		g.rotation.y = a
 		return
@@ -249,25 +268,23 @@ func cap(k: String) -> int:
 
 ## Stock détaillé pour la fiche : [libellé, quantité, capacité (0 = réserve globale), rôle].
 const STOCK_NAMES := {
-	"inp": {"brasserie": "Orge", "fonderie": "Minerai", "forgeron": "Lingots", "archerie": "Planches", "temple": "Cierges", "scierie": "Bûches", "alambic": "Mandragores", "echoppe": "Essence", "ciergerie": "Cire"},
-	"out": {"champ": "Orge", "mine": "Minerai", "fonderie": "Lingots", "bucheron": "Bûches", "carriere": "Pierres",
+	"inp": {"taverne": "Tonneaux", "brasserie": "Orge", "fonderie": "Minerai", "forgeron": "Lingots", "archerie": "Planches", "temple": "Cierges", "scierie": "Bûches", "alambic": "Mandragores", "echoppe": "Essence", "ciergerie": "Cire"},
+	"out": {"brasserie": "Tonneaux", "champ": "Orge", "mine": "Minerai", "fonderie": "Lingots", "bucheron": "Bûches", "carriere": "Pierres",
 		"scierie": "Planches", "mandragore": "Mandragores", "alambic": "Essence", "rucher": "Cire", "ciergerie": "Cierges",
 		"forgeron": "Armes", "archerie": "Arcs", "echoppe": "Baguettes", "temple": "Bâtons étranges"},
 }
 
 const STOCK_RES := {"Orge": "orge", "Minerai": "ore", "Lingots": "ing", "Bûches": "wood", "Planches": "plank", "Pierres": "stone",
-	"Mandragores": "mandra", "Essence": "ess", "Cire": "wax", "Cierges": "candle"}
+	"Mandragores": "mandra", "Essence": "ess", "Cire": "wax", "Cierges": "candle", "Tonneaux": "beer"}
 
 func stock_lines() -> Array:
 	var out_l := []
 	if STOCK_NAMES.inp.has(id):
-		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "à transformer"])
+		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "en cave, %d chopes de %d" % [beer_left(), D.KEG] if id == "taverne" else "à transformer"])
 	if STOCK_NAMES.out.has(id):
 		out_l.append([STOCK_NAMES.out[id], out, cap("out"), "à vendre" if D.SHOPS.has(id) else "prêt à livrer"])
 	if id == "ferme":
 		out_l.append(["Nourriture", G.food, 0, "réserve de la ville"])
-	if id == "brasserie":
-		out_l.append(["Bière locale", G.beer, 0, "réserve de la ville"])
 	return out_l
 
 func draw_stock() -> void:
@@ -282,6 +299,7 @@ func draw_stock() -> void:
 	if id == "auberge": rows.append(["Clients %d/%d" % [guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if line.size(): rows.append(["File d'attente : %d" % line_count(), "away"])
 	if id == "balayeur": rows.append(["Saletés dans la zone : %d" % G.city.dirt_near(self).size(), "ok"])
+	if id == "maison": rows.append(["Habitants %d/%d" % [G.residents(self).size(), D.HOUSE_CAP], "away" if G.residents(self).size() >= D.HOUSE_CAP else "ok"])
 	if id == "buvette": rows.append(["En pause %d/%d" % [guests.size(), D.BREAK_ROOM], "away" if guests.size() >= D.BREAK_ROOM else "ok"])
 	if needs and worker != null and not worker.magic and worker.morale < D.MORALE_SLOW: rows.append(["Moral de %s : %d %%" % [worker.first, roundi(worker.morale)], "no" if worker.morale < D.MORALE_RUDE else "away"])
 	if floor_i > 0: rows.append(["Niveau %d · %d/%d héros" % [floor_i + 1, guests.size(), room()], "away" if guests.size() >= room() else "ok"])
@@ -322,6 +340,83 @@ func draw_stock() -> void:
 			Gfx.part(pile, Gfx.cyl(0.05, 0.06, 0.36, 8), 0xf6ecd0, (i % 5 - 2) * 0.17, 0.18, (i / 5) * -0.2, nc)
 		else:
 			Gfx.part(pile, Gfx.box(0.36, 0.12, 0.16), 0xd8dce6, (i % 2) * 0.4 - 0.2, 0.06 + (i / 4) * 0.13, ((i / 2) % 2) * 0.2 - 0.1, {"cast": false, "em": 0x8aa0ff, "emi": 0.2})
+
+## ----------------------------------------------------------- entrée des employés
+## Case juste derrière le bâtiment, à l'opposé de la façade ; la flèche au sol pointe vers lui.
+func place_entry() -> void:
+	if not D.STAFF_IN.has(id):
+		return
+	var dir := Vector3(sin(face_a), 0, cos(face_a))
+	var c := G.cell_of(pos - dir * (half + 1))
+	var k := Nav.idx_of(c)
+	if k == entry_k:
+		return
+	if entry_k >= 0 and Nav.ENT.get(entry_k) == self:
+		Nav.set_ent(entry_k, null)
+	entry_k = k
+	if not Nav.ENT.has(k):
+		Nav.set_ent(k, self)
+	if entry_node == null:
+		entry_node = _make_entry()
+	entry_node.position = Vector3(c.x, U.height_at(c.x, c.z), c.z)
+	entry_node.rotation.y = face_a
+
+## Dalle d'une case et flèche peinte qui pointe vers le bâtiment (+z de la dalle).
+func _make_entry() -> Node3D:
+	var n := Node3D.new()
+	G.world.add_child(n)
+	var o := {"cast": false}
+	Gfx.part(n, Gfx.box(1.84, 0.06, 1.84), 0xcfc6b0, 0, 0.04, 0, o)
+	Gfx.part(n, Gfx.box(0.3, 0.05, 1.1), 0x2f7fc8, 0, 0.09, -0.15, o)
+	# pointe en chevron, vers +z
+	for sd in [-1, 1]:
+		var m := Gfx.part(n, Gfx.box(0.3, 0.05, 0.8), 0x2f7fc8, sd * 0.22, 0.095, 0.5, o)
+		m.rotation.y = -sd * PI / 4
+	return n
+
+## L'entrée existe-t-elle (case libre, sans route des héros) ?
+func entry_free() -> bool:
+	if entry_k < 0:
+		return false
+	var c := Nav.cell_pos(entry_k)
+	return not Nav.STATIC[entry_k] and Nav.OCC.get(entry_k) == null and not G.ROADS.has(G.rkey(c)) and Nav.ENT.get(entry_k) == self
+
+## Un feu follet peut-il l'atteindre depuis la route principale ?
+func entry_linked() -> bool:
+	if not entry_free():
+		return false
+	var c := Nav.cell_pos(entry_k)
+	for dd in [Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 2), Vector3(0, 0, -2)]:
+		if G.SNET.has(G.rkey(c + dd)):
+			return true
+	return false
+
+## ----------------------------------------------------------- cave de la taverne
+func beer_left() -> int:
+	return inp * D.KEG + tap
+
+## Sert jusqu'à n chopes ; on met un tonneau en perce quand le précédent est vide. Rend le nombre servi.
+func take_beer(n: int) -> int:
+	var got := 0
+	while got < n:
+		if tap <= 0:
+			if inp <= 0:
+				break
+			inp -= 1
+			tap = D.KEG
+			draw_stock()
+		var k := mini(tap, n - got)
+		tap -= k
+		got += k
+	return got
+
+## Où l'on livre la matière première : l'entrée des employés, sinon la porte.
+func staff_door() -> Vector3:
+	return Nav.cell_pos(entry_k) if D.STAFF_IN.has(id) and entry_k >= 0 else door()
+
+## Peut-on lui livrer sa matière première ?
+func can_receive() -> bool:
+	return connected and (not D.STAFF_IN.has(id) or entry_linked())
 
 ## Porte : la case de route reliée la plus proche du bâtiment (on ne marche pas dans l'herbe).
 func door() -> Vector3:
@@ -570,6 +665,8 @@ func update(dt: float) -> void:
 		_produce(dt, gt[0], gt[1], "w", gt[2], gt[3], gt[4])
 	if D.TRANSFORM.has(id):
 		_transform(dt)
+	if haul_t > 0:
+		haul_t -= dt
 	if hire_t > 0:
 		hire_t -= dt
 	if id == "ferme" and is_open():
@@ -577,17 +674,18 @@ func update(dt: float) -> void:
 		if food_t >= D.FOOD_CYCLE:
 			food_t = 0
 			G.food += farm_food()
+			G.flow("food", farm_food())
 			Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+%d nourriture" % farm_food(), "g")
 	if id == "brasserie":
-		working = is_open() and inp >= 1
+		working = is_open() and inp >= 1 and out < cap("out")
 		if working:
 			prod += dt * pace()
 			if prod >= 6:
 				prod = 0
 				inp -= 1
-				G.beer += 6
+				out += 1
 				draw_stock()
-				Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+6 bières", "g")
+				Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+1 tonneau", "g")
 	if D.ROOM.has(id):
 		var n := guests.size()
 		guests = guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "inside" or a.state == "dungeon" or a.state == "dungeonWait" or (a.state == "walk" and a.action == "service")))
@@ -671,6 +769,13 @@ func remove() -> void:
 	for k in cells:
 		if Nav.OCC.get(k) == self:
 			Nav.set_occ(k, null)
+	if id == "maison":
+		G.rehouse(self)
+	if entry_k >= 0 and Nav.ENT.get(entry_k) == self:
+		Nav.set_ent(entry_k, null)
+	if entry_node != null:
+		entry_node.queue_free()
+		entry_node = null
 	hp = 0
 	var gg := g
 	var s0 := g.scale
@@ -681,6 +786,10 @@ func remove() -> void:
 	if worker != null:
 		G.remove_villager(worker)  # l'employé part avec son bâtiment
 		worker = null
+	for hv in haulers:
+		if G.vills.has(hv):
+			G.remove_villager(hv)  # ses transporteurs aussi
+	haulers.clear()
 	for mb in brooms:
 		G.remove_villager(mb)
 	brooms.clear()

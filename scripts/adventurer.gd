@@ -935,7 +935,7 @@ func finish_service() -> void:
 		Lbl.float_text(b.pos + Vector3(0, 3.4, 0.6), U.pick(["Quoi encore ?", "C'est pour quoi ?!", "On ferme. Enfin, presque.", "Servez-vous, je regarde."]), "w")
 		if bt <= 0:
 			say(U.pick(["Quel accueil…", "Il m'a regardé comme un slime.", "Charmant, le personnel."]), 2.5, "sad")
-	if b.id == "taverne" and G.beer <= 0:
+	if b.id == "taverne" and b.beer_left() <= 0:
 		mood(-6, "biere")
 		thirst = maxf(0, thirst - 20)
 		say(U.pick(["Plus de bière locale ?! C'est un scandale.", "De l'eau ? Vous vous moquez de moi ?"]), 3, "sad")
@@ -948,7 +948,7 @@ func finish_service() -> void:
 		thirst = maxf(0, thirst - 30)
 		say(U.pick(["Comment ça, j'ai assez bu ?!", "Couvre-feu, couvre-feu… hic.", "Un dernier pour la route ? Non ?"]), 3, "sad")
 	elif b.id == "taverne" and pay(D.B.taverne.price):
-		G.beer -= 1
+		b.take_beer(1)
 		tipsy += 1.3 if renown or race == "nain" or race == "orc" or race == "goliath" else 1.0
 		Fx.sfx("burp" if randf() < (0.3 if drunk() else 0.05) else "drink", g.position)
 		if randf() < (0.5 if drunk() else 0.2):
@@ -1343,7 +1343,7 @@ func settle() -> void:
 	g.queue_free()
 	if G.focus == self:
 		G.set_focus(null)
-	G.add_villager(name, tunic, p, "J'arrête l'aventure. Je ferai des livraisons !", self)
+	G.give_post(G.add_villager(name, tunic, p, "J'arrête l'aventure. Je ferai des livraisons !", self))
 	Fx.puff(p, "", 0x9fdcff, 8)
 	G.message("%s s'est endormi trop près de l'âtre : le voilà feu follet, et transporteur de la ville." % name, 5)
 

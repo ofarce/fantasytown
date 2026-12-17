@@ -9,6 +9,9 @@ class_name Chaland
 const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une fonderie", "bucheron": "un bûcheron", "scierie": "une scierie",
 	"mandragore": "un jardin de mandragores", "alambic": "un alambic", "rucher": "un rucher", "ciergerie": "une ciergerie"}
 
+## clients livrés sans zone : la bière va à n'importe quelle taverne, qui se pose où l'on veut
+const FREE := ["taverne"]
+
 ## anneau du bâtiment sélectionné, et celui qui suit le fantôme de pose
 static var focus_ring: MeshInstance3D = null
 static var ghost_ring: MeshInstance3D = null
@@ -31,10 +34,18 @@ static func client(id: String) -> String:
 static func radius(id: String) -> float:
 	if id == "balayeur":
 		return D.BROOM_R
-	return D.REACH if client(id) != "" else 0.0
+	if id == "auberge":
+		return D.INN_R
+	if id == "maison":
+		return D.HOUSE_R
+	return D.REACH if client(id) != "" and not FREE.has(client(id)) else 0.0
 
 static func in_reach(a: Vector3, b: Vector3) -> bool:
 	return U.fdist(a, b) <= D.REACH
+
+## La livraison de f à c est-elle possible (zone de chalandise, sauf client sans zone) ?
+static func serves(f, c) -> bool:
+	return FREE.has(c.id) or in_reach(f.pos, c.pos)
 
 ## Sorte de gisement qui remplace le fournisseur pas encore débloqué ("" : aucun).
 static func hand_kind(src: String) -> String:
@@ -44,7 +55,7 @@ static func hand_kind(src: String) -> String:
 ## Zones où le bâtiment id peut être livré : [[centre, rayon]].
 static func zones(id: String) -> Array:
 	var src := supplier(id)
-	if src == "":
+	if src == "" or FREE.has(id):
 		return []
 	var out: Array = G.buildings.filter(func(b): return b.id == src).map(func(b): return [b.pos, D.REACH])
 	var k := hand_kind(src)
@@ -56,16 +67,16 @@ static func zones(id: String) -> Array:
 
 ## Le bâtiment id, posé en p, serait-il livré ? (vrai s'il n'a pas de fournisseur)
 static func covered(p: Vector3, id: String) -> bool:
-	return supplier(id) == "" or zones(id).any(func(z): return U.fdist(z[0], p) <= z[1])
+	return supplier(id) == "" or FREE.has(id) or zones(id).any(func(z): return U.fdist(z[0], p) <= z[1])
 
 ## Bâtiments que b livre, ou qui le livrent.
 static func clients_of(b) -> Array:
 	var c := client(b.id)
-	return G.buildings.filter(func(x): return x.id == c and in_reach(x.pos, b.pos))
+	return G.buildings.filter(func(x): return x.id == c and serves(b, x))
 
 static func suppliers_of(b) -> Array:
 	var s := supplier(b.id)
-	return G.buildings.filter(func(x): return x.id == s and in_reach(x.pos, b.pos))
+	return G.buildings.filter(func(x): return x.id == s and serves(x, b))
 
 ## Où bâtir id : une phrase pour la fiche et les messages (vide : n'importe où).
 static func rule(id: String) -> String:
@@ -74,7 +85,7 @@ static func rule(id: String) -> String:
 	if D.DEPOSIT.has(id):
 		return "Se bâtit à côté d'%s." % D.DEPOSIT_N[D.DEPOSIT[id]]
 	var s := supplier(id)
-	if s == "":
+	if s == "" or FREE.has(id):
 		return ""
 	var k := hand_kind(s)
 	return "Se bâtit près d'%s." % D.DEPOSIT_N[k] if k != "" else "Se bâtit dans la zone de chalandise d'%s." % NOMS[s]
@@ -82,6 +93,8 @@ static func rule(id: String) -> String:
 ## Pourquoi l'emplacement p est refusé, côté chalandise.
 static func why(id: String) -> String:
 	var s := supplier(id)
+	if s == "" or FREE.has(id):
+		return ""
 	var k := hand_kind(s)
 	if k != "":
 		return "%s : trop loin. À bâtir près d'%s (zone cerclée de vert) : c'est là que viendra s'installer %s." % [D.B[id].name, D.DEPOSIT_N[k], NOMS[s]]

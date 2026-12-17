@@ -3,7 +3,7 @@ extends RefCounted
 ## Vie de la ville : doléances des héros, saleté des rues, décor et ambiance.
 
 ## une doléance est oubliée au bout de ce délai (secondes de jeu)
-const MEMORY := 150.0
+const MEMORY := 30.0
 const DIRT_MAX := 80
 ## sans balayeur, les rats finissent par faire le ménage
 const DIRT_LIFE := 240.0

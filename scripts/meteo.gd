@@ -858,7 +858,7 @@ static func _dragon() -> void:
 
 # ================================================================ en jeu
 ## Rotation : temps clair les 10 premières minutes, puis un temps tiré (`ODDS`) tous les 2 à 4 min,
-## qui dure 3 à 5 min ; annonce une minute avant, fondu de 15 s. Magiques dès le niveau 3 du donjon,
+## qui dure 54 à 90 s (DUR_K) ; annonce une minute avant, fondu de 15 s. Magiques dès le niveau 3 du donjon,
 ## lune de sang et dragon dès le niveau 5. Règles : fonctions de requête (`prod_k`, `chance_bonus`…)
 ## appelées par les bâtiments, la grotte et les héros ; effets propres dans `_play` (vent, fées, ramassables).
 
@@ -938,6 +938,9 @@ static func _draw() -> String:
 			return w
 	return "pluie"
 
+## durée des intempéries : 30 % des 3 à 5 min d'origine (54 à 90 s)
+const DUR_K := 0.3
+
 static func _step_cycle(dt: float) -> void:
 	if hold or not G.started or G.over or G.main.shot_path != "":
 		return
@@ -977,7 +980,7 @@ static func _begin(w: String) -> void:
 	if w == "clair":
 		wait = (8.0 if quick else U.rnd(120, 240))
 		return
-	wait = (14.0 if quick else U.rnd(180, 300))
+	wait = (14.0 if quick else U.rnd(180, 300) * DUR_K)
 	if quick:
 		print("[meteo] t=%d %s" % [played, w])
 	fade_dir = 1
@@ -1087,7 +1090,7 @@ static func on_chope(a, b) -> void:
 					a.say(U.pick(["Ah, ça réchauffe !", "Une chope chaude, une !", "Avec la cannelle, je paie le double."]), 2.5, "win")
 		"canicule":
 			if G.beer > 0 and a.pay(D.B.taverne.price):
-				G.beer -= 1
+				G.take_beer(1, a.tb)
 				a.tipsy += 1.0
 				if a.bt <= 0 and randf() < 0.25:
 					a.say(U.pick(["Une autre ! Vite, je fonds !", "Il fait soif !", "Deux d'un coup, c'est médical."]), 2.5, "win")
@@ -1110,7 +1113,7 @@ static func _play(dt: float) -> void:
 		"fees":
 			if randf() < 1.0 / 12.0 and G.beer > 0:
 				var n := maxi(1, G.beer / 100)
-				G.beer = maxi(0, G.beer - n)
+				G.take_beer(n)
 				var tv = G.taverne()
 				if tv != null:
 					Lbl.float_text(tv.pos + Vector3(0, 3.6, 0), "Les fées boivent : −%d bière" % n)

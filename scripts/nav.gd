@@ -1,7 +1,8 @@
 class_name Nav
 ## Grille 176×176 (cases de 2 unités, de -176 à 176) avec A* natif (AStarGrid2D).
 ## STATIC : étang, grotte, collines, gisements. OCC : bâtiments. RG : routes.
-## Trois grilles : « marche » (habitants, héros, gardes : routes et chemins uniquement, jamais l'herbe),
+## Quatre grilles : « marche » (héros, gardes : routes et chemins uniquement, jamais l'herbe),
+## « personnel » (feux follets : comme la marche, plus les routes des employés SG et les entrées des employés ENT),
 ## « libre » (monstres : partout sauf bâtiments), « brèche » (ennemis : bâtiments franchissables mais chers).
 
 const GN := 176
@@ -11,12 +12,17 @@ static var STATIC := PackedByteArray()
 static var RG := PackedByteArray()
 ## chemins de terre hors de la ville (arrivée des héros, abords de la grotte)
 static var PW := PackedByteArray()
+## routes des employés (réservées aux feux follets)
+static var SG := PackedByteArray()
+## entrées des employés : case → bâtiment
+static var ENT := {}
 static var OCC := {}
 static var NAVVER := 0
 static var dirty := false
 static var g_norm: AStarGrid2D
 static var g_free: AStarGrid2D
 static var g_br: AStarGrid2D
+static var g_staff: AStarGrid2D
 
 static func ci(v: float) -> int:
 	return clampi(floori((v + GH) / 2.0), 0, GN - 1)
@@ -47,6 +53,9 @@ static func init_nav() -> void:
 	RG.fill(0)
 	PW.resize(GN * GN)
 	PW.fill(0)
+	SG.resize(GN * GN)
+	SG.fill(0)
+	ENT.clear()
 	OCC.clear()
 	for j in GN:
 		for i in GN:
@@ -59,6 +68,7 @@ static func init_nav() -> void:
 	g_norm = _grid()
 	g_free = _grid()
 	g_br = _grid()
+	g_staff = _grid()
 	for k in GN * GN:
 		_refresh(k)
 
@@ -69,6 +79,7 @@ static func _refresh(k: int) -> void:
 	var b = OCC.get(k)
 	var solid_n: bool = st or (b != null and not PASSABLE.has(b.id))
 	g_norm.set_point_solid(c, solid_n or not walkable(k))
+	g_staff.set_point_solid(c, solid_n or not staff_walkable(k))
 	g_free.set_point_solid(c, solid_n)
 	g_br.set_point_solid(c, st)
 	g_br.set_point_weight_scale(c, 14.0 if b != null else 1.0)
@@ -86,10 +97,27 @@ static func set_road(k: int, on: bool) -> void:
 	_refresh(k)
 	NAVVER += 1
 
+static func set_staff(k: int, on: bool) -> void:
+	SG[k] = 1 if on else 0
+	_refresh(k)
+	NAVVER += 1
+
+## Entrée des employés du bâtiment b sur la case k (b nul : on la retire).
+static func set_ent(k: int, b) -> void:
+	if k < 0:
+		return
+	if b == null:
+		ENT.erase(k)
+	else:
+		ENT[k] = b
+	_refresh(k)
+	NAVVER += 1
+
 const PASSABLE := ["porte", "arene"]
 const WALK := 0
 const FREE := 1
 const BREACH := 2
+const STAFF := 3
 
 ## case praticable à pied (route, place des bagarres, chemin hors de la ville)
 static func walkable(k: int) -> bool:
@@ -98,12 +126,18 @@ static func walkable(k: int) -> bool:
 	var b = OCC.get(k)
 	return b != null and b.id == "arene"
 
+## case praticable par un feu follet : celles de la marche, plus routes et entrées des employés
+static func staff_walkable(k: int) -> bool:
+	return walkable(k) or SG[k] == 1 or ENT.has(k)
+
 ## coût d'une case : -1 = infranchissable
 static func ncost(k: int, mode: int) -> float:
 	if STATIC[k]:
 		return -1
 	var b = OCC.get(k)
 	if mode == WALK and not walkable(k):
+		return -1
+	if mode == STAFF and not staff_walkable(k):
 		return -1
 	if b == null:
 		return 1
@@ -147,11 +181,11 @@ static func clear_line(a: Vector3, b: Vector3, mode: int) -> bool:
 
 static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 	# hors des routes (après un combat, par exemple) : on rejoint d'abord la route la plus proche
-	if mode == WALK and not walkable(idx_of(from)):
-		var ns := nearest_free(idx_of(from), WALK)
+	if (mode == WALK and not walkable(idx_of(from))) or (mode == STAFF and not staff_walkable(idx_of(from))):
+		var ns := nearest_free(idx_of(from), mode)
 		if ns != idx_of(from):
 			var a := find_path(from, cell_pos(ns), FREE)
-			var b := find_path(cell_pos(ns), to, WALK)
+			var b := find_path(cell_pos(ns), to, mode)
 			return {"pts": a.pts + b.pts, "exact": b.exact}
 	var s := idx_of(from)
 	var g := idx_of(to)
@@ -160,7 +194,7 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 		g = nearest_free(g, mode)
 	if s == g:
 		return {"pts": [to if exact else cell_pos(g)], "exact": exact}
-	var grid: AStarGrid2D = [g_norm, g_free, g_br][mode]
+	var grid: AStarGrid2D = [g_norm, g_free, g_br, g_staff][mode]
 	var sc := Vector2i(s % GN, s / GN)
 	# la case de départ peut être pleine (personnage coincé contre un mur) : on la libère le temps du calcul
 	var was_solid := grid.is_point_solid(sc)
@@ -171,7 +205,7 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 		grid.set_point_solid(sc, true)
 	if ids.size() < 2:
 		# aucun chemin : à pied, on ne coupe pas à travers l'herbe
-		if mode == WALK:
+		if mode == WALK or mode == STAFF:
 			return {"pts": [from], "exact": false}
 		return {"pts": [to], "exact": true}
 	var raw := []
@@ -193,8 +227,8 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 
 ## Avance vers la cible en suivant le chemin. Renvoie true à l'arrivée, false en route,
 ## ou (mode brèche) le bâtiment qui bloque le passage.
-static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: bool, free: bool = false):
-	var mode := BREACH if br else (FREE if free else WALK)
+static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: bool, free: bool = false, staff: bool = false):
+	var mode := BREACH if br else (FREE if free else (STAFF if staff else WALK))
 	if U.fdist(obj.position, target) < 0.12:
 		return true
 	var nav: Dictionary
@@ -233,7 +267,7 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 	obj.rotation.y += dy * minf(1, dt * 12)
 	return false
 
-## free : monstres seulement. Tous les autres restent sur les routes.
-static func move_to(obj: Node3D, target: Vector3, speed: float, dt: float, free: bool = false) -> bool:
-	var r = nav_step(obj, target, speed, dt, false, free)
+## free : monstres seulement. Tous les autres restent sur les routes ; staff : feux follets (routes des employés en plus).
+static func move_to(obj: Node3D, target: Vector3, speed: float, dt: float, free: bool = false, staff: bool = false) -> bool:
+	var r = nav_step(obj, target, speed, dt, false, free, staff)
 	return r is bool and r

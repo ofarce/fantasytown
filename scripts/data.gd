@@ -55,6 +55,7 @@ const B := {
 	"gueule": {"name": "Gueule du dragon", "cost": 900, "hp": 380, "price": 0, "roof": "#8a3a2a", "desc": "Accès au niveau 10, l'Antre du dragon. Un crâne de dragon géant : on saute dans la gueule. Pas de remboursement. Casse-cou (saut) : 40 % moins cher, plus d'XP, +2 de satisfaction ; −8 % de réussite, interdit aux héros plus faibles que les monstres. À bâtir loin des tavernes."},
 	"arene": {"name": "Place des Bagarres", "cost": 180, "hp": 400, "price": 3, "roof": "#c89a5a", "desc": "Grande place de 5×5 cases. Les groupes rivaux viennent s'y battre (3 or d'entrée chacun) au lieu de cogner dans la rue."},
 	"camp": {"name": "Camp d'entraînement", "cost": 210, "hp": 260, "price": 6, "roof": "#a8452a", "desc": "Grand terrain de 5×5 cases. Un maître d'armes y fait taper les héros sur des mannequins (6 à la fois, 6 or la séance) : +1 expérience par séance, jusqu'au niveau 5. Au-delà, seul le donjon enseigne."},
+	"maison": {"name": "Maison des follets", "cost": 40, "hp": 140, "price": 0, "roof": "#4a7ab0", "desc": "Chaque feu follet a besoin d'un toit : 10 par maison. Un employé n'accepte qu'un poste à 10 cases au plus de sa maison (zone dorée). Reliée par une route ou une route des employés."},
 	"buvette": {"name": "Buvette du personnel", "cost": 105, "hp": 140, "price": 0, "roof": "#5a7a3a", "desc": "Interdit aux aventuriers. Les employés à bout y soufflent (4 à la fois) : une chope de bière locale et ils repartent requinqués. Leur poste ferme le temps de la pause."},
 	"balayeur": {"name": "Cabane du balayeur", "cost": 90, "hp": 120, "price": 0, "roof": "#6a8a4a", "desc": "Un balai enchanté, grand comme un héros, en sort tout seul et balaie chopes, os de poulet et crottin, à 20 cases au plus de sa cabane. Les héros détestent marcher dedans."},
 	"fleurs": {"name": "Parterre de fleurs", "cost": 10, "hp": 40, "price": 0, "roof": "#e0608a", "amb": 0.4, "r": 7.0, "desc": "Quelques fleurs, arrosées à la bière éventée. Les héros qui passent à côté retrouvent le sourire."},
@@ -75,7 +76,7 @@ const GRIPES := {
 	"cher": ["n'avait pas de quoi payer", "n'avaient pas de quoi payer", "Un donjon mieux noté attire des héros plus riches."],
 	"entree": ["a trouvé l'entrée du donjon trop chère", "ont trouvé l'entrée du donjon trop chère", "Baissez le droit d'entrée (colonne du donjon) : les débutants comptent leurs sous, les vétérans beaucoup moins."],
 	"ferme": ["a trouvé porte close", "ont trouvé porte close", "Il manque un employé ou une route."],
-	"biere": ["a dû boire de l'eau", "ont dû boire de l'eau", "Il faut des champs d'orge et une brasserie."],
+	"biere": ["a dû boire de l'eau", "ont dû boire de l'eau", "Il faut des champs d'orge, une brasserie, et une route des employés jusqu'à l'entrée derrière la taverne."],
 	"faim": ["a le ventre vide", "ont le ventre vide", "Bâtissez une ferme."],
 	"soins": ["est reparti blessé", "sont repartis blessés", "Il leur faut un temple, ou une taverne avec de la place."],
 	"pas_temple": ["s'est soigné à la bière", "se sont soignés à la bière", "Bâtissez un temple."],
@@ -101,7 +102,7 @@ const MOODS := {
 	"entree": ["Entrée du donjon chère", "Baissez le droit d'entrée (colonne du donjon)."],
 	"guilde": ["Pas de compagnons à la guilde", "Il faut davantage de solitaires en même temps."],
 	"ferme": ["Porte close", "Il manque un employé ou une route à un bâtiment."],
-	"biere": ["Plus de bière", "Il faut des champs d'orge et une brasserie (ou des lots au comptoir)."],
+	"biere": ["Plus de bière", "Il faut des champs d'orge, une brasserie et une route des employés jusqu'à l'entrée derrière la taverne."],
 	"chope": ["Une bonne chope", ""],
 	"meteo": ["Météo", "Pluie en terrasse, grenouilles, dragon… ou écus tombés du ciel."],
 	"pas_temple": ["Soigné à la bière", "Bâtissez un temple."],
@@ -143,7 +144,7 @@ const LEAVES := {
 	"entree": "partis devant le prix d'entrée",
 	"reconverti": "installés en ville",
 }
-const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "tour", "muraille", "porte", "poste", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
+const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "tour", "muraille", "porte", "poste", "maison", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
 ## demi-taille en unités (une case = 2 unités) ; par défaut 2 (bâtiment de 2×2 cases)
 ## Places de chevaux par écurie.
 const STABLE_SLOTS := 20
@@ -169,7 +170,9 @@ const PUBLIC_LV_CAP := 0.5
 ## Cabane du balayeur : 5 niveaux, un balai enchanté de plus par niveau (prix : coût × niveau actuel).
 const BROOM_MAX_LV := 5
 ## zone nettoyée : rayon autour de la cabane (20 cases de 2)
-const BROOM_R := 40.0
+const BROOM_R := 30.0
+## zone de chalandise de l'auberge : 15 cases (30 unités)
+const INN_R := 30.0
 ## file d'attente : longueur maximale, seuil d'agacement et patience (secondes)
 const LINE_MAX := 10
 const LINE_CALM := 8.0
@@ -285,9 +288,13 @@ const GOODS := {"beer": ["bière", "bières"], "food": ["vivre", "vivres"]}
 const NEEDS_WORKER := ["ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp",
 	"puits", "corbillard", "monteplats", "cloche", "wagonnet", "wyverne", "portail"]
 const WALLISH := ["muraille", "porte"]
-const PAINT := ["route", "muraille", "demolir"]
+const PAINT := ["route", "route_emp", "muraille", "demolir"]
+## bâtiments à entrée des employés (une case derrière, flèche au sol) : la matière première n'entre que par là,
+## les héros achètent par la façade
+const STAFF_IN := ["taverne", "brasserie", "fonderie", "forgeron", "scierie", "archerie", "alambic", "echoppe", "ciergerie", "temple"]
 const KIND := {"ore": ["minerai", "minerais"], "ing": ["lingot", "lingots"], "wood": ["bûche", "bûches"], "orge": ["botte d'orge", "bottes d'orge"],
-	"plank": ["planche", "planches"], "mandra": ["mandragore", "mandragores"], "ess": ["fiole", "fioles"], "wax": ["pain de cire", "pains de cire"], "candle": ["cierge", "cierges"]}
+	"plank": ["planche", "planches"], "mandra": ["mandragore", "mandragores"], "ess": ["fiole", "fioles"], "wax": ["pain de cire", "pains de cire"], "candle": ["cierge", "cierges"],
+	"beer": ["tonneau de bière", "tonneaux de bière"]}
 
 const WEAPONS := {
 	"epee": {"n": "Épée", "f": 1, "p": 12, "two": 0, "want": "une épée qui brille", "aff": "les épées", "shop": "forgeron"},
@@ -302,9 +309,23 @@ const TIERS := [{"m": 1, "pow": 1}, {"m": 3, "pow": 2}]
 const SHIELDS := {"bois": {"n": "bouclier en bois", "p": 8, "def": 1}, "fer": {"n": "bouclier en fer", "p": 22, "def": 2}}
 const ING_W := [1, 2]
 const ING_S := {"bois": 1, "fer": 2}
-const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "champ": {"out": 10}, "brasserie": {"inp": 10}}
+const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "champ": {"out": 10}, "brasserie": {"inp": 10, "out": 10}, "taverne": {"inp": 40}}
+## chopes par tonneau : la brasserie remplit un tonneau par botte d'orge, livré à la cave d'une taverne
+const KEG := 6
+## niveaux de ville : [nom, héros en ville pour l'atteindre] ; un niveau atteint est acquis
+const TOWN := [["Rien", 0], ["Hameau", 5], ["Village", 50], ["Petit bourg", 250]]
+## niveau de ville qui ouvre les classes de héros (Village), puis les vagues et les bagarres de rue (Petit bourg)
+const TOWN_CLASS := 2
+const TOWN_WAVES := 3
+## maisons des feux follets : habitants par maison, et portée (10 cases) entre la maison et le poste
+const HOUSE_CAP := 10
+## paliers de la recherche « Transporteurs » (prix doublé à chaque palier) et bâtiments producteurs qui reçoivent les leurs
+const HAUL_IDS := ["transport", "transport_2", "transport_3", "transport_4", "transport_5"]
+const PRODUCERS := ["champ", "mine", "bucheron", "mandragore", "rucher", "fonderie", "scierie", "alambic", "ciergerie", "brasserie"]
+const HOUSE_R := 20.0
 const CHAINS := [["champ", "brasserie", "orge"], ["fonderie", "forgeron", "ing"], ["scierie", "archerie", "plank"], ["alambic", "echoppe", "ess"], ["ciergerie", "temple", "candle"],
-	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"]]
+	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"],
+	["brasserie", "taverne", "beer"]]
 ## matières brutes : livrées après les produits finis quand il faut choisir
 const RAW := ["ore", "wood", "mandra", "wax"]
 ## récolte : [secondes, texte flottant, étincelles, dispersion, décalage z]
@@ -331,8 +352,8 @@ const START_TALES := 1
 const FIRST_RESEARCH := "base"
 ## durée d'une recherche : secondes par récit ordinaire et par récit peu commun dépensés, et durée minimale
 const RESEARCH_SEC := 1.0
-const RESEARCH_RARE_SEC := 3.0
-const RESEARCH_MIN := 5.0
+const RESEARCH_RARE_SEC := 1.0
+const RESEARCH_MIN := 1.0
 ## chaînes de classes : ouvertes par le premier débutant entré en ville
 const HERO_CHAINS := ["guerrier", "ranger", "magicien", "clerc"]
 ## récit rapporté du donjon par une classe après une victoire ("rare" : peu commun ; les classes de niveau 2 viendront plus tard)
@@ -345,10 +366,10 @@ const CREP_CRAFT := 2.0
 const CREP_EMPTY := -4.0
 const CREP_W := 20.0
 const RESEARCH := {
-	"base": {"branch": "heros", "n": "Première tournée", "cost": 1, "ids": ["taverne", "champ", "brasserie"], "req": [], "desc": "Attire les héros débutants (niveau 0). Chaque bâtiment posé vient avec son employé, qui porte lui-même sa production au bâtiment suivant de la chaîne."},
-	"guerrier": {"branch": "heros", "n": "Guerrier", "cost": 20, "ids": ["fonderie", "forgeron"], "req": ["base"], "wep": "epee", "item": "Épée en métal", "harvest": "fer", "desc": "Une épée, un casque, aucune stratégie. Le minerai se ramasse à la main sur un affleurement de fer, en attendant la mine."},
+	"base": {"branch": "heros", "n": "Première tournée", "cost": 1, "ids": ["taverne", "champ", "brasserie", "maison"], "req": [], "desc": "Attire les héros débutants (niveau 0). Chaque bâtiment posé vient avec son employé, logé dans une maison des follets à 10 cases au plus, qui porte lui-même sa production au bâtiment suivant de la chaîne."},
+	"guerrier": {"branch": "heros", "n": "Guerrier", "cost": 30, "ids": ["fonderie", "forgeron"], "req": ["base"], "wep": "epee", "item": "Épée en métal", "harvest": "fer", "desc": "Une épée, un casque, aucune stratégie. Le minerai se ramasse à la main sur un affleurement de fer, en attendant la mine."},
 	"mine": {"branch": "heros", "n": "Mine de fer", "cost": 15, "rare": 2, "ids": ["mine"], "req": ["guerrier"], "desc": "Fini de miner à la main : la mine extrait le minerai toute seule."},
-	"ranger": {"branch": "heros", "n": "Ranger", "cost": 20, "ids": ["scierie", "archerie"], "req": ["base"], "wep": "arc", "item": "Arc", "harvest": "bois", "desc": "Frappe de loin. C'est aussi là qu'il préfère rester. Les bûches se ramassent à la main dans un bosquet, en attendant le bûcheron."},
+	"ranger": {"branch": "heros", "n": "Ranger", "cost": 30, "ids": ["scierie", "archerie"], "req": ["base"], "wep": "arc", "item": "Arc", "harvest": "bois", "desc": "Frappe de loin. C'est aussi là qu'il préfère rester. Les bûches se ramassent à la main dans un bosquet, en attendant le bûcheron."},
 	"bucheron": {"branch": "heros", "n": "Bûcheron", "cost": 15, "rare": 2, "ids": ["bucheron"], "req": ["ranger"], "desc": "Fini de couper à la main : le bûcheron abat les arbres tout seul."},
 	"magicien": {"branch": "heros", "n": "Magicien", "cost": 40, "rare": 5, "ids": ["mandragore", "alambic", "echoppe"], "req": ["guerrier", "ranger"], "wep": "baton", "item": "Baguette magique", "desc": "Maîtrise le feu. Les rideaux, moins."},
 	"clerc": {"branch": "heros", "n": "Prêtre", "cost": 40, "rare": 5, "ids": ["rucher", "ciergerie", "temple"], "req": ["guerrier", "ranger"], "wep": "noueux", "item": "Bâton étrange", "desc": "Le temple soigne aussi les blessés, contre une offrande."},
@@ -374,7 +395,11 @@ const RESEARCH := {
 	"golems": {"branch": "donjon", "n": "Accès niveau 8", "cost": 35, "rare": 22, "ids": ["galerie", "wagonnet", "tyrolienne"], "req": ["lac"], "pos": [2, 3], "desc": "Des golems qui forgent d'autres golems. Les magiciens les démontent."},
 	"grimoires": {"branch": "donjon", "n": "Accès niveau 9", "cost": 40, "rare": 26, "ids": ["bibliotheque", "portail", "trappe"], "req": ["golems"], "pos": [3, 3], "desc": "Une bibliothèque où les livres lisent les lecteurs."},
 	"dragon": {"branch": "donjon", "n": "Accès niveau 10", "cost": 50, "rare": 32, "ids": ["escalier", "wyverne", "gueule"], "req": ["grimoires"], "pos": [3, 2], "desc": "Tout au fond, le trésor. Et ce qui dort dessus."},
-	"transport": {"branch": "ville", "n": "Transporteurs", "cost": 6, "ids": [], "req": ["ferme"], "pos": [0, 2], "desc": "Trois transporteurs livrent les marchandises d'un bâtiment à l'autre : les employés restent à leur poste."},
+	"transport": {"branch": "ville", "n": "Transporteurs", "cost": 6, "ids": [], "icons": ["champ", "brasserie"], "req": ["ferme"], "pos": [0, 4], "desc": "Un feu follet transporteur pour chaque bâtiment producteur (champ, mine, fonderie, brasserie…), déjà posé ou à venir : il livre sa production, l'employé reste à son poste. Logé à 10 cases au plus du bâtiment."},
+	"transport_2": {"branch": "ville", "n": "Transporteurs II", "cost": 12, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport"], "pos": [1, 4], "desc": "Un deuxième transporteur pour chaque bâtiment producteur."},
+	"transport_3": {"branch": "ville", "n": "Transporteurs III", "cost": 24, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_2"], "pos": [2, 4], "desc": "Un troisième transporteur pour chaque bâtiment producteur."},
+	"transport_4": {"branch": "ville", "n": "Transporteurs IV", "cost": 48, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_3"], "pos": [3, 4], "desc": "Un quatrième transporteur pour chaque bâtiment producteur."},
+	"transport_5": {"branch": "ville", "n": "Transporteurs V", "cost": 96, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_4"], "pos": [4, 4], "desc": "Un cinquième transporteur pour chaque bâtiment producteur."},
 	"agrandir": {"branch": "donjon", "n": "Agrandir les niveaux", "cost": 10, "rare": 3, "ids": [], "icons": ["rats", "puits", "crypte"], "repeat": true, "req": ["rats"], "pos": [1, 1], "desc": "Double les places de héros de chaque accès au donjon (niveaux 2 à 10). Recherchable à l'infini : le prix double à chaque rang."},
 	"pause": {"branch": "ville", "n": "Buvette du personnel", "cost": 4, "ids": ["buvette"], "req": ["ferme"], "pos": [0, 0], "desc": "Les héros boivent, bousculent et partent sans payer : le personnel craque. Une buvette rien qu'à lui, pour souffler et repartir requinqué."},
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [0, 3], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},

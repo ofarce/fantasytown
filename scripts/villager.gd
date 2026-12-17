@@ -7,6 +7,10 @@ var name: String
 var first: String
 var is_v := true
 var job = null
+## maison des follets où il loge (null : balai enchanté, ou sans toit)
+var home = null
+## transporteur attitré : le bâtiment producteur dont il livre la production (null : transporteur libre)
+var post = null
 var state := "idle"
 var pjob = null
 var carry := 0
@@ -253,6 +257,9 @@ func show_load() -> void:
 			Gfx.part(pack, Gfx.cyl(0.15, 0.15, 0.12, 6), 0xf2c040, 0, i * 0.13, 0)
 		elif kind == "candle":
 			Gfx.part(pack, Gfx.cyl(0.05, 0.06, 0.4, 8), 0xf6ecd0, i * 0.14 - 0.14, 0.05, 0)
+		elif kind == "beer":
+			Gfx.part(pack, Gfx.cyl(0.14, 0.14, 0.32, 10), 0x8a5a2a, 0, 0.16 + i * 0.34, 0)
+			Gfx.part(pack, Gfx.cyl(0.155, 0.155, 0.05, 10), 0x4a4650, 0, 0.16 + i * 0.34, 0)
 		else:
 			Gfx.part(pack, Gfx.box(0.36, 0.11, 0.16), 0xd8dce6, 0, i * 0.12, 0, {"em": 0x8aa0ff, "emi": 0.2})
 
@@ -266,7 +273,7 @@ func release() -> void:
 		j.to.res_in = maxi(0, j.to.res_in - j.n)
 	pjob = null
 
-func find_job(only = null):
+func find_job(only = null, patient := false):
 	var bj = null
 	var bs := -1e9
 	for ch in D.CHAINS:
@@ -280,14 +287,14 @@ func find_job(only = null):
 			if a <= 0:
 				continue
 			for tb in G.buildings:
-				if tb.id != ch[1] or not tb.connected or not Chaland.in_reach(f.pos, tb.pos):
+				if tb.id != ch[1] or not tb.can_receive() or not Chaland.serves(f, tb):
 					continue
 				var r: int = tb.cap("inp") - tb.inp - tb.res_in
 				if r <= 0:
 					continue
 				var n := mini(3, mini(a, r))
 				# transporteur : on attend un chargement complet (3), sauf stock plein ou destination à sec
-				if only == null and n < 3 and f.out < f.cap("out") and tb.inp + tb.res_in > 0:
+				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.inp + tb.res_in > 0:
 					continue
 				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.inp < (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4) else 0)
 				if sc > bs:
@@ -307,7 +314,7 @@ func role() -> String:
 	if job != null:
 		var fem := first.ends_with("e") or first.ends_with("ette") or first.ends_with("ille")
 		return "employé%s : %s" % ["e" if fem else "", job.d.name]
-	return "transporteur"
+	return "transporteur : %s" % post.d.name if _ok(post) else "transporteur"
 
 func race_name() -> String:
 	return D.RACES[prof.race].n
@@ -448,7 +455,7 @@ func _sweep_step(dt: float) -> bool:
 			return false
 	# le balai magique s'arrête un peu avant : sa paille tombe pile sur la saleté
 	var reach := 0.55 if magic else 0.0
-	if sweep_t <= 0 and U.fdist(g.position, sweep.p) > reach and not Nav.move_to(g, sweep.p, spd() * (1.35 if magic else 1.2), dt):
+	if sweep_t <= 0 and U.fdist(g.position, sweep.p) > reach and not Nav.move_to(g, sweep.p, spd() * (1.35 if magic else 1.2), dt, false, true):
 		return true
 	if U.fdist(g.position, sweep.p) > 1.5:
 		# aucune route n'y mène : on réessaiera plus tard
@@ -481,7 +488,9 @@ func _sweep_step(dt: float) -> bool:
 ## sinon seulement quand le stock déborde et qu'aucun transporteur n'est libre.
 func _self_haul() -> void:
 	var avail: int = job.out - job.res_out
-	var haulers: Array = G.vills.filter(func(v): return v.job == null and not v.gone)
+	var haulers: Array = G.haulers_of(job)
+	if haulers.is_empty():
+		haulers = G.vills.filter(func(v): return v.job == null and v.post == null and not v.gone and not v.magic)
 	var go := false
 	if haulers.is_empty():
 		go = avail >= 3 or (avail >= 1 and job.out >= job.cap("out"))
@@ -557,7 +566,7 @@ func update(dt: float) -> void:
 				if wait <= 0 and scene == null and _try_break():
 					pass
 				elif wait <= 0 and scene == null:
-					pjob = find_job()
+					pjob = find_job(post, true) if _ok(post) else find_job()
 					if pjob != null:
 						state = "pick"
 						kind = pjob.kind
@@ -567,14 +576,14 @@ func update(dt: float) -> void:
 						if U.fdist(dd, g.position) > 2:
 							idle_to = dd
 				if idle_to != null and scene == null:
-					moving = not Nav.move_to(g, idle_to, spd() * 0.5, dt)
+					moving = not Nav.move_to(g, idle_to, spd() * 0.5, dt, false, true)
 					if not moving:
 						idle_to = null
 		"toWork":
 			if job == null:
 				state = "idle"
 			else:
-				moving = not Nav.move_to(g, job.door(), spd(), dt)
+				moving = not Nav.move_to(g, job.door(), spd(), dt, false, true)
 				if not moving:
 					state = "work"
 					if Work.POSTS.has(job.id):
@@ -619,14 +628,13 @@ func update(dt: float) -> void:
 			if brk == null:
 				_end_break()
 			else:
-				moving = not Nav.move_to(g, brk.door(), spd(), dt)
+				moving = not Nav.move_to(g, brk.door(), spd(), dt, false, true)
 				if not moving:
 					state = "break"
 					wait = D.BREAK_DUR
 					g.visible = false
 					G.city.breaks += 1
-					if G.beer > 0:
-						G.beer -= 1
+					if G.take_beer(1) > 0:
 						mood(D.BREAK_GAIN, "pause")
 						Lbl.float_text(brk.pos + Vector3(0, 3.2, 0.6), U.pick(["Pause !", "Santé, les collègues !", "Ahhh…"]), "g")
 					else:
@@ -639,7 +647,7 @@ func update(dt: float) -> void:
 				if randf() < 0.4:
 					say(U.pick(["Requinqué !", "Allez, on y retourne.", "Ça va mieux. Pourvu qu'ils ne boivent pas trop."]), 2.5, "win")
 		"fronde":
-			moving = not Nav.move_to(g, fronde_p, spd(), dt)
+			moving = not Nav.move_to(g, fronde_p, spd(), dt, false, true)
 			if not moving:
 				var tv = G.taverne()
 				if tv != null:
@@ -647,7 +655,7 @@ func update(dt: float) -> void:
 				if bt <= 0 and randf() < dt * 0.15:
 					say(U.pick(["Des pauses ! Des pauses !", "À bas les ivrognes !", "Nos tabliers valent de l'or !", "On bosse, ils boivent !", "Patron, on veut vous parler !"]), 2.5)
 		"gone":
-			moving = not Nav.move_to(g, U.SPAWN, spd() * 1.1, dt)
+			moving = not Nav.move_to(g, U.SPAWN, spd() * 1.1, dt, false, true)
 			if not moving:
 				G.remove_villager(self)
 				return
@@ -659,7 +667,7 @@ func update(dt: float) -> void:
 			else:
 				moving = _sweep_step(dt)
 		"pick":
-			moving = not Nav.move_to(g, pjob.from.door(), spd(), dt)
+			moving = not Nav.move_to(g, pjob.from.door(), spd(), dt, false, true)
 			if not moving:
 				var j = pjob
 				var n := mini(j.n, j.from.out)
@@ -683,12 +691,14 @@ func update(dt: float) -> void:
 						elif kind == "ess": say(U.pick(["Ne pas secouer…", "Ça pétille. C'est normal ?"]))
 						elif kind == "wax": say(U.pick(["Une abeille m'a suivi.", "Ça colle !"]))
 						elif kind == "candle": say(U.pick(["Qui a du feu ?", "Livraison de lumière !"]))
+						elif kind == "beer": say(U.pick(["Ça gargouille là-dedans.", "La soif n'attend pas !"]))
 						else: say(U.pick(["Livraison de lingots !", "Attention, ça brille."]))
 		"drop":
-			moving = not Nav.move_to(g, pjob.to.door(), spd() * (0.85 if kind == "ore" else 1.0), dt)
+			moving = not Nav.move_to(g, pjob.to.staff_door(), spd() * (0.85 if kind == "ore" else 1.0), dt, false, true)
 			if not moving:
 				var j = pjob
 				j.to.inp = mini(j.to.cap("inp"), j.to.inp + carry)
+				G.delivered[kind] = G.delivered.get(kind, 0) + carry
 				j.to.res_in = maxi(0, j.to.res_in - j.n)
 				j.to.draw_stock()
 				Lbl.float_text(j.to.pos + Vector3(0, 3.4, 1.4), "+%d %s" % [carry, D.KIND[kind][1 if carry > 1 else 0]], "g" if kind == "ing" else "w")

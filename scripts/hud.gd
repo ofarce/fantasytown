@@ -21,7 +21,7 @@ const INFO_W := 330
 const HOVER_W := 340
 ## catégories de la barre de construction (« garde » : recrutement, pas un bâtiment)
 const CATS := [
-	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "buvette", "balayeur"]},
+	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
 	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "carriere"]},
 	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
@@ -35,7 +35,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "maison": "Maison", "fleurs": "Fleurs", "kiosque": "Barde"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -65,6 +65,8 @@ var s_stone: Label
 var s_rep: Label
 var s_vil: Label
 var s_adv: Label
+## niveau de ville, au-dessus des chiffres de la colonne
+var town_l: Label
 var s_beer: Label
 var s_food: Label
 var s_tales: Label
@@ -379,7 +381,7 @@ func _build_top() -> void:
 	gold_chip = a[0]
 	s_gold_cap = a[2]
 	h.add_child(a[0])
-	a = _chip(ICONS.beer, "", "Bière locale en réserve (1 par chope servie)")
+	a = _chip(ICONS.beer, "", "Bière locale dans les caves des tavernes (1 par chope servie).\nLa brasserie remplit des tonneaux de %d chopes ; les feux follets les livrent par l'entrée des employés, derrière la taverne." % D.KEG)
 	s_beer = a[1]
 	h.add_child(a[0])
 	a = _chip(ICONS.food, "", "Nourriture : chaque aventurier mange 1 par cycle de 30 s ; une ferme en produit 50, +50 par niveau")
@@ -559,6 +561,11 @@ func _build_cave() -> void:
 	style_button(cave_toggle)
 	t.add_child(cave_toggle)
 	v.add_child(t)
+	# niveau de ville
+	town_l = lbl("", 17, INK, Registre.reg)
+	town_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	town_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(town_l)
 	# la ville en cinq chiffres
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 0)
@@ -911,7 +918,7 @@ func _build_bottom() -> void:
 	bottom_box = HBoxContainer.new()
 	bottom_box.add_theme_constant_override("separation", 4)
 	p.add_child(bottom_box)
-	for id in ["route", "demolir", "recherche"]:
+	for id in ["route", "route_emp", "demolir", "recherche"]:
 		bottom_box.add_child(_make_card(id))
 	var sep := ColorRect.new()
 	sep.color = Color(WOOD, 0.3)
@@ -1551,7 +1558,11 @@ func _tree_heros(pg: Control) -> void:
 
 func _tree_grid(pg: Control, br: String) -> void:
 	# arbre vertical : la profondeur (pos[0]) descend, les voies (pos[1]) forment les colonnes
-	var px := (TREE_W - NODE_W) / 3.0
+	var cols := 3
+	for k in D.RESEARCH:
+		if D.RESEARCH[k].branch == br:
+			cols = maxi(cols, D.RESEARCH[k].pos[1])
+	var px := (TREE_W - NODE_W) / float(cols)
 	var py := (TREE_H - NODE_H) / 4.0
 	for id in D.RESEARCH:
 		var R: Dictionary = D.RESEARCH[id]
@@ -1792,7 +1803,7 @@ func _make_card(id: String) -> Button:
 		gl = lbl(str(inf.gold), 19, BLUE, Registre.num)
 		c.add_child(gl)
 	else:
-		c.add_child(lbl({"route": "gratuit", "demolir": "rendu"}.get(id, "T"), 18, BLUE, Registre.num))
+		c.add_child(lbl({"route": "gratuit", "route_emp": "gratuit", "demolir": "rendu"}.get(id, "T"), 18, BLUE, Registre.num))
 	if inf.stone > 0:
 		_gap(c, 2)
 		c.add_child(icon_rect(ICONS.stone, Vector2(15, 15), 1.0))
@@ -1820,13 +1831,18 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · X : démolir · T : recherche · L : doléances\nAlt maintenu : indications des bâtiments\nTAB : aventuriers · P : pause · Échap : annuler" % CATS.size()
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · X : démolir · T : recherche · L : doléances\nAlt maintenu : indications des bâtiments\nTAB : aventuriers · P : pause · Échap : annuler" % CATS.size()
 			return r
 		"route":
 			r.name = "Route"
 			r.desc = "Tracer un chemin de terre, case par case. Gratuit. Personne ne marche dans l'herbe."
 			r.note = "Glissez pour tracer."
 			r.key = "R"
+		"route_emp":
+			r.name = "Route des employés"
+			r.desc = "Allée pavée réservée aux feux follets : les héros n'y passent pas. Elle mène à l'entrée des employés (flèche au sol, derrière les ateliers), seul accès pour la matière première."
+			r.note = "Glissez pour tracer."
+			r.key = "E"
 		"demolir":
 			r.name = "Démolir"
 			r.desc = "Démolir un bâtiment ou une route. Coût remboursé à 100 %."
@@ -1971,6 +1987,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				set_cat(k.physical_keycode - KEY_1)
 		KEY_R:
 			_on_bld("route")
+		KEY_E:
+			_on_bld("route_emp")
 		KEY_X:
 			_on_bld("demolir")
 
@@ -2252,10 +2270,20 @@ func _building_alert(b: Building) -> String:
 		return "en chantier"
 	if not b.connected:
 		return "non relié"
+	if b.needs and b.worker == null and b.homeless:
+		return "aucune maison des follets à portée"
 	if b.needs and b.worker == null:
 		return "sans employé"
 	if G.strike and b.needs:
 		return "en grève"
+	# la taverne ne s'en soucie qu'une fois la brasserie connue
+	var ent: bool = D.STAFF_IN.has(b.id) and G.bld_known(Chaland.supplier(b.id))
+	if ent and not b.entry_free():
+		return "entrée des employés bouchée"
+	if ent and not b.entry_linked():
+		return "entrée des employés non reliée"
+	if b.id == "taverne" and b.beer_left() == 0:
+		return "cave vide"
 	if b.inp == 0 and Chaland.supplier(b.id) != "" and G.bld_known(Chaland.supplier(b.id)) and Chaland.suppliers_of(b).is_empty():
 		return "aucun fournisseur à portée"
 	if D.SHOPS.has(b.id) and b.out == 0:
@@ -2304,7 +2332,7 @@ func _render_building(b: Building) -> void:
 	if b.id == "taverne" or b.id == "auberge":
 		more.append(["Clients", "%d / %d" % [b.guests.size(), b.room()]])
 	if b.id == "taverne":
-		more.append(["Bière locale", "%d chopes en réserve" % G.beer])
+		more.append(["Bière locale", "%d chopes en cave" % b.beer_left(), INK if b.beer_left() > 0 else red])
 	if b.line.size():
 		var longest := 0.0
 		for e in b.line:
@@ -2315,9 +2343,22 @@ func _render_building(b: Building) -> void:
 		var why: String = b.worker.morale_why
 		more.append(["Moral", "%d %%%s%s" % [roundi(mv), (" · " + D.STAFF_MOODS[why].to_lower()) if why != "" else "", " · travaille au ralenti" if mv < D.MORALE_SLOW else ""],
 			red if mv < D.MORALE_RUDE else (Color("#b07a10") if mv < D.MORALE_SLOW else INK)])
+	if D.PRODUCERS.has(b.id) and G.haul_n() > 0:
+		var hn: int = G.haulers_of(b).size()
+		more.append(["Transporteurs", "%d / %d%s" % [hn, G.haul_n(), " · remplaçant dans %d s" % ceili(b.haul_t) if b.haul_t > 0 else (" · aucune maison à portée" if b.homeless and hn < G.haul_n() else "")], INK if hn >= G.haul_n() else red])
+	if b.id == "maison":
+		var rs: Array = G.residents(b)
+		more.append(["Habitants", "%d / %d" % [rs.size(), D.HOUSE_CAP], red if rs.size() >= D.HOUSE_CAP else INK])
+		more.append(["Zone", "%d cases autour" % roundi(D.HOUSE_R / 2)])
+		if not b.connected:
+			more.append(["Accès", "à relier par une route ou une route des employés", red])
+	if b.needs and b.worker == null and b.homeless:
+		more.append(["Maison", "aucune à 10 cases avec un lit libre", red])
 	if b.id == "buvette":
 		more.append(["En pause", "%d / %d employés" % [b.guests.size(), D.BREAK_ROOM]])
 		more.append(["Pauses prises", str(G.city.breaks)])
+	if b.id == "auberge":
+		more.append(["Zone", "%d cases autour" % roundi(D.INN_R / 2)])
 	if b.id == "balayeur":
 		more.append(["Zone", "%d cases autour" % roundi(D.BROOM_R / 2)])
 		more.append(["Dans la zone", str(G.city.dirt_near(b).size())])
@@ -2606,18 +2647,25 @@ func _render_why(advs: Array) -> void:
 		ov_why.add_child(lbl("%d héros sous 30 : ils partiront fâchés sous 15." % low, 13, RED, Registre.txt))
 
 ## ----------------------------------------------------------- rafraîchissement
+## Solde signé d'un compteur : « +12 » ou « −5 ».
+func _signed(n: int) -> String:
+	return ("+%d" % n) if n >= 0 else "−%d" % -n
+
 func render_hud() -> void:
 	s_gold.text = str(G.gold)
 	var pr := G.payroll()
 	var paid: bool = G.first_hero and pr.total > 0
-	s_gold_cap.text = "GRÈVE" if G.strike else "−%d" % pr.total
-	s_gold_cap.visible = G.strike or paid
+	var net := roundi(G.flow_rate("or"))
+	s_gold_cap.text = "GRÈVE" if G.strike else _signed(net)
+	s_gold_cap.visible = G.strike or paid or net != 0
+	s_gold_cap.add_theme_color_override("font_color", RED if G.strike or net < 0 else GREEN)
 	foot_pay.text = "GRÈVE" if G.strike else ("− %d" % pr.total if paid else "–")
 	foot_tax.text = "− %d" % G.tax_due() if G.tax_due() > 0 else "–"
 	foot_fee.text = "%d or" % G.entry_fee
 	_render_calendar()
 	s_gold.add_theme_color_override("font_color", RED if G.strike or (paid and G.gold < pr.total) else INK)
 	gold_chip.tooltip_text = "Or\nPaie toutes les %d s : %d or\n  employés %d (%d chacun) · gardes %d · transporteurs %d · monstres %d%s" % [D.PAY_CYCLE, pr.total, pr.employes, pr.salaire, pr.gardes, pr.transporteurs, pr.monstres, "\nGRÈVE : ateliers à l'arrêt et monstres à moitié en forme jusqu'à la prochaine paie." if G.strike else ("" if G.first_hero else "\n(la paie commence avec le premier héros)")]
+	gold_chip.tooltip_text = "Or : solde réel par cycle de %d s (recettes − paie, impôt et entretien, sur les dernières %d s)\n" % [D.PAY_CYCLE, roundi(G.FLOW_WINDOW)] + gold_chip.tooltip_text.trim_prefix("Or\n")
 	gold_chip.tooltip_text += "\nImpôt du Baron après chaque paie : %d %% de l'or au-delà de %d%s" % [roundi(D.TAX_RATE * 100), D.TAX_FREE, (" (prochain : %d)" % G.tax_due()) if G.tax_due() > 0 else ""]
 	s_stone.text = str(G.stone_total())
 	s_tales.text = str(G.tales)
@@ -2629,11 +2677,20 @@ func render_hud() -> void:
 			cr.append("  %ss : %d" % [D.CLASSES[c].n, roundi(G.crep[c])])
 	rep_chip.tooltip_text = "Réputation de la ville : rythme des arrivées" + ("\nRéputation par classe (objets en rayon : elle monte ; rayons vides : elle baisse) :\n" + "\n".join(cr) if cr.size() else "")
 	s_adv.text = str(G.advs.size())
+	var nx: int = G.town_lv + 1
+	town_l.text = G.town_name() + (" · %d / %d héros vers %s" % [G.advs.size(), D.TOWN[nx][1], G.town_name(nx)] if nx < D.TOWN.size() else " · niveau maximal")
+	var tl: Array = []
+	for i in D.TOWN.size():
+		tl.append("%s %s : %d héros en ville%s" % ["▸" if i == G.town_lv else " ", D.TOWN[i][0], D.TOWN[i][1], {D.TOWN_CLASS: " · classes de héros", D.TOWN_WAVES: " · vagues d'attaque et bagarres de rue"}.get(i, "")])
+	town_l.tooltip_text = "Niveau de la ville (acquis une fois atteint)\n" + "\n".join(tl)
 	s_beer.text = str(G.beer)
 	s_beer.add_theme_color_override("font_color", RED if G.beer < 50 else INK)
 	s_food.text = str(G.food)
-	s_food_cap.text = "−%d" % G.advs.size()
-	s_food_cap.visible = G.advs.size() > 0
+	var fnet := roundi(G.flow_rate("food"))
+	s_food_cap.text = _signed(fnet)
+	s_food_cap.visible = fnet != 0 or G.advs.size() > 0
+	s_food_cap.add_theme_color_override("font_color", RED if fnet < 0 else GREEN)
+	s_food_cap.tooltip_text = ""
 	s_food.add_theme_color_override("font_color", RED if G.food < G.advs.size() else INK)
 	s_vil.text = str(G.vills.size())
 	threat_fill.size.x = 132 * clampf(G.threat / 100.0, 0, 1)
