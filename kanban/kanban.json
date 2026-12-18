@@ -1,0 +1,21 @@
+{
+  "cartes": [],
+  "colonnes": [
+    {
+      "id": "idees",
+      "titre": "Idées"
+    },
+    {
+      "id": "a_faire",
+      "titre": "À faire"
+    },
+    {
+      "id": "en_cours",
+      "titre": "En cours"
+    },
+    {
+      "id": "fait",
+      "titre": "Fait"
+    }
+  ]
+}

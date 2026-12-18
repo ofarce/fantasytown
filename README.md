@@ -16,3 +16,11 @@ Puis ouvrir http://localhost:8000 dans Chrome, Firefox ou Edge.
 - Clic droit : déplacer les gardes sélectionnés, annuler une construction
 - ZQSD, WASD ou flèches : déplacer la caméra. Molette : zoom
 - Échap : annuler. P : pause
+
+## Kanban du projet
+
+```
+./Kanban.sh
+```
+
+Ouvre le tableau dans le navigateur (http://localhost:8765, Python 3 requis). Les cartes sont enregistrées à chaque modification dans `kanban/kanban.json`, versionné : committez ce fichier (bouton « Committer le kanban » ou `git commit`), poussez, puis `git pull` sur l'autre PC.

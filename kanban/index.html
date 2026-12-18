@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kanban — La Grotte Rentable</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --papier: #f4ead5; --papier2: #ebdfc3; --encre: #3b2a1a; --encre2: #7a634a;
+    --cuir: #6b3e22; --rouge: #a3311f; --bleu: #2f5d8a; --vert: #4f7a3a; --or: #b8892e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 Georgia, "Times New Roman", serif; color: var(--encre);
+         background: var(--cuir); min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; color: var(--papier);
+           background: #4a2914; border-bottom: 3px solid var(--or); flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0 12px 0 0; font-weight: normal; letter-spacing: .5px; }
+  header input[type=search] { padding: 6px 10px; border-radius: 4px; border: 1px solid var(--or);
+           background: var(--papier); color: var(--encre); font: inherit; width: 220px; }
+  #etat { margin-left: auto; font-size: 13px; opacity: .85; }
+  button { font: inherit; cursor: pointer; border-radius: 4px; border: 1px solid var(--encre2);
+           background: var(--papier); color: var(--encre); padding: 4px 10px; }
+  button:hover { background: #fff7e6; }
+  header button { border-color: var(--or); }
+  button.principal { background: var(--or); color: #fff; border-color: #8a6420; }
+  main { flex: 1; display: flex; gap: 14px; padding: 16px; overflow-x: auto; align-items: flex-start; }
+  .colonne { background: var(--papier2); border-radius: 6px; width: 290px; flex: 0 0 290px;
+             display: flex; flex-direction: column; max-height: calc(100vh - 100px);
+             box-shadow: 0 2px 0 rgba(0,0,0,.25); border: 1px solid #c9b48a; }
+  .colonne header { background: none; border: 0; color: var(--encre); padding: 8px 10px 4px; gap: 6px; }
+  .colonne h2 { font-size: 16px; margin: 0; flex: 1; cursor: text; }
+  .colonne .nb { font-size: 12px; color: var(--encre2); }
+  .colonne .menu { border: 0; background: none; padding: 0 4px; color: var(--encre2); }
+  .liste { flex: 1; overflow-y: auto; padding: 6px 8px; min-height: 40px; }
+  .liste.survol { background: rgba(184,137,46,.18); }
+  .carte { background: var(--papier); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px;
+           border: 1px solid #d8c59c; border-left: 5px solid var(--encre2); cursor: grab;
+           box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .carte.glisse { opacity: .4; }
+  .carte .titre { font-weight: bold; }
+  .carte .texte { font-size: 13px; color: var(--encre2); white-space: pre-wrap; margin-top: 4px;
+                  max-height: 5.6em; overflow: hidden; }
+  .carte .pied { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; font-size: 11px; }
+  .etiq { padding: 1px 6px; border-radius: 8px; background: #e2d3b0; }
+  .prio-haute { border-left-color: var(--rouge); }
+  .prio-moyenne { border-left-color: var(--or); }
+  .prio-basse { border-left-color: var(--vert); }
+  .ajout { margin: 4px 8px 10px; border-style: dashed; background: transparent; color: var(--encre2); }
+  .nouvelle-col { flex: 0 0 200px; background: rgba(244,234,213,.25); border: 2px dashed var(--papier2);
+                  color: var(--papier); padding: 14px; }
+  dialog { border: 0; border-radius: 8px; background: var(--papier); color: var(--encre); width: min(560px, 92vw);
+           box-shadow: 0 10px 40px rgba(0,0,0,.5); padding: 18px 20px; }
+  dialog::backdrop { background: rgba(30,15,5,.55); }
+  dialog label { display: block; font-size: 13px; color: var(--encre2); margin: 10px 0 3px; }
+  dialog input, dialog textarea, dialog select { width: 100%; font: inherit; padding: 6px 8px;
+           border: 1px solid #c9b48a; border-radius: 4px; background: #fffaf0; color: var(--encre); }
+  dialog textarea { min-height: 160px; resize: vertical; }
+  dialog .ligne { display: flex; gap: 10px; } dialog .ligne > div { flex: 1; }
+  dialog .actions { display: flex; gap: 8px; margin-top: 16px; }
+  dialog .actions .sup { margin-right: auto; color: var(--rouge); border-color: var(--rouge); }
+  dialog .meta { font-size: 12px; color: var(--encre2); margin-top: 8px; }
+  .cache { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kanban — La Grotte Rentable</h1>
+  <input type="search" id="filtre" placeholder="Filtrer les cartes…">
+  <span id="etat">Chargement…</span>
+  <button id="btn-commit" title="git commit de kanban/kanban.json seulement (pensez à git push ensuite)">Committer le kanban</button>
+</header>
+<main id="tableau"></main>
+
+<dialog id="dlg">
+  <form method="dialog" id="formulaire">
+    <label for="f-titre">Titre</label>
+    <input id="f-titre" required autocomplete="off">
+    <label for="f-texte">Description</label>
+    <textarea id="f-texte"></textarea>
+    <div class="ligne">
+      <div><label for="f-col">Colonne</label><select id="f-col"></select></div>
+      <div><label for="f-prio">Priorité</label>
+        <select id="f-prio"><option value="">—</option><option value="haute">Haute</option>
+          <option value="moyenne">Moyenne</option><option value="basse">Basse</option></select></div>
+    </div>
+    <label for="f-etiq">Étiquettes (séparées par des virgules)</label>
+    <input id="f-etiq" autocomplete="off" placeholder="bug, graphisme, donjon…">
+    <div class="meta" id="f-meta"></div>
+    <div class="actions">
+      <button type="button" class="sup" id="f-sup">Supprimer</button>
+      <button type="button" id="f-annuler">Annuler</button>
+      <button type="submit" class="principal">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+let data = { colonnes: [], cartes: [] };
+let edition = null;          // carte en cours d'édition (null = nouvelle)
+let colNouvelle = null;      // colonne cible d'une nouvelle carte
+let glisse = null;           // id de la carte glissée
+const $ = (s) => document.querySelector(s);
+const etat = (t) => { $("#etat").textContent = t; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const jour = () => new Date().toISOString().slice(0, 10);
+
+async function charger() {
+  const r = await fetch("/api/kanban");
+  data = await r.json();
+  dessiner();
+  majGit();
+}
+
+let minuteur = null;
+function sauver() {
+  etat("Enregistrement…");
+  clearTimeout(minuteur);
+  minuteur = setTimeout(async () => {
+    try {
+      const r = await fetch("/api/kanban", { method: "POST", body: JSON.stringify(data) });
+      if (!r.ok) throw new Error();
+      majGit();
+    } catch { etat("⚠ Échec de l'enregistrement (serveur arrêté ?)"); }
+  }, 250);
+}
+
+async function majGit() {
+  try {
+    const g = await (await fetch("/api/git")).json();
+    etat(g.modifie === null ? "Enregistré" :
+         g.modifie ? "Enregistré · modifications non committées" : "Enregistré · à jour dans git");
+  } catch { etat("Enregistré"); }
+}
+
+function cartesDe(col) {
+  return data.cartes.filter(c => c.colonne === col).sort((a, b) => a.ordre - b.ordre);
+}
+
+function renumeroter(col) {
+  cartesDe(col).forEach((c, i) => { c.ordre = i; });
+}
+
+function dessiner() {
+  const filtre = $("#filtre").value.trim().toLowerCase();
+  const t = $("#tableau");
+  t.innerHTML = "";
+  for (const col of data.colonnes) {
+    const el = document.createElement("section");
+    el.className = "colonne";
+    const cartes = cartesDe(col.id);
+    el.innerHTML = `<header><h2 title="Double-clic pour renommer"></h2><span class="nb">${cartes.length}</span>
+      <button class="menu" title="Déplacer à gauche">◀</button><button class="menu" title="Déplacer à droite">▶</button>
+      <button class="menu" title="Supprimer la colonne">✕</button></header><div class="liste"></div>
+      <button class="ajout">+ Ajouter une carte</button>`;
+    const h2 = el.querySelector("h2");
+    h2.textContent = col.titre;
+    h2.ondblclick = () => {
+      const n = prompt("Nom de la colonne", col.titre);
+      if (n && n.trim()) { col.titre = n.trim(); sauver(); dessiner(); }
+    };
+    const [g, d, x] = el.querySelectorAll(".menu");
+    g.onclick = () => bougerCol(col, -1);
+    d.onclick = () => bougerCol(col, 1);
+    x.onclick = () => {
+      if (cartes.length) { alert("Videz la colonne avant de la supprimer."); return; }
+      if (confirm(`Supprimer la colonne « ${col.titre} » ?`)) {
+        data.colonnes = data.colonnes.filter(c => c !== col); sauver(); dessiner();
+      }
+    };
+    el.querySelector(".ajout").onclick = () => ouvrir(null, col.id);
+    const liste = el.querySelector(".liste");
+    liste.ondragover = (e) => { e.preventDefault(); liste.classList.add("survol"); };
+    liste.ondragleave = () => liste.classList.remove("survol");
+    liste.ondrop = (e) => { e.preventDefault(); liste.classList.remove("survol"); deposer(col.id, liste, e.clientY); };
+    for (const c of cartes) {
+      const k = document.createElement("div");
+      k.className = "carte" + (c.priorite ? " prio-" + c.priorite : "");
+      k.draggable = true;
+      k.dataset.id = c.id;
+      const txt = (c.titre + " " + (c.texte || "") + " " + (c.etiquettes || []).join(" ")).toLowerCase();
+      if (filtre && !txt.includes(filtre)) k.classList.add("cache");
+      k.innerHTML = `<div class="titre"></div>${c.texte ? '<div class="texte"></div>' : ""}<div class="pied"></div>`;
+      k.querySelector(".titre").textContent = c.titre;
+      if (c.texte) k.querySelector(".texte").textContent = c.texte;
+      const pied = k.querySelector(".pied");
+      for (const e of c.etiquettes || []) {
+        const s = document.createElement("span"); s.className = "etiq"; s.textContent = e; pied.appendChild(s);
+      }
+      k.ondragstart = () => { glisse = c.id; k.classList.add("glisse"); };
+      k.ondragend = () => { glisse = null; k.classList.remove("glisse"); };
+      k.onclick = () => ouvrir(c);
+      liste.appendChild(k);
+    }
+    t.appendChild(el);
+  }
+  const plus = document.createElement("button");
+  plus.className = "nouvelle-col";
+  plus.textContent = "+ Nouvelle colonne";
+  plus.onclick = () => {
+    const n = prompt("Nom de la colonne");
+    if (n && n.trim()) { data.colonnes.push({ id: uid(), titre: n.trim() }); sauver(); dessiner(); }
+  };
+  t.appendChild(plus);
+}
+
+function bougerCol(col, d) {
+  const i = data.colonnes.indexOf(col), j = i + d;
+  if (j < 0 || j >= data.colonnes.length) return;
+  [data.colonnes[i], data.colonnes[j]] = [data.colonnes[j], data.colonnes[i]];
+  sauver(); dessiner();
+}
+
+function deposer(colId, liste, y) {
+  const c = data.cartes.find(x => x.id === glisse);
+  if (!c) return;
+  const autres = [...liste.querySelectorAll(".carte")].filter(k => k.dataset.id !== c.id);
+  let pos = autres.length;
+  for (let i = 0; i < autres.length; i++) {
+    const r = autres[i].getBoundingClientRect();
+    if (y < r.top + r.height / 2) { pos = i; break; }
+  }
+  const ancienne = c.colonne;
+  const ordre = cartesDe(colId).filter(x => x !== c);
+  ordre.splice(pos, 0, c);
+  c.colonne = colId;
+  ordre.forEach((x, i) => { x.ordre = i; });
+  if (ancienne !== colId) { renumeroter(ancienne); c.modifie = jour(); }
+  sauver(); dessiner();
+}
+
+function ouvrir(carte, colId) {
+  edition = carte;
+  colNouvelle = colId;
+  $("#f-titre").value = carte ? carte.titre : "";
+  $("#f-texte").value = carte ? carte.texte || "" : "";
+  $("#f-prio").value = carte ? carte.priorite || "" : "";
+  $("#f-etiq").value = carte ? (carte.etiquettes || []).join(", ") : "";
+  $("#f-col").innerHTML = data.colonnes.map(c => `<option value="${c.id}">${c.titre.replace(/</g, "&lt;")}</option>`).join("");
+  $("#f-col").value = carte ? carte.colonne : colId;
+  $("#f-sup").classList.toggle("cache", !carte);
+  $("#f-meta").textContent = carte ? `Créée le ${carte.cree || "?"}` + (carte.modifie ? ` · modifiée le ${carte.modifie}` : "") : "";
+  $("#dlg").showModal();
+  $("#f-titre").focus();
+}
+
+$("#formulaire").onsubmit = () => {
+  const titre = $("#f-titre").value.trim();
+  if (!titre) return;
+  const col = $("#f-col").value;
+  const champs = {
+    titre,
+    texte: $("#f-texte").value.trim(),
+    priorite: $("#f-prio").value,
+    etiquettes: $("#f-etiq").value.split(",").map(s => s.trim()).filter(Boolean),
+  };
+  if (edition) {
+    const ancienne = edition.colonne;
+    Object.assign(edition, champs, { modifie: jour() });
+    if (ancienne !== col) {
+      edition.colonne = col; edition.ordre = cartesDe(col).length;
+      renumeroter(ancienne);
+    }
+  } else {
+    data.cartes.push({ id: uid(), colonne: col, ordre: cartesDe(col).length, cree: jour(), ...champs });
+  }
+  sauver(); dessiner();
+};
+$("#f-annuler").onclick = () => $("#dlg").close();
+$("#f-sup").onclick = () => {
+  if (!edition || !confirm(`Supprimer la carte « ${edition.titre} » ?`)) return;
+  const col = edition.colonne;
+  data.cartes = data.cartes.filter(c => c !== edition);
+  renumeroter(col);
+  $("#dlg").close(); sauver(); dessiner();
+};
+$("#filtre").oninput = dessiner;
+$("#btn-commit").onclick = async () => {
+  const msg = prompt("Message du commit", "Kanban : mise à jour");
+  if (msg === null) return;
+  const r = await (await fetch("/api/commit", { method: "POST", body: JSON.stringify({ message: msg }) })).json();
+  alert(r.ok ? "Committé. Pensez à « git push »." : "Rien à committer ou erreur :\n" + r.sortie);
+  majGit();
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "n" && !$("#dlg").open && document.activeElement.tagName !== "INPUT" && data.colonnes.length)
+    { e.preventDefault(); ouvrir(null, data.colonnes[0].id); }
+});
+charger();
+</script>
+</body>
+</html>

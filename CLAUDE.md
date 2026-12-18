@@ -143,6 +143,10 @@ Caméra : clic du milieu maintenu = déplacer, clic droit maintenu = pivoter (`y
 - Lisibilité des héros : chaque classe a sa couleur (`D.CLASS_COL`, celle de sa filière chez les follets ; tuniques `D.CLASS_TUNICS`) et une grande pièce de silhouette dans `Adventurer._hat` (cimier et épaulières, capuche et cape, chapeau à large bord, mitre et auréole). Apprentis : toile terne, plus petits (`D.APPRENTI_SCALE`), sans pastille. Pastille de classe au-dessus de la tête (`Lbl.badge`, `Adventurer.badge`) en vue éloignée seulement (`main.BADGE_ZOOM`, `Lbl.far`) ou Alt. Nouvelle classe : couleur dans `D.CLASS_COL`, emblème dans `Lbl.Badge._draw`. Capture : `--shot=img.png --nohud --foule --cam=60,60,16`.
 - Un héros reconverti garde son profil (`Villager.prof`) ; un follet né en ville a `prof.born` et une fiche plus courte.
 
+## Kanban
+
+`./Kanban.sh` (ou `python3 kanban/serveur.py`) : tableau des tâches dans le navigateur, http://localhost:8765. Données dans `kanban/kanban.json` (versionné, écrit trié et indenté pour des diffs lisibles) ; le bouton « Committer le kanban » ne committe que ce fichier. Dossier ignoré par Godot (`kanban/.gdignore`).
+
 ## Exécutable
 
 ```
