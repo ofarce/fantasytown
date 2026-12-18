@@ -1667,7 +1667,7 @@ func gain_xp(n: int) -> bool:
 		calc_hp()
 		hp = max_hp
 		say("NIVEAU %d ! Je suis une légende." % level, 3, "win")
-		Fx.puff(g.position, "", 0xfff2a8, 8)
+		Fx.puff(g.position, "", 0xfff2a8, 8, true)
 	return up
 
 ## Le camp d'entraînement a-t-il encore quelque chose à lui apprendre (et en a-t-il les moyens) ?

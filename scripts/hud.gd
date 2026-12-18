@@ -1380,6 +1380,8 @@ func _on_go() -> void:
 	G.started = true
 	Fx.set_music(not G.muted)
 	G.start_build("taverne")
+	# première taverne en main : pas de grille sur la carte, le jeu s'ouvre sur un paysage dégagé
+	G.grid.visible = false
 	G.message("Posez la taverne au bord de la route : les premiers héros sont en chemin. Vos trois récits attendent dans l'arbre de recherche (T).", 8)
 
 func show_over(text: String) -> void:

@@ -218,7 +218,7 @@ func defeat() -> void:
 	alive = false
 	g.visible = false
 	resp = 20
-	Fx.puff(g.position, "pouf…", 0xcdb8ff)
+	Fx.puff(g.position, "pouf…", 0xcdb8ff, 8, true)
 	G.hud.render_cave()
 
 func hit(d: float) -> void:

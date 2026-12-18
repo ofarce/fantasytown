@@ -280,7 +280,7 @@ func level_up() -> void:
 		lines.append(["Places de monstres", "%d par niveau" % max_per()])
 	lines.append(["Prochain rang", "%d XP" % need()])
 	# plus d'annonce à l'écran (rang et places visibles dans la fiche du donjon) : juste l'éclat sur la grotte
-	Fx.puff(entrance, "", 0xcdb8ff, 14)
+	Fx.puff(entrance, "", 0xcdb8ff, 14, true)
 	for i in 30:
 		Fx.spark(entrance + Vector3(U.rnd(-2, 2), U.rnd(0.5, 3), U.rnd(-2, 2)), true)
 
