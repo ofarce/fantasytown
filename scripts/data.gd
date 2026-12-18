@@ -359,7 +359,7 @@ const HOUSE_R := 20.0
 ## bâtiments sans clients (rien qu'un héros achète) qu'une route des employés suffit à relier (une route des héros aussi) ;
 ## ce qui vend aux héros, accueille les héros ou les gardes demande une route des héros
 const STAFF_LINK := ["maison", "ferme", "champ", "brasserie", "mine", "bucheron", "carriere", "mandragore", "rucher",
-	"fonderie", "scierie", "alambic", "ciergerie", "balayeur", "buvette", "forgeron", "archerie", "echoppe"]
+	"fonderie", "scierie", "alambic", "ciergerie", "balayeur", "buvette", "forgeron", "archerie", "echoppe", "temple"]
 const CHAINS := [["champ", "brasserie", "orge"], ["fonderie", "forgeron", "ing"], ["scierie", "archerie", "plank"], ["alambic", "echoppe", "ess"], ["ciergerie", "temple", "candle"],
 	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"],
 	["brasserie", "taverne", "beer"], ["forgeron", "boutique", "arme"], ["archerie", "boutique", "arcs"], ["echoppe", "boutique", "bagu"], ["temple", "boutique", "noue"]]

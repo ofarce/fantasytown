@@ -974,7 +974,7 @@ func finish_service() -> void:
 		thirst = 0
 		mood(4, "chope")
 		Meteo.on_chope(self, b)
-		if injured and G.open_b("temple") == null:
+		if injured and G.heal_b() == null:
 			_heal()
 			mood(-6, "pas_temple")
 			say("Ça va mieux… hic ! (pas de temple ?!)")
@@ -1066,7 +1066,7 @@ func decide(fin: bool = true) -> void:
 			say(U.pick(["Vite, un pantalon…", "Ne me regardez pas !", "Je rase les murs jusqu'au fripier."]), 2.5, "sad")
 		return
 	if injured:
-		var tp = G.open_b("temple")
+		var tp = G.heal_b()
 		if tp != null and purse >= D.B.temple.price:
 			service(tp)
 		elif purse >= D.B.taverne.price and tav != null:

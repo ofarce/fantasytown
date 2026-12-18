@@ -41,7 +41,10 @@ static func can_place(c: Vector3) -> bool:
 	if Nav.ENT.has(i) or Nav.OCC.get(i) != null:
 		return false
 	var k := G.rkey(c)
-	if G.BRIDGES.has(k) or G.RAMPS.has(k):
+	if G.RAMPS.has(k):
+		return false
+	# sous un pont : seulement s'il n'enjambe pas déjà une route (put vérifie le sens)
+	if G.BRIDGES.has(k) and (covered(k) or G.CANALS.has(k)):
 		return false
 	if U.fdist(c, U.CAVE_POS) < 9 or not U.land_ok(c, 1.0) or U.on_deposit(c, 1.0):
 		return false
@@ -56,11 +59,18 @@ static func put(c: Vector3, d: Vector2i) -> bool:
 	var k := G.rkey(c)
 	if G.CANALS.has(k):
 		var cc: Dictionary = G.CANALS[k]
+		# sous un pont : le courant ne peut que s'inverser
+		if G.BRIDGES.has(k) and (d.x != 0) != (cc.flow.x != 0):
+			return true
 		if cc.flow != d:
 			cc.flow = d
 			_redraw_around(c)
 		return true
 	if not can_place(c):
+		return false
+	# sous un pont, le courant passe en travers du tablier
+	if G.BRIDGES.has(k) and (d.x != 0) == (G.BRIDGES[k].axis == 0):
+		G.message("Le ru doit passer sous le pont, en travers du tablier.")
 		return false
 	if G.gold < D.CANAL_COST:
 		G.message("Pas assez d'or pour creuser (%d or la case)." % D.CANAL_COST)
@@ -97,6 +107,9 @@ static func toggle_turn(c: Vector3) -> void:
 		G.message("Le tourniquet se pose sur un canal.")
 		return
 	var cc: Dictionary = G.CANALS[k]
+	if not cc.turn and G.BRIDGES.has(k):
+		G.message("Pas de tourniquet sous un pont.")
+		return
 	if cc.turn:
 		cc.turn = false
 		G.gold += D.TOURNIQUET_COST

@@ -746,6 +746,10 @@ func _draw_shelves() -> void:
 
 ## ----------------------------------------------------------------- livraisons
 
+## Porte sur une route des héros (et non seulement sur une route des employés).
+func hero_door() -> bool:
+	return door_pos != null and G.NET.has(G.rkey(door_pos))
+
 ## Place pour une livraison de la sorte k, livraisons en route comprises.
 func room_in(k: String) -> int:
 	if id == "boutique":

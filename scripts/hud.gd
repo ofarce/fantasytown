@@ -2514,6 +2514,8 @@ func _render_building(b: Building) -> void:
 			var lot: Array = D.SELL_LOTS[i]
 			var have: int = G.beer if lot[0] == "beer" else G.food
 			(info_sell.get_child(i) as Button).disabled = not b.connected or have < lot[1]
+	if b.id == "temple" and b.connected:
+		more.append(["Soins", "ouverts aux héros" if b.hero_door() else "aucun : reliez-le à une route des héros"])
 	if b.id == "boutique":
 		var en: String = b.enseigne_name()
 		more.append(["Enseigne", en if en != "" else "aucune : %d étals d'une même classe" % D.ENSEIGNE_N])

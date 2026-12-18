@@ -246,6 +246,14 @@ func open_b(id: String):
 			return b
 	return null
 
+## Temple ouvert où les héros peuvent aller se faire soigner : sa porte est sur leur réseau de routes
+## (un temple relié seulement par une route des employés fabrique ses bâtons mais ne soigne personne).
+func heal_b():
+	for b in buildings:
+		if b.id == "temple" and b.is_open() and b.hero_door():
+			return b
+	return null
+
 ## Bâtiment ouvert ayant de la place pour n clients, le plus proche de p.
 func room_b(id: String, n: int, p: Vector3):
 	var best = null
@@ -1025,7 +1033,7 @@ func access_result(b, ms: Array, r: Dictionary) -> Dictionary:
 		r.safe = D.acc(b.id, "safe", false) or randf() < D.acc(b.id, "retreat", 0.0)
 		var to = D.acc(b.id, "lost_to")
 		if to != null:
-			var tb = open_b(to)
+			var tb = heal_b() if to == "temple" else open_b(to)
 			if tb != null:
 				r.to = tb.door()
 	return r
@@ -2387,19 +2395,24 @@ func bridge_why(c: Vector3) -> String:
 	var k := rkey(c)
 	if BRIDGES.has(k):
 		return "Il y a déjà un pont ici."
-	if CANALS.has(k):
-		return "Pas de pont sur un canal : une route tracée par-dessus le couvre déjà."
-	if not ROADS.has(k) and not SROADS.has(k):
-		return "Un pont se pose sur une route : la nouvelle route passera par-dessus."
+	var ru: bool = CANALS.has(k) and not ROADS.has(k) and not SROADS.has(k)
+	if ru and CANALS[k].turn:
+		return "Pas de pont sur un tourniquet."
+	if not ru and not ROADS.has(k) and not SROADS.has(k):
+		return "Un pont se pose sur une route ou un ru : la nouvelle route passera par-dessus."
 	var nx := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
 	var nz := _road_at(c + Vector3(0, 0, 2)) or _road_at(c - Vector3(0, 0, 2))
+	if ru:
+		# un ru file le long de son courant ; le tablier l'enjambe en travers
+		nx = CANALS[k].flow.x != 0
+		nz = not nx
 	if nx == nz:
 		return "Il faut une route bien droite (pas un carrefour ni un bout de route)."
-	# le tablier enjambe la route : ses deux rampes doivent être libres
+	# le tablier enjambe la route (ou le ru) : ses deux rampes doivent être libres
 	var d := Vector3(0, 0, 2) if nx else Vector3(2, 0, 0)
 	for s in [c + d, c - d]:
-		if not can_road(s) or RAMPS.has(rkey(s)):
-			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route)."
+		if not can_road(s) or RAMPS.has(rkey(s)) or CANALS.has(rkey(s)):
+			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route, ni ru)."
 	if gold < D.BRIDGE_COST:
 		return "Pas assez d'or (%d)." % D.BRIDGE_COST
 	return ""
@@ -2416,6 +2429,8 @@ func add_bridge(c: Vector3) -> void:
 	var k := rkey(c)
 	# la route existante file le long d'un axe ; le tablier prend l'autre
 	var along_x := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
+	if CANALS.has(k) and not ROADS.has(k) and not SROADS.has(k):
+		along_x = CANALS[k].flow.x != 0
 	var axis := 1 if along_x else 0
 	gold -= D.BRIDGE_COST
 	outgo["bâtiments"] = outgo.get("bâtiments", 0) + D.BRIDGE_COST

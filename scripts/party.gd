@@ -107,7 +107,7 @@ func next() -> void:
 		return
 	var inj := ms.filter(func(m): return m.injured)
 	if inj.size():
-		var tp = G.open_b("temple")
+		var tp = G.heal_b()
 		if tp != null and inj.any(func(m): return m.purse >= D.B.temple.price):
 			bb = tp
 		elif tav != null and inj.any(func(m): return m.purse >= D.B.taverne.price):

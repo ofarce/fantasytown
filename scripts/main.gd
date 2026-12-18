@@ -857,6 +857,12 @@ func _test_canal() -> void:
 	# une route des héros par-dessus la troisième case : le canal passe dessous
 	G.add_road(cells[2])
 	var covered: bool = G.CANALS.has(G.rkey(cells[2])) and G.ROADS.has(G.rkey(cells[2]))
+	# un pont enjambe la quatrième case, en travers du courant ; le ru coule dessous
+	G.gold += D.BRIDGE_COST
+	G.add_bridge(cells[3])
+	var bridged: bool = G.BRIDGES.has(G.rkey(cells[3])) and G.BRIDGES[G.rkey(cells[3])].axis == 1 and G.CANALS.has(G.rkey(cells[3])) and G.RAMPS.has(G.rkey(cells[3] + Vector3(0, 0, 2)))
+	Canal.put(cells[3], Vector2i(0, 1))
+	bridged = bridged and G.CANALS[G.rkey(cells[3])].flow == Vector2i(1, 0)
 	for i in 300:
 		Canal.update(0.1)
 	var got: int = tv.inp - inp0
@@ -868,7 +874,8 @@ func _test_canal() -> void:
 	for i in 200:
 		Canal.update(0.1)
 	var split: bool = G.CANALS[G.rkey(side)].items.size() > 0 and tv.inp - inp0 > got
-	print("[autotest] canal : %d tonneaux livrés à la taverne à 12 unités (attendu 6) %s, couvert par une route %s, tourniquet qui partage %s" % [got, "ok" if got == 6 else "ERREUR", "ok" if covered else "ERREUR", "ok" if split else "ERREUR"])
+	print("[autotest] canal : %d tonneaux livrés à la taverne à 12 unités (attendu 6) %s, couvert par une route %s, tourniquet qui partage %s, pont par-dessus %s" % [got, "ok" if got == 6 else "ERREUR", "ok" if covered else "ERREUR", "ok" if split else "ERREUR", "ok" if bridged else "ERREUR"])
+	G.remove_bridge(cells[3])
 	G.remove_road(cells[2])
 	for c in cells + [side]:
 		Canal.remove(c)
@@ -1714,6 +1721,13 @@ func _stage_rus() -> void:
 	for i in range(1, 4):
 		Canal.put(Vector3(X - 4, 0, Z + s * 2 * i), Vector2i(0, int(s)))
 	Canal.toggle_turn(Vector3(X - 4, 0, Z))
+	# un pont enjambe le ru, une allée de terre passe dessus
+	var pc := Vector3(X + 2, 0, Z)
+	G.gold += D.BRIDGE_COST
+	G.add_bridge(pc)
+	for dz in [-6, -4, 4, 6]:
+		if G.can_road(pc + Vector3(0, 0, dz)):
+			G.add_road(pc + Vector3(0, 0, dz))
 	G.later(7.0, func(): br.out = 40; br.draw_stock())
 	print("[autotest] --rus : canal en z = %d, de x = %d à %d" % [Z, X - 8, X + 4])
 
