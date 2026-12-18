@@ -67,7 +67,7 @@
   <h1>Kanban — La Grotte Rentable</h1>
   <input type="search" id="filtre" placeholder="Filtrer les cartes…">
   <span id="etat">Chargement…</span>
-  <button id="btn-commit" title="git commit de kanban/kanban.json seulement (pensez à git push ensuite)">Committer le kanban</button>
+  <button id="btn-save" class="principal cache" title="Enregistrer dans ce fichier (Ctrl+S)">Enregistrer</button>
 </header>
 <main id="tableau"></main>
 
@@ -94,6 +94,109 @@
   </form>
 </dialog>
 
+<!-- Cartes du kanban : bloc réécrit par la page à chaque enregistrement (et versionné dans git). -->
+<script id="donnees" type="application/json">
+{
+  "cartes": [
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "ville",
+        "règles"
+      ],
+      "id": "1a28b470130atiz",
+      "ordre": 0,
+      "priorite": "",
+      "texte": "Une maison des follets ne doit pas toucher une route des héros : les follets aiment leur tranquillité.",
+      "titre": "Maisons des follets loin des routes des héros"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "bâtiment",
+        "recherche",
+        "vagues",
+        "météo"
+      ],
+      "id": "1a28b470131vcar",
+      "ordre": 1,
+      "priorite": "",
+      "texte": "Nouveau bâtiment débloqué par une recherche. Une fois posée, elle active les effets météo et les vagues d'attaque.\nPouvoir aussi déclencher de grosses attaques avec beaucoup d'ennemis, que les héros de la ville défendent, ou l'apparition d'un boss.",
+      "titre": "Tour du mage fou"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "follets"
+      ],
+      "id": "1a28b470132ipvi",
+      "ordre": 2,
+      "priorite": "",
+      "texte": "Les feux follets doivent avoir leur propre style de noms.",
+      "titre": "Noms propres aux feux follets"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "IHM"
+      ],
+      "id": "1a28b470133hemp",
+      "ordre": 3,
+      "priorite": "",
+      "texte": "Il y a trop de bâtiments dans le ruban : ajuster l'IHM.",
+      "titre": "Ruban de construction surchargé"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "IHM",
+        "recherche"
+      ],
+      "id": "1a28b470134mcbg",
+      "ordre": 4,
+      "priorite": "",
+      "texte": "",
+      "titre": "Retravailler les écrans de recherche"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [
+        "rus"
+      ],
+      "id": "1a28b470135irde",
+      "ordre": 5,
+      "priorite": "",
+      "texte": "Une même case pourrait être traversée par un tunnel de ru, un pont de ru et un ru normal.",
+      "titre": "Ponts et tunnels pour les rus"
+    }
+  ],
+  "colonnes": [
+    {
+      "id": "idees",
+      "titre": "Idées"
+    },
+    {
+      "id": "a_faire",
+      "titre": "À faire"
+    },
+    {
+      "id": "en_cours",
+      "titre": "En cours"
+    },
+    {
+      "id": "fait",
+      "titre": "Fait"
+    }
+  ]
+}
+</script>
+
 <script>
 let data = { colonnes: [], cartes: [] };
 let edition = null;          // carte en cours d'édition (null = nouvelle)
@@ -104,42 +207,108 @@ const etat = (t) => { $("#etat").textContent = t; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const jour = () => new Date().toISOString().slice(0, 10);
 
-async function charger() {
-  try {
-    const r = await fetch("/api/kanban");
-    if (!r.ok) throw new Error();
-    data = await r.json();
-  } catch {
-    etat("⚠ Serveur du kanban introuvable");
-    $("#tableau").innerHTML = `<div style="background:var(--papier);padding:18px 22px;border-radius:6px;max-width:620px">
-      <b>Les cartes ne peuvent pas être lues.</b><br>Cette page doit être ouverte par son serveur, pas comme un fichier.
-      Depuis le dossier du projet, lancez <code>./Kanban.sh</code> (ou <code>python3 kanban/serveur.py</code>),
-      puis ouvrez <a href="http://localhost:8765/">http://localhost:8765/</a>.</div>`;
-    return;
+// --- Données : lues dans le bloc #donnees de ce fichier, réécrites dans index.html lui-même. ---
+const BLOC = /(<script id="donnees" type="application\/json">\n)([\s\S]*?)(\n<\/script>)/;
+const PEUT = "showOpenFilePicker" in window;
+let charge = "";      // texte du bloc tel qu'il est sur le disque (au chargement ou au dernier enregistrement)
+let sale = false;     // modifications non enregistrées
+let fichier = null;   // FileSystemFileHandle de index.html
+
+function trier(v) {
+  if (Array.isArray(v)) return v.map(trier);
+  if (v && typeof v === "object") {
+    const o = {};
+    for (const k of Object.keys(v).sort()) o[k] = trier(v[k]);
+    return o;
   }
+  return v;
+}
+// Même forme que json.dumps(indent=2, sort_keys=True, ensure_ascii=False) : diffs git stables.
+const texte = (d) => JSON.stringify(trier(d), null, 2).replace(/<\//g, "<\\/");
+
+function charger() {
+  const el = document.getElementById("donnees");
+  charge = el.textContent.trim();
+  data = JSON.parse(charge);
   dessiner();
-  majGit();
+  etat(PEUT ? "À jour" : "Lecture seule : ouvrez ce fichier dans Chrome ou Edge pour enregistrer");
+}
+
+// Poignée du fichier gardée d'une session à l'autre (IndexedDB).
+function base() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open("kanban-grotte", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("h");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+async function memo(h) {
+  const db = await base();
+  return new Promise((ok) => {
+    const t = db.transaction("h", h === undefined ? "readonly" : "readwrite");
+    const st = t.objectStore("h");
+    const r = h === undefined ? st.get("index") : st.put(h, "index");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ok(null);
+  });
+}
+
+async function poignee(demander) {
+  if (!fichier) fichier = await memo().catch(() => null);
+  if (fichier) {
+    const opt = { mode: "readwrite" };
+    if ((await fichier.queryPermission(opt)) === "granted") return fichier;
+    if (demander && (await fichier.requestPermission(opt)) === "granted") return fichier;
+    if (!demander) return null;
+  }
+  if (!demander) return null;
+  alert("Choisissez le fichier kanban/index.html du projet (une seule fois par PC) : le kanban s'y enregistrera directement.");
+  const [h] = await showOpenFilePicker({ types: [{ description: "Kanban", accept: { "text/html": [".html"] } }] });
+  const t = await (await h.getFile()).text();
+  if (!BLOC.test(t)) { alert("Ce fichier n'est pas le kanban (bloc de données introuvable)."); return null; }
+  fichier = h;
+  await memo(h).catch(() => {});
+  return h;
 }
 
 let minuteur = null;
 function sauver() {
+  sale = true;
+  if (!PEUT) { etat("Non enregistré (lecture seule : Chrome ou Edge requis)"); return; }
   etat("Enregistrement…");
   clearTimeout(minuteur);
-  minuteur = setTimeout(async () => {
-    try {
-      const r = await fetch("/api/kanban", { method: "POST", body: JSON.stringify(data) });
-      if (!r.ok) throw new Error();
-      majGit();
-    } catch { etat("⚠ Échec de l'enregistrement (serveur arrêté ?)"); }
-  }, 250);
+  minuteur = setTimeout(() => ecrire(false), 300);
 }
 
-async function majGit() {
+async function ecrire(demander) {
   try {
-    const g = await (await fetch("/api/git")).json();
-    etat(g.modifie === null ? "Enregistré" :
-         g.modifie ? "Enregistré · modifications non committées" : "Enregistré · à jour dans git");
-  } catch { etat("Enregistré"); }
+    const h = await poignee(demander);
+    if (!h) { montrerBouton(); return; }
+    const disque = await (await h.getFile()).text();
+    const m = disque.match(BLOC);
+    if (!m) { etat("⚠ Bloc de données introuvable dans le fichier"); montrerBouton(); return; }
+    if (m[2].trim() !== charge && !confirm("Le kanban a changé sur le disque depuis l'ouverture (git pull ?).\nÉcraser avec cette page ? (Annuler, puis recharger la page, pour récupérer la version du disque.)")) {
+      etat("Non enregistré : rechargez la page"); montrerBouton(); return;
+    }
+    const nouveau = texte(data);
+    const w = await h.createWritable();
+    await w.write(disque.replace(BLOC, (_, a, __, c) => a + nouveau + c));
+    await w.close();
+    charge = nouveau;
+    sale = false;
+    $("#btn-save").classList.add("cache");
+    etat("Enregistré dans index.html · pensez à committer");
+  } catch (e) {
+    if (e && e.name === "AbortError") { montrerBouton(); return; }
+    etat("⚠ Échec de l'enregistrement"); montrerBouton(); console.error(e);
+  }
+}
+
+function montrerBouton() {
+  if (!sale) return;
+  etat("Non enregistré");
+  $("#btn-save").classList.remove("cache");
 }
 
 function cartesDe(col) {
@@ -284,14 +453,10 @@ $("#f-sup").onclick = () => {
   $("#dlg").close(); sauver(); dessiner();
 };
 $("#filtre").oninput = dessiner;
-$("#btn-commit").onclick = async () => {
-  const msg = prompt("Message du commit", "Kanban : mise à jour");
-  if (msg === null) return;
-  const r = await (await fetch("/api/commit", { method: "POST", body: JSON.stringify({ message: msg }) })).json();
-  alert(r.ok ? "Committé. Pensez à « git push »." : "Rien à committer ou erreur :\n" + r.sortie);
-  majGit();
-};
+$("#btn-save").onclick = () => ecrire(true);
+window.addEventListener("beforeunload", (e) => { if (sale) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (PEUT) ecrire(true); return; }
   if (e.key === "n" && !$("#dlg").open && document.activeElement.tagName !== "INPUT" && data.colonnes.length)
     { e.preventDefault(); ouvrir(null, data.colonnes[0].id); }
 });

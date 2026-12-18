@@ -145,7 +145,7 @@ Caméra : clic du milieu maintenu = déplacer, clic droit maintenu = pivoter (`y
 
 ## Kanban
 
-`./Kanban.sh` (ou `python3 kanban/serveur.py`) : tableau des tâches dans le navigateur, http://localhost:8765. Données dans `kanban/kanban.json` (versionné, écrit trié et indenté pour des diffs lisibles) ; le bouton « Committer le kanban » ne committe que ce fichier. Dossier ignoré par Godot (`kanban/.gdignore`).
+`kanban/index.html` (ou `./Kanban.sh`), sans serveur : les cartes sont dans le bloc `<script id="donnees" type="application/json">` du fichier (JSON trié et indenté, `</` écrit `<\/`), réécrit par la page elle-même (File System Access, Chrome/Edge ; Firefox en lecture seule). Pour ajouter des cartes depuis Claude Code : modifier ce bloc (colonne `idees`, `ordre`, `cree`, `titre`, `texte`, `priorite`, `etiquettes`, `id` unique). Dossier ignoré par Godot (`kanban/.gdignore`).
 
 ## Exécutable
 

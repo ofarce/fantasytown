@@ -19,8 +19,4 @@ Puis ouvrir http://localhost:8000 dans Chrome, Firefox ou Edge.
 
 ## Kanban du projet
 
-```
-./Kanban.sh
-```
-
-Ouvre le tableau dans le navigateur (http://localhost:8765, Python 3 requis). Les cartes sont enregistrées à chaque modification dans `kanban/kanban.json`, versionné : committez ce fichier (bouton « Committer le kanban » ou `git commit`), poussez, puis `git pull` sur l'autre PC.
+Ouvrir `kanban/index.html` (double-clic, ou `./Kanban.sh`) : aucun serveur, les cartes sont rangées dans le fichier lui-même. Dans Chrome, Chromium ou Edge, chaque modification s'enregistre directement dans `kanban/index.html` (la première fois sur un PC, choisir ce fichier quand la page le demande ; ensuite un clic sur « Enregistrer » peut être demandé à chaque session). Firefox l'affiche en lecture seule. Committer et pousser `kanban/index.html`, puis `git pull` sur l'autre PC.
