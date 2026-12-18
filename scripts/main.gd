@@ -110,7 +110,11 @@ func _ready() -> void:
 	hud.render_hud()
 	# modes de test : les routes des employés se tracent toutes seules jusqu'aux entrées
 	G.auto_entry = autotest or progtest or perf or uitest
-	if (autotest or progtest or perf) and not uitest:
+	if not Save.pending.is_empty():
+		# chargement d'une sauvegarde : la ville est rebâtie à la place de la taverne en main
+		G.muted = autotest
+		Save.apply()
+	elif (autotest or progtest or perf) and not uitest:
 		hud.start_screen.visible = false
 		G.started = true
 		G.muted = true
@@ -292,6 +296,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				G.message("Son coupé." if G.muted else "Son rétabli.", 2)
 			KEY_P:
 				_toggle_pause()
+			KEY_F7:
+				Save.save()
+			KEY_F8:
+				Save.load_game()
 			KEY_F1:
 				G.spawn_adventurer(1)
 			KEY_F2:
@@ -463,8 +471,12 @@ func _process(delta: float) -> void:
 	if perf:
 		_perf_frame(real)
 		return
-	if autotest:
+	if autotest and not Save.reloaded:
 		_autotest(real)
+	elif autotest:
+		_save_check(real)
+	if not is_processing():
+		return  # chargement d'une sauvegarde en cours : la scène va être remplacée
 	if uitest:
 		_uitest(real)
 	if progtest:
@@ -1328,6 +1340,24 @@ func _check_grass() -> void:
 					var nv: Dictionary = a.g.get_meta("nav")
 					print("   nav : ", nv.get("pts"), " i=", nv.get("i"), " but=", nv.get("goal"), " cible=", a.get("target"))
 			grass_hits += 1
+## --autotest --savetest : sauvegarde la ville de l'autotest, la recharge, puis compare.
+func _save_expect() -> Dictionary:
+	return {"bâtiments": G.buildings.size(), "niveaux": G.buildings.map(func(b): return b.lv).reduce(func(a, b): return a + b, 0),
+		"routes": G.ROADS.size(), "routes employés": G.SROADS.size(), "rus": G.CANALS.size(), "ponts": G.BRIDGES.size(),
+		"recherches": G.research.size(), "récits": G.tales, "monstres (niveau 1)": G.cave.floors[0].m.size(), "rang": G.cave.lvl}
+
+var _save_t := 0.0
+func _save_check(real: float) -> void:
+	_save_t += real
+	if _save_t < 4.0:
+		return
+	var now := _save_expect()
+	var ok: bool = now == Save.expect
+	print("[savetest] avant : ", Save.expect)
+	print("[savetest] après : ", now)
+	print("[savetest] sauvegarde puis chargement : %s ; employés %d, or %d" % ["ok" if ok else "ERREUR", G.vills.size(), G.gold])
+	get_tree().quit()
+
 func _autotest(real: float) -> void:
 	test_t += real
 	G.speed = 3
@@ -1367,6 +1397,12 @@ func _autotest(real: float) -> void:
 		G.cancel_build()
 		print("[autotest] employés : %d bâtiments à pourvoir, %s" % [G.buildings.filter(func(b): return b.needs).size(), "tous pourvus" if G.buildings.all(func(b): return not b.needs or b.worker != null) else "ERREUR"])
 		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size(), " ; isolés : ", G.buildings.filter(func(b): return not b.connected).map(func(b): return "%s %s" % [b.id, b.pos]))
+		if OS.get_cmdline_user_args().has("--savetest"):
+			Save.expect = _save_expect()
+			Save.reloaded = true
+			Save.save()
+			Save.load_game()
+			return
 		var ents := G.buildings.filter(func(b): return D.STAFF_IN.has(b.id))
 		var hs := G.buildings.filter(func(b): return b.id == "maison")
 		var fol := G.vills.filter(func(v): return not v.magic and not v.gone)

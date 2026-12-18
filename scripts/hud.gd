@@ -1389,6 +1389,8 @@ func show_over(text: String) -> void:
 ## ----------------------------------------------------------- messages
 ## Ajuste un panneau à son contenu et le recentre en largeur.
 func _center_top(p: Control) -> void:
+	if not is_inside_tree():
+		return  # rappel différé arrivé après un rechargement de la scène
 	p.reset_size()
 	p.position.x = (get_viewport().get_visible_rect().size.x - p.size.x) / 2
 
@@ -2094,7 +2096,7 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nG : qualité graphique · M : son · F11 : plein écran" % CATS.size()
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nF7 : sauvegarder · F8 : charger · G : qualité graphique · M : son · F11 : plein écran" % CATS.size()
 			return r
 		"route":
 			r.name = "Route"

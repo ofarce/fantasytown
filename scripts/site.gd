@@ -106,8 +106,17 @@ void fragment() {
 
 ## ----------------------------------------------------------------- chantier
 ## Démarre la construction : les pièces du modèle apparaissent de bas en haut, dans un échafaudage.
+## Chargement d'une sauvegarde : les bâtiments sortent achevés, sans chantier.
+static var instant := false
+
 static func build(b) -> void:
 	var g: Node3D = b.g
+	if instant:
+		b.build_k = 1.0
+		if is_instance_valid(b.pad):
+			b.pad.set_instance_shader_parameter("grow", 1.0)
+		Bake.bake(b)
+		return
 	var quick: bool = D.WALLISH.has(b.id) or D.DECOR.has(b.id)
 	var dur: float = 0.9 if quick else 2.2 + b.half * 1.1
 	var inv := g.global_transform.affine_inverse()
