@@ -815,6 +815,64 @@ func _test_bridge() -> void:
 	G.remove_road(spot[1])
 	print("[autotest] pont : le tablier relie un bâtiment par sa rampe %s, rampe inconstructible %s, pont retiré : délié %s" % ["ok" if on else "ERREUR (relié %s, porte %s)" % [b.connected, b.door_pos], "ok" if no_place else "ERREUR", "ok" if off else "ERREUR"])
 
+## Ru enchanté : une brasserie verse ses tonneaux dans un canal qui mène, loin, à une taverne ;
+## un tourniquet partage le courant ; une route tracée par-dessus couvre le canal sans le couper.
+func _test_canal() -> void:
+	G.gold += 500
+	G.research["canaux"] = true
+	var free := func(p: Vector3) -> bool: return Canal.can_place(p) and not G.ROADS.has(G.rkey(p)) and not G.SROADS.has(G.rkey(p))
+	var spot = null
+	for z in range(-90, 90, 6):
+		for x in range(-90, 70, 6):
+			var ok := true
+			for dx in range(-4, 22, 2):
+				for dz in range(-4, 8, 2):
+					if ok and not free.call(Vector3(x + dx + 1, 0, z + dz + 1)):
+						ok = false
+			if ok:
+				spot = Vector2i(x, z)
+				break
+		if spot != null:
+			break
+	if spot == null:
+		print("[autotest] canal : ERREUR, aucun emplacement d'essai")
+		return
+	var x0: int = spot.x
+	var z0: int = spot.y
+	var br := Building.new("brasserie", x0, z0)
+	G.buildings.append(br)
+	br.build_k = 1.0
+	br.out = 6
+	var tv := Building.new("taverne", x0 + 15, z0 + 1)
+	G.buildings.append(tv)
+	tv.build_k = 1.0
+	var inp0: int = tv.inp
+	var cells := []
+	for i in 5:
+		cells.append(Vector3(x0 + 3 + i * 2, 0, z0 + 1))
+	for c in cells:
+		Canal.put(c, Vector2i(1, 0))
+	# une route des héros par-dessus la troisième case : le canal passe dessous
+	G.add_road(cells[2])
+	var covered: bool = G.CANALS.has(G.rkey(cells[2])) and G.ROADS.has(G.rkey(cells[2]))
+	for i in 300:
+		Canal.update(0.1)
+	var got: int = tv.inp - inp0
+	# tourniquet : branche vers le sud depuis la deuxième case, close par un mur ; le partage y envoie des chargements
+	Canal.toggle_turn(cells[1])
+	var side: Vector3 = cells[1] + Vector3(0, 0, 2)
+	Canal.put(side, Vector2i(0, 1))
+	br.out = 6
+	for i in 200:
+		Canal.update(0.1)
+	var split: bool = G.CANALS[G.rkey(side)].items.size() > 0 and tv.inp - inp0 > got
+	print("[autotest] canal : %d tonneaux livrés à la taverne à 12 unités (attendu 6) %s, couvert par une route %s, tourniquet qui partage %s" % [got, "ok" if got == 6 else "ERREUR", "ok" if covered else "ERREUR", "ok" if split else "ERREUR"])
+	G.remove_road(cells[2])
+	for c in cells + [side]:
+		Canal.remove(c)
+	br.remove()
+	tv.remove()
+
 ## Champ d'orge sur une terre fertile, relié seulement par une route des employés tracée jusqu'à lui.
 func _test_field() -> void:
 	G.gold += 500
@@ -1011,6 +1069,10 @@ func _autotest(real: float) -> void:
 	G.speed = 3
 	if test_step == 0:
 		test_step = 1
+		if OS.get_cmdline_user_args().has("--canaltest"):
+			_test_canal()
+			get_tree().quit()
+			return
 		print("[autotest] prix : taverne %d, ferme %d" % [G.cost_of("taverne"), G.cost_of("ferme")])
 		_test_research()
 		G.gold = 6000
@@ -1124,6 +1186,7 @@ func _autotest(real: float) -> void:
 		_test_depot()
 		_test_bridge()
 		_test_field()
+		_test_canal()
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)
@@ -1192,6 +1255,8 @@ func _autotest(real: float) -> void:
 				Entrees.planche(arg.substr(10))
 			if arg.begins_with("--villageois="):
 				VLook.planche(arg.substr(13))
+			if arg.begins_with("--ru="):
+				RuLook.planche(arg.substr(5))
 			if arg.begins_with("--meteo="):
 				Meteo.hold = true
 				Meteo.set_weather(arg.substr(8))
@@ -1211,6 +1276,8 @@ func _autotest(real: float) -> void:
 				_stage_camp()
 			if arg == "--raccords":
 				_stage_raccords()
+			if arg == "--rus":
+				_stage_rus()
 			if arg.begins_with("--flane"):
 				_stage_stroll(arg.get_slice("=", 1) if arg.contains("=") else "lac")
 			if arg == "--balai":
@@ -1587,6 +1654,43 @@ func _stage_broom() -> void:
 	print("[autotest] --balai : %s en %s, %d saletés posées" % [bv.name, bv.g.position, G.city.dirt.size() - n0])
 
 ## Capture de contrôle (« --camp ») : un débutant de chaque classe à l'entraînement, caméra sur le camp.
+## Capture de contrôle (« --rus ») : une brasserie verse ses tonneaux dans un ru enchanté qui passe sous une allée
+## (canal couvert), un tourniquet partage le courant entre une taverne et un entrepôt.
+func _stage_rus() -> void:
+	var s := 1.0 if U.CAVE_POS.z < U.RZ else -1.0
+	var X := floorf(float(U.RX - 30) / 2) * 2 + 1
+	var Z := U.RZ + s * 10
+	G.research["canaux"] = true
+	for b in G.buildings.duplicate():
+		b.remove()
+	for v in G.vills.duplicate():
+		v.g.visible = false
+	for k in G.ROADS.keys() + G.SROADS.keys():
+		var xz: PackedStringArray = k.split(",")
+		var c := Vector3(float(xz[0]), 0, float(xz[1]))
+		if G.SROADS.has(k):
+			G.remove_staff_road(c)
+		elif not G.ROADS[k].main:
+			G.remove_road(c)
+	for i in range(1, 11):
+		G.place_road(Vector3(X, 0, U.RZ + s * 2 * i), false)
+	G.compute_net()
+	G.gold += 1000
+	var br := Building.new("brasserie", X - 11, Z + s)
+	G.buildings.append(br)
+	var tv := Building.new("taverne", X + 8, Z)
+	G.buildings.append(tv)
+	var dp := Building.new("entrepot", X - 4, Z + s * 10)
+	G.buildings.append(dp)
+	G.compute_net()
+	for i in 7:
+		Canal.put(Vector3(X - 8 + i * 2, 0, Z), Vector2i(1, 0))
+	for i in range(1, 4):
+		Canal.put(Vector3(X - 4, 0, Z + s * 2 * i), Vector2i(0, int(s)))
+	Canal.toggle_turn(Vector3(X - 4, 0, Z))
+	G.later(7.0, func(): br.out = 40; br.draw_stock())
+	print("[autotest] --rus : canal en z = %d, de x = %d à %d" % [Z, X - 8, X + 4])
+
 ## Capture de contrôle (« --raccords ») : sur un terrain libre au bord de la route principale, une allée de
 ## terre bordée de quatre bâtiments qui reçoivent une matière première, chacun avec son entrée des employés
 ## reliée par une route des employés (raccords terre / pavé, entrée / route, routes côte à côte, bout à bout).

@@ -190,6 +190,12 @@ const BATH_GAIN := 30.0
 const HAUL_FAST := 0.1
 ## Pont : prix (or)
 const BRIDGE_COST := 25
+## rus enchantés (Canal) : prix d'une case de canal et d'un tourniquet (rendus à la démolition),
+## vitesse des chargements (cases par seconde), délai entre deux versements d'un producteur
+const CANAL_COST := 2
+const TOURNIQUET_COST := 20
+const CANAL_SPD := 0.8
+const CANAL_FEED := 1.0
 ## zone de chalandise de l'auberge : 15 cases (30 unités)
 const INN_R := 30.0
 ## file d'attente : longueur maximale, seuil d'agacement et patience (secondes)
@@ -308,7 +314,7 @@ const GOODS := {"beer": ["bière", "bières"], "food": ["vivre", "vivres"]}
 const NEEDS_WORKER := ["ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
 	"puits", "corbillard", "monteplats", "cloche", "wagonnet", "wyverne", "portail"]
 const WALLISH := ["muraille", "porte"]
-const PAINT := ["route", "route_emp", "pont", "muraille", "demolir"]
+const PAINT := ["route", "route_emp", "pont", "canal", "tourniquet", "muraille", "demolir"]
 ## bâtiments à entrée des employés (une case derrière, flèche au sol) : la matière première n'entre que par là,
 ## les héros achètent par la façade
 const STAFF_IN := ["taverne", "brasserie", "fonderie", "forgeron", "scierie", "archerie", "alambic", "echoppe", "ciergerie", "temple"]
@@ -438,6 +444,7 @@ const RESEARCH := {
 	"etages": {"branch": "ville", "n": "Étages", "cost": 4, "ids": [], "icons": ["taverne", "maison", "ferme"], "repeat": true, "max": 4, "step": true, "req": ["maison"], "pos": [1, 5], "desc": "Permet d'agrandir les bâtiments d'un niveau de plus (bouton « Agrandir » de leur fiche) : rang 1, niveau 2 ; … rang 4, niveau 5. Le prix augmente à chaque rang."},
 	"vitesse": {"branch": "ville", "n": "Transporteurs rapides", "cost": 4, "ids": [], "icons": ["champ", "fonderie"], "repeat": true, "max": 10, "step": true, "req": ["transport"], "pos": [3, 3], "desc": "+10 % de vitesse pour les transporteurs, à chaque rang. 10 rangs : le prix augmente à chaque rang."},
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [3, 4], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},
+	"canaux": {"branch": "ville", "n": "Rus enchantés", "cost": 8, "ids": [], "icons": ["fonderie", "forgeron"], "req": ["transport"], "pos": [4, 3], "desc": "Des canaux de grès creusés dans le sol : le courant emporte la production sur des feuilles de nénuphar jusqu'à la porte de service du client, aussi loin qu'il le faut. Outils Canal (le sens du tracé donne celui du courant) et Tourniquet (partage les chargements entre ses sorties). Une route tracée par-dessus couvre le canal."},
 	"ponts": {"branch": "ville", "n": "Ponts", "cost": 8, "ids": [], "icons": ["route", "route_emp"], "req": ["transport"], "pos": [4, 4], "desc": "Un pont fait passer une route au-dessus d'une autre, sans carrefour : les follets passent dessous sans croiser les héros (et leurs ivrognes). Outil Pont, à poser sur une route droite."},
 	"fonderie": {"branch": "ville", "n": "Fonderie", "cost": 10, "ids": ["fonderie"], "req": ["guerrier"], "pos": [0, 7], "desc": "Fond le minerai de fer en lingots."},
 	"forgeron": {"branch": "ville", "n": "Forge", "cost": 10, "ids": ["forgeron"], "req": ["fonderie"], "pos": [1, 7], "desc": "Forge des épées avec les lingots. La première attire les guerriers."},

@@ -708,12 +708,18 @@ uniform float patch_k = 0.15;
 uniform sampler2D fert : filter_linear, repeat_disable;
 uniform int fert_style = 0;
 uniform float fert_hi = 0.0;
+// masque des routes (G.update_road_mask) : alpha 0 sous un canal, où le sol est percé (Canal)
+uniform sampler2D rmask : filter_linear, repeat_disable;
+uniform bool has_rmask = false;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec2 p = wp.xz;
+	if (has_rmask && texture(rmask, (p + 176.0) / 352.0).a < 0.3) {
+		discard;
+	}
 	float n = texture(noise_t, p * 0.021).r;
 	float n2 = texture(noise_t, p * 0.083 + vec2(0.37, 0.11)).r;
 	float n3 = texture(noise_t, p * 0.19 + vec2(0.7, 0.2)).r;

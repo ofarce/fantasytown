@@ -35,7 +35,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -958,7 +958,7 @@ func _build_bottom() -> void:
 	bottom_box = HBoxContainer.new()
 	bottom_box.add_theme_constant_override("separation", 4)
 	p.add_child(bottom_box)
-	for id in ["route", "route_emp", "pont", "demolir", "recherche"]:
+	for id in ["route", "route_emp", "pont", "canal", "tourniquet", "demolir", "recherche"]:
 		bottom_box.add_child(_make_card(id))
 	var sep := ColorRect.new()
 	sep.color = Color(WOOD, 0.3)
@@ -1972,7 +1972,7 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nG : qualité graphique · M : son · F11 : plein écran" % CATS.size()
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nG : qualité graphique · M : son · F11 : plein écran" % CATS.size()
 			return r
 		"route":
 			r.name = "Route"
@@ -1990,6 +1990,17 @@ func _card_info(id: String) -> Dictionary:
 			r.gold = D.BRIDGE_COST
 			r.note = "Démolir le pont rend son prix ; la route du dessous reste."
 			r.key = "B"
+		"canal":
+			r.name = "Ru enchanté"
+			r.desc = "Canal de grès creusé dans le sol. Le sens du tracé donne celui du courant : partez du flanc d'un producteur, arrivez à la porte de service (ou contre le mur) d'un client. Les chargements y flottent sur des feuilles de nénuphar, sans limite de distance. Une route tracée par-dessus couvre le canal."
+			r.gold = D.CANAL_COST
+			r.note = "Prix par case, rendu à la démolition. Repasser sur une case la réoriente."
+			r.key = "C"
+		"tourniquet":
+			r.name = "Tourniquet"
+			r.desc = "À poser sur un canal : il envoie les chargements tour à tour vers chacune de ses sorties (canaux qui en partent, ou client contre lui)."
+			r.gold = D.TOURNIQUET_COST
+			r.note = "Cliquez de nouveau pour le retirer (prix rendu)."
 		"demolir":
 			r.name = "Démolir"
 			r.desc = "Démolir un bâtiment ou une route. Coût remboursé à 100 %."
@@ -2075,7 +2086,7 @@ func render_build() -> void:
 			mode_l.text = ""
 		else:
 			var nm: String = _card_info(m).name
-			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "cliquez sur une route droite" if m == "pont" else "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
+			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "cliquez sur une route droite" if m == "pont" else "cliquez sur un canal" if m == "tourniquet" else "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
 	var st: int = G.stone_total()
 	# on ne montre que ce que la recherche a débloqué
 	var first_cat := -1
@@ -2141,6 +2152,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				_on_bld("pont")
 		KEY_X:
 			_on_bld("demolir")
+		KEY_C:
+			if G.bld_known("canal"):
+				_on_bld("canal")
 
 ## ----------------------------------------------------------- panneau du donjon
 func render_cave() -> void:

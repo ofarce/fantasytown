@@ -131,6 +131,7 @@ func reset() -> void:
 	if hud: hud.beer_seen = -1
 	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
 	ROADS = {}; NET = {}; SROADS = {}; SNET = {}; BRIDGES = {}; RAMPS = {}
+	Canal.clear_all()
 	city = City.new()
 	Lbl.all = []
 	Fx.smokes = []
@@ -774,6 +775,8 @@ func building_promise(b: String) -> Array:
 func bld_known(id: String) -> bool:
 	if id == "pont":
 		return research.has("ponts")
+	if id == "canal" or id == "tourniquet":
+		return research.has("canaux")
 	var r := D.research_of(id)
 	return r == "" or research.has(r)
 
@@ -1951,6 +1954,8 @@ var BRIDGES := {}
 ## enjambée. Le tablier fait route à lui seul : rampes et pont se suivent tout droit, une rampe se raccorde
 ## aux routes voisines comme une case de route et sert de porte aux bâtiments qui la bordent.
 var RAMPS := {}
+## rus enchantés : case → {c, flow, turn, node, items, rot, spin} (voir Canal)
+var CANALS := {}
 var staff_mm: MultiMesh
 ## matériau des routes des employés (aussi le pavage des cours de service, Building.entry_mark)
 var staff_mat: Material
@@ -1972,11 +1977,15 @@ func on_road(p: Vector3) -> bool:
 func build_roads() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(2, 0.08, 2)
-	road_mask_img = Image.create(Nav.GN, Nav.GN, false, Image.FORMAT_RGB8)
+	road_mask_img = Image.create(Nav.GN, Nav.GN, false, Image.FORMAT_RGBA8)
 	road_mask = ImageTexture.create_from_image(road_mask_img)
 	if world.grass_mat != null:
 		world.grass_mat.set_shader_parameter("mask", road_mask)
 		world.grass_mat.set_shader_parameter("has_mask", true)
+	# le sol est percé sous les canaux (alpha du masque)
+	if world.ground_mat != null:
+		world.ground_mat.set_shader_parameter("rmask", road_mask)
+		world.ground_mat.set_shader_parameter("has_rmask", true)
 	dirt_mm = MultiMesh.new()
 	dirt_mm.transform_format = MultiMesh.TRANSFORM_3D
 	dirt_mm.use_colors = true
@@ -2026,6 +2035,7 @@ func update_road_mask() -> void:
 		var dir: Vector3 = b.pos - ec
 		dir = Vector3(signf(dir.x), 0, 0) * 2 if absf(dir.x) > absf(dir.z) else Vector3(0, 0, signf(dir.z)) * 2
 		_mask_or(ec + dir, Color(0, 0.8, 0))
+	Canal.mask(road_mask_img)
 	road_mask.update(road_mask_img)
 
 func _mask_or(c: Vector3, add: Color) -> void:
@@ -2034,7 +2044,7 @@ func _mask_or(c: Vector3, add: Color) -> void:
 	if tx < 0 or tz < 0 or tx >= Nav.GN or tz >= Nav.GN:
 		return
 	var c0 := road_mask_img.get_pixel(tx, tz)
-	road_mask_img.set_pixel(tx, tz, Color(maxf(c0.r, add.r), maxf(c0.g, add.g), maxf(c0.b, add.b)))
+	road_mask_img.set_pixel(tx, tz, Color(maxf(c0.r, add.r), maxf(c0.g, add.g), maxf(c0.b, add.b), c0.a))
 
 func _road_mmi(mm: MultiMesh, mat: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
@@ -2104,6 +2114,7 @@ func add_road(c: Vector3) -> void:
 		return
 	place_road(c, false)
 	compute_net()
+	Canal.refresh(c)
 	Fx.sfx("road")
 
 ## Route des employés : mêmes règles qu'un chemin, case par case et gratuite ; les héros n'y passent pas.
@@ -2119,6 +2130,7 @@ func add_staff_road(c: Vector3) -> void:
 	Nav.set_staff(Nav.idx_of(c), true)
 	staff_mm.visible_instance_count = i + 1
 	compute_net()
+	Canal.refresh(c)
 	Fx.sfx("road")
 
 func remove_staff_road(c: Vector3) -> void:
@@ -2140,6 +2152,7 @@ func remove_staff_road(c: Vector3) -> void:
 	Nav.set_staff(Nav.idx_of(c), RAMPS.has(k))
 	staff_mm.visible_instance_count = last
 	compute_net()
+	Canal.refresh(c)
 
 ## Trace une route des employés de l'entrée de b jusqu'au réseau (modes de test) ; vrai si l'entrée est reliée.
 func link_entry(b) -> bool:
@@ -2372,6 +2385,8 @@ func bridge_why(c: Vector3) -> String:
 	var k := rkey(c)
 	if BRIDGES.has(k):
 		return "Il y a déjà un pont ici."
+	if CANALS.has(k):
+		return "Pas de pont sur un canal : une route tracée par-dessus le couvre déjà."
 	if not ROADS.has(k) and not SROADS.has(k):
 		return "Un pont se pose sur une route : la nouvelle route passera par-dessus."
 	var nx := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
@@ -2491,6 +2506,7 @@ func remove_road(c: Vector3) -> void:
 	Nav.set_road(Nav.idx_of(c), RAMPS.has(k))
 	mm.visible_instance_count = last
 	compute_net()
+	Canal.refresh(c)
 
 ## ----------------------------------------------------------- construction & sélection
 var ghost: Node3D = null
@@ -2555,7 +2571,9 @@ func start_build(id: String) -> void:
 		foot.visible = true
 		grid.visible = true
 		hud.render_build()
-		var tip: String = {"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
+		var tip: String = {"canal": "Glissez dans le sens du courant : depuis le flanc d'un producteur jusqu'au client (%d or la case). Échap pour finir." % D.CANAL_COST,
+			"tourniquet": "Cliquez sur un canal pour y poser un tourniquet (%d or) : il partage les chargements entre ses sorties." % D.TOURNIQUET_COST,
+			"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
 			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}.get(id, "")
 		if tip != "":
@@ -2683,6 +2701,10 @@ func can_place(p: Vector3, id: String) -> bool:
 	for m in cave.floors[0].m:
 		if U.fdist(m.home, p) < h + 1:
 			return false
+	for k in CANALS:
+		var cp: Vector3 = CANALS[k].c
+		if absf(cp.x - p.x) < h and absf(cp.z - p.z) < h:
+			return false
 	if near_tavern(p, id):
 		return false
 	if D.DEPOSIT.has(id) and not U.near_deposit(p, h, D.DEPOSIT[id]):
@@ -2758,6 +2780,10 @@ func paint_hover(c: Vector3) -> void:
 	foot.position = Vector3(c.x, 0.1, c.z)
 	if m == "route" or m == "route_emp":
 		foot.material_override = ghost_ok_m if can_road(c) or (m == "route" and SROADS.has(rkey(c)) and not BRIDGES.has(rkey(c))) else ghost_bad_m
+	elif m == "canal":
+		foot.material_override = ghost_ok_m if CANALS.has(rkey(c)) or (Canal.can_place(c) and gold >= D.CANAL_COST) else ghost_bad_m
+	elif m == "tourniquet":
+		foot.material_override = ghost_ok_m if CANALS.has(rkey(c)) else ghost_bad_m
 	elif m == "pont":
 		foot.material_override = ghost_ok_m if can_bridge(c) else ghost_bad_m
 	elif m == "muraille":
@@ -2798,6 +2824,25 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 		if not dragging:
 			add_bridge(c)
 		return
+	if m == "canal":
+		# le sens du tracé donne celui du courant : chaque pas réoriente la case quittée
+		if dragging and road_last != null and road_last != c:
+			var p: Vector3 = road_last
+			while p.x != c.x or p.z != c.z:
+				var s := Vector3(signf(c.x - p.x) * 2, 0, 0) if p.x != c.x else Vector3(0, 0, signf(c.z - p.z) * 2)
+				var d := Vector2i(roundi(s.x / 2), roundi(s.z / 2))
+				Canal.put(p, d)
+				p += s
+				Canal.put(p, d)
+		elif not dragging:
+			var old = CANALS.get(rkey(c))
+			Canal.put(c, old.flow if old != null else Vector2i(1, 0))
+		road_last = c
+		return
+	if m == "tourniquet":
+		if not dragging:
+			Canal.toggle_turn(c)
+		return
 	if m == "muraille":
 		if not can_place(c, "muraille"):
 			return
@@ -2833,6 +2878,9 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 				message("La route principale ne se démolit pas.")
 			return
 		remove_road(c)
+		return
+	if b == null and CANALS.has(rkey(c)):
+		Canal.remove(c)
 
 func demolish(b) -> void:
 	if b.id == "taverne" and count_b("taverne") <= 1:
@@ -3145,6 +3193,7 @@ func update(dt: float, t: float) -> void:
 	cave.update(dt, t)
 	for b in buildings.duplicate():
 		b.update(dt)
+	Canal.update(dt)
 	if not started or over:
 		return
 	step_study(dt)
