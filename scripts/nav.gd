@@ -231,7 +231,8 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 
 ## Avance vers la cible en suivant le chemin. Renvoie true à l'arrivée, false en route,
 ## ou (mode brèche) le bâtiment qui bloque le passage.
-static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: bool, free: bool = false, staff: bool = false):
+## lane : décalage vers la droite du sens de marche (héros sur les routes : deux files, on se croise épaule gauche contre épaule gauche).
+static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: bool, free: bool = false, staff: bool = false, lane: float = 0.0):
 	var mode := BREACH if br else (FREE if free else (STAFF if staff else WALK))
 	# appelé pour chaque marcheur à chaque image : la position n'est lue qu'une fois, les distances sont calculées sur place
 	var op := obj.position
@@ -253,10 +254,23 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 		nav.i = 0
 		nav.goal = target
 		nav.ver = NAVVER
+		nav.from = op
 	var pts: Array = nav.pts
 	var ni: int = nav.i
 	var last := ni >= pts.size() - 1
 	var wp: Vector3 = target if (last and nav.exact) else pts[ni]
+	if lane != 0.0 and mode == WALK and not (last and nav.exact):
+		# file de droite : point de passage décalé à droite du tronçon (dernier tronçon vers une cible exacte : au centre)
+		var prev: Vector3 = pts[ni - 1] if ni > 0 else nav.get("from", op)
+		var sx := wp.x - prev.x
+		var sz := wp.z - prev.z
+		if sx * sx + sz * sz < 0.25 and ni + 1 < pts.size():
+			var nx: Vector3 = pts[ni + 1]
+			sx = nx.x - wp.x
+			sz = nx.z - wp.z
+		var sl := sqrt(sx * sx + sz * sz)
+		if sl > 0.01:
+			wp = Vector3(wp.x - sz / sl * lane, wp.y, wp.z + sx / sl * lane)
 	if br:
 		var occ = OCC.get(idx_of(wp))
 		if occ != null and occ.hp > 0 and U.fdist(op, wp) < 2.4:
@@ -285,6 +299,6 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 	return false
 
 ## free : monstres seulement. Tous les autres restent sur les routes ; staff : feux follets (routes des employés en plus).
-static func move_to(obj: Node3D, target: Vector3, speed: float, dt: float, free: bool = false, staff: bool = false) -> bool:
-	var r = nav_step(obj, target, speed, dt, false, free, staff)
+static func move_to(obj: Node3D, target: Vector3, speed: float, dt: float, free: bool = false, staff: bool = false, lane: float = 0.0) -> bool:
+	var r = nav_step(obj, target, speed, dt, false, free, staff, lane)
 	return r is bool and r

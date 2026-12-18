@@ -731,8 +731,10 @@ const CLASSES := {
 }
 
 ## Taille des héros (et de leur monture) par rapport aux habitants ; les apprentis sont plus petits.
-const HERO_SCALE := 0.92
-const APPRENTI_SCALE := 0.75
+const HERO_SCALE := 0.78
+const APPRENTI_SCALE := 0.64
+## Héros en marche sur une route : décalage à droite du sens de marche (deux files, cases de 2).
+const LANE := 0.45
 ## Couleur de chaque classe (celle de sa filière chez les follets, Follet.TINT) : tenue, cape, coiffe, insigne.
 const CLASS_COL := {"guerrier": 0xf0602a, "ranger": 0x5cc05a, "magicien": 0xa66cf0, "clerc": 0xf2ead2, "paladin": 0xf2c230, "arbaletrier": 0x1f9aa0, "lamesort": 0x3a6ad8, "druide": 0x6a9a2a, "traqueur": 0x8a2a2a, "necro": 0x5a2a7a}
 ## Tuniques : nuances de la couleur de classe ; toile terne pour les apprentis, qui se fondent dans la foule.

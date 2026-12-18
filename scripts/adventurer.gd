@@ -888,7 +888,7 @@ func update(dt: float) -> void:
 		"walk":
 			if action == "queue":
 				target = slot
-			moving = not Nav.move_to(g, target, spd_now(), dt, action == "stroll")
+			moving = not Nav.move_to(g, target, spd_now(), dt, action == "stroll", false, 0.0 if action == "queue" else D.LANE)
 			if not moving:
 				arrive()
 		"inside":
