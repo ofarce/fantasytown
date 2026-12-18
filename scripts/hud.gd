@@ -2620,9 +2620,13 @@ func _render_building(b: Building) -> void:
 		var sup: Array = Chaland.suppliers_of(b)
 		if Chaland.suppliers(b.id).size() > 1:
 			# un fournisseur de chaque sorte
+			# la Boutique est livrée sans zone : seuls les ateliers débloqués sont listés, sans rouge
+			var free: bool = Chaland.FREE.has(b.id)
 			for sid in Chaland.suppliers(b.id):
 				var n: int = sup.filter(func(x): return x.id == sid).size()
-				more.append([D.B[sid].name, "%d à portée" % n if n else "aucune à portée", INK if n else red])
+				if free and n == 0 and not G.bld_known(sid):
+					continue
+				more.append([D.B[sid].name, "%d à portée" % n if n else "aucune à portée", INK if n or free else red])
 		else:
 			more.append(["Fournisseurs", "%d à portée" % sup.size() if sup.size() else "aucun à portée", INK if sup.size() else red])
 	if Chaland.client(b.id) != "":

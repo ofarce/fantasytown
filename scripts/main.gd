@@ -473,6 +473,12 @@ func _process(delta: float) -> void:
 		return
 	if autotest and not Save.reloaded:
 		_autotest(real)
+		if test_step > 0 and test_t > 50 and G.advs.size() >= 4 and OS.get_cmdline_user_args().has("--savetest"):
+			Save.expect = _save_expect()
+			print("[savetest] sauvegarde à t=%d s : %s" % [test_t, Save.expect])
+			Save.reloaded = true
+			Save.save()
+			Save.load_game()
 	elif autotest:
 		_save_check(real)
 	if not is_processing():
@@ -1344,12 +1350,16 @@ func _check_grass() -> void:
 func _save_expect() -> Dictionary:
 	return {"bâtiments": G.buildings.size(), "niveaux": G.buildings.map(func(b): return b.lv).reduce(func(a, b): return a + b, 0),
 		"routes": G.ROADS.size(), "routes employés": G.SROADS.size(), "rus": G.CANALS.size(), "ponts": G.BRIDGES.size(),
-		"recherches": G.research.size(), "récits": G.tales, "monstres (niveau 1)": G.cave.floors[0].m.size(), "rang": G.cave.lvl}
+		"recherches": G.research.size(), "récits": G.tales, "monstres (niveau 1)": G.cave.floors[0].m.size(), "rang": G.cave.lvl,
+		"héros": G.advs.size(), "niveaux héros": G.advs.map(func(a): return a.level).reduce(func(x, y): return x + y, 0),
+		"bourses": G.advs.map(func(a): return a.purse).reduce(func(x, y): return x + y, 0), "compagnies": G.parties.size(),
+		"habitants": G.vills.size(), "à un poste": G.vills.filter(func(v): return v.job != null or v.post != null).size(),
+		"logés": G.vills.filter(func(v): return v.home != null).size(), "or": G.gold, "jour": G.day}
 
 var _save_t := 0.0
 func _save_check(real: float) -> void:
 	_save_t += real
-	if _save_t < 4.0:
+	if _save_t < 0.3:
 		return
 	var now := _save_expect()
 	var ok: bool = now == Save.expect
@@ -1397,12 +1407,6 @@ func _autotest(real: float) -> void:
 		G.cancel_build()
 		print("[autotest] employés : %d bâtiments à pourvoir, %s" % [G.buildings.filter(func(b): return b.needs).size(), "tous pourvus" if G.buildings.all(func(b): return not b.needs or b.worker != null) else "ERREUR"])
 		print("[autotest] bâtiments posés : ", G.buildings.size(), " ; reliés : ", G.buildings.filter(func(b): return b.connected).size(), " ; isolés : ", G.buildings.filter(func(b): return not b.connected).map(func(b): return "%s %s" % [b.id, b.pos]))
-		if OS.get_cmdline_user_args().has("--savetest"):
-			Save.expect = _save_expect()
-			Save.reloaded = true
-			Save.save()
-			Save.load_game()
-			return
 		var ents := G.buildings.filter(func(b): return D.STAFF_IN.has(b.id))
 		var hs := G.buildings.filter(func(b): return b.id == "maison")
 		var fol := G.vills.filter(func(v): return not v.magic and not v.gone)

@@ -118,6 +118,10 @@ var statue_mesh: ArrayMesh = null
 var statue_n := 0
 var limbo: Array = []
 
+## Chargement d'une sauvegarde : traits à reprendre tels quels (nom, tunique, peau, cheval) au lieu de les tirer.
+static var RESTORE := {}
+var horse_col := 0
+
 func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren: bool = false) -> void:
 	cls = cl
 	race = G.pick_race()
@@ -126,6 +130,8 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 	name = "%s %s" % [U.pick(D.RNAMES.get(race, D.FIRST)), U.pick(D.TITLES)]
 	if renown:
 		name = "★ %s ★" % name
+	if RESTORE.has("name"):
+		name = RESTORE.name
 	level = lv
 	purse = pur
 	thirst = U.rnd(40, 80)
@@ -141,6 +147,9 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 	t = U.rnd(0, 9)
 	tunic = U.pick(D.CLASS_TUNICS.get(cls, [D.CLASS_COL.get(cls, 0x8a7a66)]))
 	skin = U.pick(R.skin)
+	if RESTORE.has("tunic"):
+		tunic = RESTORE.tunic
+		skin = RESTORE.skin
 	c = Chars.make_char(tunic, skin, R.sc * (D.APPRENTI_SCALE if cls == "apprenti" else D.HERO_SCALE))
 	g = c.g
 	g.position = p
@@ -198,10 +207,11 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 	anim = HAnim.new(self)
 	anim.hold_fork(fork)
 	set_shame()
-	horse_name = U.pick(D.HORSE_NAMES)
+	horse_name = RESTORE.get("horse_name", U.pick(D.HORSE_NAMES))
 	var mount: bool = G.force_mount if G.force_mount != null else (level >= 5 and randf() < 0.75)
 	if mount:
-		horse = Chars.make_horse(U.pick([0x8a5a32, 0x5a3a22, 0xd8d0c0, 0x3a3a3a, 0xb07a40]))
+		horse_col = RESTORE.get("horse_col", U.pick([0x8a5a32, 0x5a3a22, 0xd8d0c0, 0x3a3a3a, 0xb07a40]))
+		horse = Chars.make_horse(horse_col)
 		g.add_child(horse)
 		c.lift = 0.85
 	Fuse.figure(c)

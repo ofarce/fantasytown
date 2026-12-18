@@ -1,8 +1,10 @@
 class_name Save
 ## Sauvegarde et chargement : un fichier texte `user://sauvegarde.txt` (format `var_to_str`, sans objet).
-## On garde la carte (graine), la caisse, les recherches, la ville (bâtiments, routes, rus, ponts) et le donjon
-## (monstres, rang). Les héros en ville, leurs bourses et les combats en cours ne sont pas gardés : de nouveaux
-## arrivent. Les employés et transporteurs sont réaffectés d'office (`G.assign_jobs`).
+## Gardé : la carte (graine), l'état de G et de City (tout ce qui est de la pure donnée), la ville (bâtiments,
+## routes, rus, ponts), le donjon (monstres, rang), les héros (identité, tenue, équipement, bourse, humeur,
+## compagnies), les habitants (poste, maison, moral, vie passée de héros), la météo, la caméra.
+## Pas gardé : ce qui est en plein geste (saynète, combat, file d'attente, livraison en main) : chacun reprend
+## sa route là où il était, sans geste en cours.
 ## Chargement : on mémorise les données (`pending`), on relance la scène, `main._ready` appelle `apply`.
 
 const PATH := "user://sauvegarde.txt"
@@ -13,10 +15,18 @@ static var pending := {}
 static var expect := {}
 static var reloaded := false
 
-## Champs simples de G recopiés tels quels.
-const SCALARS := ["gold", "food", "food_t", "day", "pay_t", "entry_fee", "rep", "earned", "wave", "waves_won",
-	"tales", "tales_total", "rare", "rare_total", "epic", "epic_total", "first_hero", "faction", "town_lv", "beer_start"]
-const DICTS := ["research", "studies", "paused", "unlocked", "promos", "mats", "legends", "legend_seen", "crep", "harvested", "built", "income", "outgo"]
+## Variables de G qui ne se sauvent pas (recalculées, ou liées à la scène en cours).
+const G_SKIP := ["ROADS", "NET", "SROADS", "SNET", "BRIDGES", "RAMPS", "CANALS", "PROF", "prof_on", "tick", "anim_dt", "move_dt",
+	"statues", "far_view", "lod_left", "cam_moved", "guard_gap", "build_mode", "ghost_rot", "ghost_ok", "ghost_pos", "painting",
+	"auto_entry", "_linking", "road_last", "adv_set", "beer", "overview", "started", "_fr_frame", "_lap_t", "_gt_f", "food_warn",
+	"force_mount", "force_race", "force_renown", "over", "wall_warn", "anims", "timers", "scenes", "brawls", "parties", "enemies",
+	"advs", "vills", "buildings", "selected", "speed"]
+const CITY_SKIP := ["dirt", "filth", "decors", "_tick", "_sample_t"]
+## Variables du Building qui se reprennent (le reste vient de la pose).
+const B_KEEP := ["hp", "prod", "res_out", "res_in", "acc_t", "food_t", "formed", "hire_t", "haul_t", "cd", "t", "race", "statue_of", "sent"]
+## Traits d'un héros qui se reprennent tels quels.
+const A_KEEP := ["xp", "sat", "thirst", "fatigue", "injured", "naked", "aff", "exped", "wins", "losses", "speed", "trained", "tipsy",
+	"exploit", "hungry", "guild_tried", "left_why", "comp", "no_iron", "entered", "dirt_cd", "amb_cd", "feel_t", "litter_t", "bump_t", "line_cd"]
 
 static func exists() -> bool:
 	return FileAccess.file_exists(PATH)
@@ -30,11 +40,11 @@ static func save() -> bool:
 		G.message("Rien à sauvegarder pour l'instant.")
 		return false
 	var d := {"version": VERSION, "seed": U.SEED}
-	for k in SCALARS:
-		d[k] = _plain(G.get(k))
-	for k in DICTS:
-		d[k] = _plain(G.get(k))
-	d["beer"] = G.beer
+	d["g"] = _dump(G, G_SKIP)
+	d["city"] = _dump(G.city, CITY_SKIP)
+	d["meteo"] = {"id": Meteo.id, "played": Meteo.played, "wait": Meteo.wait, "next": Meteo.next, "last": Meteo.last}
+	d["time"] = G.main.sim_t
+	d["g"]["speed"] = G.speed
 	d["cam"] = [G.main.cam_target, G.main.yaw, G.main.zoom]
 	var roads := []
 	for k in G.ROADS:
@@ -55,8 +65,12 @@ static func save() -> bool:
 	for b in G.buildings:
 		bl.append({"id": b.id, "x": b.pos.x, "z": b.pos.z, "face": b.face_a, "lv": b.lv, "paid": b.paid,
 			"inp": b.inp, "out": b.out, "tap": b.tap, "mix": b.mix.duplicate(), "orders": b.orders.duplicate(),
-			"accept": b.accept.duplicate(), "etals": b.etals.duplicate(true), "store": b.store.duplicate(), "res_store": b.res_store.duplicate()})
+			"accept": b.accept.duplicate(), "etals": b.etals.duplicate(true), "store": b.store.duplicate(), "res_store": b.res_store.duplicate(), "keep": _dump(b, [], B_KEEP)})
 	d["buildings"] = bl
+	d["vills"] = G.vills.filter(func(v): return not v.gone).map(_save_villager)
+	var advs := G.advs.filter(func(a): return is_instance_valid(a.g))
+	d["advs"] = advs.map(_save_hero)
+	d["parties"] = G.parties.filter(func(p): return p.ms.size() > 1).map(func(p): return p.ms.map(func(m): return advs.find(m)))
 	var fl := []
 	for f in G.cave.floors:
 		fl.append({"on": f.on, "tries": f.tries, "wins": f.wins, "m": f.m.map(func(m): return [m.level, m.name])})
@@ -138,6 +152,7 @@ static func apply() -> void:
 			nb.etals = e.etals
 		nb.store = e.store
 		nb.res_store = e.res_store
+		_load(nb, e.keep, [])
 		G.buildings.append(nb)
 		if nb.lv > 1:
 			Site.grow(nb, false)
@@ -146,12 +161,12 @@ static func apply() -> void:
 	# test de sauvegarde : tout est déjà dans le fichier, on ne laisse rien se poser d'office
 	G.auto_entry = auto and expect.is_empty()
 	G.compute_net()
-	for k in SCALARS:
-		G.set(k, d[k])
-	for k in DICTS:
-		G.set(k, d[k])
+	_load(G, d.g, G_SKIP)
+	_load(G.city, d.city, CITY_SKIP)
 	G.beer_start = 0
-	G.gold = d.gold
+	G.gold = d.g.gold
+	if G.hud != null:
+		G.hud.beer_seen = -1
 	var cv: Dictionary = d.cave
 	G.cave.xp = cv.xp
 	G.cave.lvl = cv.lvl
@@ -172,8 +187,27 @@ static func apply() -> void:
 	G.main.cam_target = d.cam[0]
 	G.main.yaw = d.cam[1]
 	G.main.zoom = d.cam[2]
+	_restore_vills(d.vills)
+	var heroes := _restore_heroes(d.advs)
+	for ids in d.parties:
+		var ms := []
+		for i in ids:
+			if i >= 0 and i < heroes.size() and heroes[i] != null:
+				ms.append(heroes[i])
+		if ms.size() > 1:
+			Party.new(ms)
+	var mt: Dictionary = d.meteo
+	Meteo.played = mt.played
+	Meteo.wait = mt.wait
+	Meteo.next = mt.next
+	Meteo.last = mt.last
+	if mt.id != "clair":
+		Meteo.force(mt.id)
+	G.main.sim_t = d.time
+	G.hud.set_speed(maxi(1, int(d.g.get("speed", 1))))
+	print("[save] avant assign_jobs : ", G.vills.size(), " habitants, ", G.buildings.filter(func(b): return b.needs and G.vills.has(b.worker)).size(), " postes pourvus sur ", G.buildings.filter(func(b): return b.needs).size())
 	G.assign_jobs()
-	G.hud.beer_seen = -1
+	print("[save] après : ", G.vills.size())
 	G.hud.render_build()
 	G.hud.render_cave()
 	G.hud.render_hud()
@@ -186,3 +220,129 @@ static func _cell(k) -> Vector3:
 		return k
 	var p := String(k).split(",")
 	return Vector3(int(p[0]), 0, int(p[1]))
+
+## ----------------------------------------------------------------- données pures
+static func _pure(v) -> bool:
+	match typeof(v):
+		TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID:
+			return false
+		TYPE_ARRAY:
+			for x in v:
+				if not _pure(x):
+					return false
+		TYPE_DICTIONARY:
+			for k in v:
+				if not _pure(k) or not _pure(v[k]):
+					return false
+	return true
+
+## Variables de script de obj qui sont de la pure donnée (hors `skip` ; seulement `keep` si elle est donnée).
+static func _dump(obj, skip: Array, keep: Array = []) -> Dictionary:
+	var out := {}
+	for p in obj.get_property_list():
+		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) or skip.has(p.name):
+			continue
+		if keep.size() and not keep.has(p.name):
+			continue
+		var v = obj.get(p.name)
+		if _pure(v):
+			out[p.name] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+	return out
+
+static func _load(obj, data: Dictionary, skip: Array) -> void:
+	var names := {}
+	for p in obj.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			names[p.name] = true
+	for k in data:
+		if names.has(k) and not skip.has(k):
+			obj.set(k, data[k])
+
+static func _bi(b) -> int:
+	return G.buildings.find(b) if b != null else -1
+
+static func _b(i: int):
+	return G.buildings[i] if i >= 0 and i < G.buildings.size() else null
+
+## ----------------------------------------------------------------- habitants
+static func _save_villager(v) -> Dictionary:
+	var role := ""
+	if v.job != null:
+		if v.magic:
+			role = "broom"
+		elif v.job.worker == v:
+			role = "worker"
+		elif v.helper:
+			role = "helper"
+	elif v.post != null:
+		role = "hauler"
+	var pos: Vector3 = v.g.position if v.g.visible else (v.job.door() if v.job != null else U.TOWN_C)
+	return {"name": v.name, "tunic": v.tunic, "pos": pos, "magic": v.magic, "prof": v.prof.duplicate(), "keep": v.keep,
+		"morale": v.morale, "morale_why": v.morale_why, "role": role, "job": _bi(v.job), "home": _bi(v.home), "post": _bi(v.post),
+		"hp": v.hp, "speed": v.speed}
+
+static func _restore_vills(list: Array) -> void:
+	for e in list:
+		var v = G.add_villager(e.name, e.tunic, e.pos, "", null, e.magic)
+		v.prof = e.prof
+		v.speed = e.speed
+		v.home = _b(e.home) if not e.magic else null
+		v.morale = e.morale
+		v.morale_why = e.morale_why
+		v.hp = e.hp
+		if e.keep != "" and not e.magic:
+			v.keep = e.keep
+			Follet.dress(v.c, "", v.keep)
+		var j = _b(e.job)
+		var po = _b(e.post)
+		if j != null:
+			v.job = j
+			v.state = "toWork"
+			match e.role:
+				"worker":
+					j.worker = v
+				"helper":
+					v.helper = true
+					j.helpers.append(v)
+				"broom":
+					if j.id == "balayeur" and not G.vills.has(j.worker):
+						j.worker = v
+					else:
+						j.brooms.append(v)
+		elif po != null:
+			v.post = po
+			po.haulers.append(v)
+
+## ----------------------------------------------------------------- héros
+static func _save_hero(a) -> Dictionary:
+	var pos: Vector3 = a.g.position if a.g.visible else (G.cave.entrance if a.exped > 0 and a.action == "cave" else U.TOWN_C)
+	var d := {"cls": a.cls, "race": a.race, "name": a.name, "level": a.level, "purse": a.purse, "renown": a.renown,
+		"tunic": a.tunic, "skin": a.skin, "horse": a.horse != null, "horse_name": a.horse_name, "horse_col": a.horse_col,
+		"wep": a.wep, "shield": a.shield, "hp": a.hp, "pos": pos, "leaving": a.action == "leave" or a.action == "exit", "keep": _dump(a, [], A_KEEP)}
+	return d
+
+static func _restore_heroes(list: Array) -> Array:
+	var out := []
+	for e in list:
+		G.force_race = e.race
+		G.force_mount = e.horse
+		Adventurer.RESTORE = {"name": e.name, "tunic": e.tunic, "skin": e.skin, "horse_name": e.horse_name, "horse_col": e.horse_col}
+		var a := Adventurer.new(e.level, e.purse, e.pos, e.cls, e.renown)
+		G.force_race = null
+		G.force_mount = null
+		Adventurer.RESTORE = {}
+		_load(a, e.keep, [])
+		a.wep = e.wep
+		a.shield = e.shield
+		a.calc_hp()
+		a.hp = minf(e.hp, a.max_hp)
+		a.rebuild_equip()
+		a.set_shame()
+		G.advs.append(a)
+		G.adv_set[a] = true
+		if e.leaving:
+			a.depart(U.SPAWN)
+		else:
+			a.go(U.TOWN_C + Vector3(U.rnd(-4, 4), 0, U.rnd(-2, 4)), "arrive")
+		out.append(a)
+	return out
