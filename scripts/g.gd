@@ -574,6 +574,10 @@ func has_research(id: String) -> bool:
 func haul_fast() -> float:
 	return 1.0 + D.HAUL_FAST * research_rank("vitesse")
 
+## Production de tous les bâtiments (recherche « Rendement »).
+func prod_fast() -> float:
+	return 1.0 + D.PROD_FAST * research_rank("rendement")
+
 ## Débit des rus (recherche « Courant des rus ») : vitesse du courant et cadence de versement.
 func canal_fast() -> float:
 	return 1.0 + D.CANAL_FAST * research_rank("debit_ru")
@@ -750,6 +754,8 @@ func finish_research(id: String, announce := false) -> void:
 	var names: Array = R.ids.filter(func(b): return D.B.has(b)).map(func(b): return D.B[b].name)
 	if id == "vitesse":
 		message("Transporteurs rapides (rang %d/%d) : +%d %% de vitesse." % [research_rank(id), R.max, roundi(haul_fast() * 100 - 100)], 6)
+	elif id == "rendement":
+		message("Rendement (rang %d/%d) : +%d %% de production pour tous les bâtiments." % [research_rank(id), R.max, roundi(prod_fast() * 100 - 100)], 6)
 	elif id == "debit_ru":
 		message("Courant des rus (rang %d/%d) : +%d %% de débit." % [research_rank(id), R.max, roundi(canal_fast() * 100 - 100)], 6)
 	elif id == "etages":
@@ -817,6 +823,8 @@ func research_lines(id: String, names: Array) -> Array:
 			lines.append(["Places par accès", "×%d" % (1 << research_rank(id))])
 		"vitesse":
 			lines.append(["Vitesse des transporteurs", "+%d %% (rang %d sur %d)" % [roundi(haul_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
+		"rendement":
+			lines.append(["Production de tous les bâtiments", "+%d %% (rang %d sur %d)" % [roundi(prod_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
 		"debit_ru":
 			lines.append(["Débit des rus", "+%d %% (rang %d sur %d)" % [roundi(canal_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
 		"ponts":

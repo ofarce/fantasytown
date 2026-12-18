@@ -364,7 +364,7 @@ func absence() -> String:
 
 ## Cadence de production : celle de l'employé (moral en berne : plus lent).
 func pace() -> float:
-	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self)
+	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self) * G.prod_fast()
 
 func cap(k: String) -> int:
 	var n: int = D.STOCK[id].get(k, 0) if D.STOCK.has(id) else 0
@@ -920,12 +920,15 @@ func depot_avail(k: String) -> int:
 	return store.get(k, 0) - res_store.get(k, 0)
 
 ## Où l'on livre la matière première : l'entrée des employés, sinon la porte.
+## Entrepôt : son entrée sert aux rus ; les porteurs ne l'empruntent que si elle est reliée.
 func staff_door() -> Vector3:
+	if id == "entrepot" and not entry_linked():
+		return door()
 	return Nav.cell_pos(entry_k) if D.STAFF_IN.has(id) and entry_k >= 0 else door()
 
-## Peut-on lui livrer sa matière première ?
+## Peut-on lui livrer sa matière première ? (entrepôt : sa porte suffit, l'entrée est facultative)
 func can_receive() -> bool:
-	return connected and (not D.STAFF_IN.has(id) or entry_linked())
+	return connected and (not D.STAFF_IN.has(id) or id == "entrepot" or entry_linked())
 
 ## Porte : la case de route reliée la plus proche du bâtiment (on ne marche pas dans l'herbe).
 func door() -> Vector3:

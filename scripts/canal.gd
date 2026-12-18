@@ -328,10 +328,47 @@ static func kind_of(id: String) -> String:
 			return ch[2]
 	return ""
 
+## Producteur (ou entrepôt, par son emprise ou son entrée des employés) d'où part un canal en p.
 static func _producer_at(p: Vector3):
-	var b = Nav.OCC.get(Nav.idx_of(p))
-	if b != null and kind_of(b.id) != "" and b.build_k >= 1.0:
+	var i := Nav.idx_of(p)
+	var b = Nav.OCC.get(i)
+	if b == null:
+		b = Nav.ENT.get(i)
+		if b != null and not D.STAFF_ONLY.has(b.id):
+			b = null
+	if b != null and b.build_k >= 1.0 and (kind_of(b.id) != "" or D.STAFF_ONLY.has(b.id)):
 		return b
+	return null
+
+## Entrepôt : sorte à verser dans le canal, chacune à son tour parmi celles en stock ("" : rien).
+## Seulement ce que le client au bout du canal accepte (n'importe quoi si un tourniquet partage le courant).
+static func _depot_kind(b, cc: Dictionary) -> String:
+	var end = _end_of(cc)
+	var ks: Array = b.store.keys().filter(func(k): return b.depot_avail(k) > 0 and (end is bool or end != null and end != b and _client_at(_end_p, k) == end))
+	if ks.is_empty():
+		return ""
+	ks.sort()
+	cc.dk = (cc.get("dk", -1) + 1) % ks.size()
+	return ks[cc.dk]
+
+## Bout du canal parti de cc, en suivant le courant : le bâtiment qui s'y trouve (null : aucun),
+## vrai si un tourniquet partage le courant en route. `_end_p` : la case du bout.
+static var _end_p := Vector3.ZERO
+static func _end_of(cc: Dictionary):
+	var cur := cc
+	for i in 400:
+		if cur.turn:
+			return true
+		var p: Vector3 = cur.c + _v(cur.flow)
+		var n = G.CANALS.get(G.rkey(p))
+		if n == null:
+			_end_p = p
+			var j := Nav.idx_of(p)
+			var b = Nav.OCC.get(j)
+			return b if b != null else Nav.ENT.get(j)
+		if n.flow == -cur.flow:
+			return null
+		cur = n
 	return null
 
 ## Client au bout du canal (emprise ou entrée des employés en p) qui accepte la sorte k ; null sinon.
@@ -454,11 +491,21 @@ static func _feed() -> void:
 		var cc: Dictionary = G.CANALS[k]
 		var back: Vector3 = cc.c - _v(cc.flow)
 		var b = _producer_at(back)
-		if b == null or b.out - b.res_out <= 0 or not _room(cc):
+		if b == null or not _room(cc):
 			continue
-		b.out -= 1
+		var kd := ""
+		if D.STAFF_ONLY.has(b.id):
+			kd = _depot_kind(b, cc)
+			if kd == "":
+				continue
+			b.store[kd] -= 1
+		else:
+			if b.out - b.res_out <= 0:
+				continue
+			b.out -= 1
+			kd = kind_of(b.id)
 		b.draw_stock()
-		var it := {"k": kind_of(b.id), "t": 0.0, "inn": -cc.flow, "out": cc.flow, "n": _pad(kind_of(b.id))}
+		var it := {"k": kd, "t": 0.0, "inn": -cc.flow, "out": cc.flow, "n": _pad(kd)}
 		cc.items.append(it)
 		_place_item(cc, it)
 

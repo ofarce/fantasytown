@@ -13,8 +13,9 @@ const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une 
 	"fourbisseur": "un fourbisseur runique", "arbaleterie": "une arbalèterie", "serre": "une serre druidique", "tonnelier": "un tonnelier de pieux",
 	"forge_benie": "une forge bénie", "funebre": "une officine funèbre"}
 
-## clients livrés sans zone : la bière va à n'importe quelle taverne, qui se pose où l'on veut
-const FREE := ["taverne", "boutique"]
+## clients livrés sans zone, qui se posent où l'on veut : la bière va à n'importe quelle taverne ;
+## la Boutique et les ateliers hybrides (classes de niveau 2) reçoivent de toute la ville, par porteurs ou par rus
+const FREE := ["taverne", "boutique", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre"]
 
 ## anneau du bâtiment sélectionné, et celui qui suit le fantôme de pose
 static var focus_ring: MeshInstance3D = null

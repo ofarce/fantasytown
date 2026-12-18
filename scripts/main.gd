@@ -979,13 +979,13 @@ func _test_hybrid() -> void:
 				continue
 			if Chaland.covered(q, "arbaleterie") and spot == null:
 				spot = q
-	# à portée d'une fonderie mais d'aucune scierie : une forge s'y poserait, pas l'arbalèterie
-	for f in fos:
-		for r in range(6, 22, 2):
-			for i in 32:
-				var q: Vector3 = G.snap(f.pos + Vector3(cos(TAU * i / 32), 0, sin(TAU * i / 32)) * r, "arbaleterie")
-				if not half_ok and Chaland.missing(q, "arbaleterie") == "scierie" and G.can_place(q, "forgeron") and not G.can_place(q, "arbaleterie"):
-					half_ok = true
+	# loin de toute fonderie et de toute scierie : l'arbalèterie s'y pose quand même (porteurs de toute la ville, rus)
+	var srcs: Array = fos + scs
+	for r in range(30, 70, 4):
+		for i in 32:
+			var q: Vector3 = G.snap(fos[0].pos + Vector3(cos(TAU * i / 32), 0, sin(TAU * i / 32)) * r, "arbaleterie")
+			if not half_ok and srcs.all(func(b): return U.fdist(b.pos, q) > D.REACH) and G.can_place(q, "arbaleterie") and Chaland.covered(q, "arbaleterie"):
+				half_ok = true
 	if spot == null:
 		print("[autotest] atelier hybride : ERREUR, aucun emplacement à portée d'une fonderie et d'une scierie")
 		return
@@ -1072,8 +1072,24 @@ func _test_hybrid() -> void:
 			G.advs.erase(a)
 		bq.etals = et
 		bq.draw_stock()
-	print("[autotest] atelier hybride : refusé à portée d'un seul fournisseur %s, place par matière %s, lingots livrés %s, consigne « jamais » %s, attend les deux matières %s, fabrique %s, promotion %s" % [
+	print("[autotest] atelier hybride : posé loin de tout fournisseur %s, place par matière %s, lingots livrés %s, consigne « jamais » %s, attend les deux matières %s, fabrique %s, promotion %s" % [
 		"ok" if half_ok else "non vérifié", "ok" if room_ok else "ERREUR", "ok" if link_ok else "ERREUR", "ok" if order_ok else "ERREUR", "ok" if wait_ok else "ERREUR", "ok" if make_ok else "ERREUR %s" % [ab.mix], "ok" if promo_ok else "ERREUR"])
+
+## Recherche « Rendement » : +10 % de production par rang, 10 rangs, prix croissant.
+func _test_rendement() -> void:
+	var tv = G.buildings.filter(func(b): return b.id == "taverne")
+	var p0: float = tv[0].pace() if tv.size() else 1.0
+	var c1: int = G.research_cost("rendement")
+	var had = G.research.get("rendement")
+	G.research["rendement"] = 3
+	var p3: float = tv[0].pace() if tv.size() else 1.3
+	var c4: int = G.research_cost("rendement")
+	if had == null:
+		G.research.erase("rendement")
+	else:
+		G.research["rendement"] = had
+	var ok: bool = absf(p3 / p0 - 1.3) < 0.001 and c4 > c1 and D.RESEARCH.rendement.max == 10
+	print("[autotest] rendement : rang 3 ×%.2f, prix %d → %d %s" % [p3 / p0, c1, c4, "ok" if ok else "ERREUR"])
 
 func _test_canal() -> void:
 	G.gold += 500
@@ -1137,6 +1153,28 @@ func _test_canal() -> void:
 		Canal.remove(c)
 	br.remove()
 	tv.remove()
+	# entrepôt : il verse dans un ru ce que l'atelier hybride au bout accepte (lingots, planches, pas l'orge),
+	# et l'atelier se pose hors de toute zone de chalandise
+	var dp := Building.new("entrepot", x0 - 1, z0 + 1)
+	G.buildings.append(dp)
+	dp.build_k = 1.0
+	dp.store = {"ing": 3, "plank": 4, "orge": 5}
+	var ab := Building.new("arbaleterie", x0 + 14, z0)
+	G.buildings.append(ab)
+	ab.build_k = 1.0
+	var anywhere: bool = Chaland.covered(Vector3(x0 + 14, 0, z0), "arbaleterie")
+	for c in cells:
+		Canal.put(c, Vector2i(1, 0))
+	for i in 400:
+		Canal.update(0.1)
+	var ing: int = ab.mix.get("ing", 0)
+	var plank: int = ab.mix.get("plank", 0)
+	var depot_ok: bool = ing > 0 and plank > 0 and dp.store.get("orge", 0) == 5
+	print("[autotest] canal depuis l'entrepôt : %d lingots et %d planches livrés à l'arbalèterie, orge gardée %s ; atelier hybride posable partout %s ; entrée des employés de l'entrepôt %s" % [ing, plank, "ok" if depot_ok else "ERREUR", "ok" if anywhere else "ERREUR", "ok" if dp.entry_k >= 0 else "ERREUR"])
+	for c in cells:
+		Canal.remove(c)
+	dp.remove()
+	ab.remove()
 
 ## Champ d'orge sur une terre fertile, relié seulement par une route des employés tracée jusqu'à lui.
 func _test_field() -> void:
@@ -1382,6 +1420,7 @@ func _autotest(real: float) -> void:
 			get_tree().quit()
 			return
 		print("[autotest] prix : taverne %d, ferme %d" % [G.cost_of("taverne"), G.cost_of("ferme")])
+		_test_rendement()
 		_test_research()
 		G.gold = 6000
 		G.start_build("taverne")

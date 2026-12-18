@@ -2016,7 +2016,7 @@ func render_tree() -> void:
 			elif held:
 				N.inner.modulate.a = 1.0
 				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
-			elif id == "vitesse" and rank > 0:
+			elif (id == "vitesse" or id == "rendement") and rank > 0:
 				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
 			elif id == "debit_ru" and rank > 0:
 				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 25]) + ("" if done else " · suivant : %s" % price)
@@ -2577,7 +2577,7 @@ func _building_alert(b: Building) -> String:
 	if b.needs and not b.staff_ok() and b.helpers.size() < b.staff_need():
 		return "il manque %d employé%s (niveau %d)" % [b.staff_need() - b.helpers.size(), "s" if b.staff_need() - b.helpers.size() > 1 else "", b.lv]
 	# la taverne ne s'en soucie qu'une fois la brasserie connue
-	var ent: bool = D.STAFF_IN.has(b.id) and G.bld_known(Chaland.supplier(b.id))
+	var ent: bool = D.STAFF_IN.has(b.id) and b.id != "entrepot" and G.bld_known(Chaland.supplier(b.id))
 	if ent and not b.entry_free():
 		return "entrée des employés bouchée"
 	if ent and not b.entry_linked():
