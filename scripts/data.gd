@@ -188,7 +188,7 @@ const ROOM := {"taverne": 20, "auberge": 10, "camp": 6, "bains": 6,
 ## clients servis en même temps au comptoir ; les suivants font la queue dans la rue
 const COUNTER := {"temple": 2, "fripier": 2, "boutique": 2}
 ## Bâtiments recevant du public (hors donjon) : chaque niveau acheté ajoute +50 % de la capacité de base
-## (places, comptoirs, stalles) et un étage (`Site.grow`). Prix : coût du bâtiment × niveau actuel.
+## (places, comptoirs, stalles) et sa parure (`Parure`). Prix : coût du bâtiment × niveau actuel.
 const PUBLIC := ["taverne", "auberge", "camp", "bains", "temple", "fripier", "boutique", "ecurie"]
 const PUBLIC_MAX_LV := 5
 const PUBLIC_LV_CAP := 0.5

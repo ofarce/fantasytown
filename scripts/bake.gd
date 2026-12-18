@@ -4,12 +4,12 @@ class_name Bake
 ## Restent à part : tout nœud référencé ailleurs (métas du modèle, variables du bâtiment), qui peut
 ## bouger, changer de matériau ou disparaître, et tout ce qui est ajouté après coup (chevaux…).
 ## Les pièces fusionnées gardent leur nœud, sans maillage (`mesh` rendu par `unbake`).
-## `Site.grow` défait la fusion le temps d'ajouter un étage, puis la refait.
+## `Parure.apply` défait la fusion le temps de refaire la parure de niveau, puis la refait.
 
 const META := "_bake"
 const TAG := "_bk"
-## métas ignorées pour la recherche de références : la fusion elle-même et les étages (refaits par Site.grow)
-const OWN := [META, "grow"]
+## métas ignorées pour la recherche de références : la fusion elle-même
+const OWN := [META]
 
 static func bake(b) -> void:
 	var g: Node3D = b.g

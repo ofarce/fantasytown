@@ -156,7 +156,7 @@ static func apply() -> void:
 		_load(nb, e.keep, [])
 		G.buildings.append(nb)
 		if nb.lv > 1:
-			Site.grow(nb, false)
+			Parure.apply(nb, false)
 		nb.draw_stock()
 	Site.instant = false
 	# test de sauvegarde : tout est déjà dans le fichier, on ne laisse rien se poser d'office

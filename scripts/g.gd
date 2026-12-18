@@ -3254,7 +3254,7 @@ func sell(b, good: String, n: int, price: int) -> bool:
 
 ## ----------------------------------------------------------- niveaux des bâtiments
 ## Ferme : +50 nourriture par cycle ; bâtiments recevant du public (`D.PUBLIC`) : +50 % de capacité ; cabane du balayeur : +1 balai.
-## Le corps de bâtiment gagne un étage à chaque niveau (`Site.grow`).
+## Le bâtiment garde sa silhouette et gagne sa parure de niveau (`Parure.apply`).
 func upgrade(b) -> bool:
 	if b == null or b.build_k < 1.0 or b.max_lv() <= 1:
 		return false
@@ -3277,7 +3277,7 @@ func upgrade(b) -> bool:
 		Lbl.float_text(b.pos + Vector3(0, 4, 0), "Ferme niveau %d : %d nourriture par cycle !" % [b.lv, b.farm_food()], "lvl")
 	else:
 		Lbl.float_text(b.pos + Vector3(0, 4, 0), "%s niveau %d : %s !" % [b.name, b.lv, b.cap_text()], "lvl")
-	Site.grow(b, true)
+	Parure.apply(b, true)
 	b.draw_stock()
 	Fx.sfx("coin")
 	return true

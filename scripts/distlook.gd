@@ -625,7 +625,7 @@ static func _fleche(n: Node3D) -> void:
 static func _lanterne(n: Node3D) -> void:
 	_base(n, 0x9a948a, 3.2, 3.0)
 	var rc := roofc("maison")
-	# cœur de murs (boîte) : Site.grow y coupe les étages
+	# cœur de murs (boîte)
 	P(n, Gfx.box(1.6, 1.6, 1.6), 0xf1dfb8, 0, 1.05, -0.2, {"tex": "plaster"})
 	P(n, Gfx.cyl(1.15, 1.25, 1.6, 16), 0xf1dfb8, 0, 1.05, -0.2, {"tex": "plaster"})
 	for k in 6:

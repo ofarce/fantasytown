@@ -177,7 +177,7 @@ static func _cold(m: StandardMaterial3D) -> StandardMaterial3D:
 	return d
 
 ## Décalage appliqué à une pièce (position, rotation, échelle) par rapport à sa pose : additif, pour que
-## Site.grow puisse encore la déplacer.
+## une pièce déplacée par ailleurs garde son décalage.
 static func _pose(s: Dictionary, n: Node3D, dp := Vector3.ZERO, dr := Vector3.ZERO, ks := Vector3.ONE) -> void:
 	var o: Array = s.off.get(n, [Vector3.ZERO, Vector3.ZERO, Vector3.ONE])
 	n.position += dp - o[0]
@@ -226,7 +226,7 @@ static func _bit(p: Vector3, col: Color, v: Vector3, sz := 0.09) -> void:
 static func smoke(g: Node3D, dt: float) -> void:
 	for f in g.get_meta("fx", []):
 		if f.has("smoke") and randf() < dt * 2.2:
-			Fx.smoke(g.to_global(Site.lift(g, f.smoke)), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
+			Fx.smoke(g.to_global(f.smoke), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
 		if f.has("sparks") and randf() < dt * 6:
 			Fx.spark(g.to_global(f.sparks), f.get("magic", false))
 

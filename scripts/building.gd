@@ -1250,7 +1250,7 @@ func update(dt: float) -> void:
 		if f.get("rare") and (not is_open() or out >= cap("out") or randf() > 0.15): continue
 		if needs and f.has("smoke") and not is_open(): continue
 		if f.has("smoke") and randf() < dt * 2.2:
-			Fx.smoke(g.to_global(Site.lift(g, f.smoke)), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
+			Fx.smoke(g.to_global(f.smoke), 0x8c8580 if f.get("dark") else 0xe0dbd5, 1.2 if f.get("dark") else 0.9)
 		if f.has("sparks") and randf() < dt * 6:
 			Fx.spark(g.to_global(f.sparks), f.get("magic", false))
 	if g.has_meta("flag"):

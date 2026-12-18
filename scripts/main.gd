@@ -1993,7 +1993,7 @@ func _stage_levels(n: int) -> void:
 	for b in G.buildings:
 		if b.max_lv() > 1 and b.build_k >= 1.0:
 			b.lv = clampi(n, 1, b.max_lv())
-			Site.grow(b, false)
+			Parure.apply(b, false)
 			b.draw_stock()
 
 ## Capture de contrôle (« --ecurie ») : chaque écurie garée complet.
