@@ -9,11 +9,26 @@ const ROOF := {
 	"scierie": "#c08a4a", "ecurie": "#95603a", "fripier": "#c25a86", "comptoir": "#2c8a5c",
 	"echoppe": "#57309a", "boutique": "#b8452f", "alambic": "#3c7d9e", "ciergerie": "#dca23a", "brasserie": "#c06a28",
 	"mandragore": "#7a4a8a", "balayeur": "#7d8f58", "buvette": "#5a7a3a", "bains": "#3a9aa8", "maison": "#4a7ab0", "entrepot": "#8a6a3a", "ferme": "#e0a040", "camp": "#a8452a",
+	"arbaleterie": "#5d6b3a", "forge_benie": "#d8b040", "fourbisseur": "#3a5a9a", "serre": "#4f8a5a", "tonnelier": "#7a4a3a", "funebre": "#4a3a5e",
+	"lg_lame": "#2a3a8a", "lg_arba": "#4a5a2a", "lg_druide": "#2a7a7a", "lg_traqueur": "#5a4a6a", "lg_paladin": "#e8c050", "lg_necro": "#2a1a5a", "prison": "#4a4a5a",
 }
 const GOLD := 0xe8b030
 const STEEL := 0xc4c9d2
 const WOOD := 0x7a4a26
 const NOL := {"outline": false}
+## Pièces animables repérées par des métas (Activite) : seulement pour les bâtiments de Activite.ANIM,
+## les autres gardent toutes leurs pièces dans la fusion de Bake. Vrai : toutes (planches).
+static var tag_anim := false
+
+static func _tag(n: Node3D, key: String, v: Node3D, many := false) -> void:
+	if not tag_anim and not Activite.has(Style.bid):
+		return
+	if many:
+		var l: Array = n.get_meta(key, [])
+		l.append(v)
+		n.set_meta(key, l)
+	else:
+		n.set_meta(key, v)
 
 static func roof_color(id: String, c: Color) -> Color:
 	return Color(ROOF[id]).darkened(U.rnd(0.0, 0.05)) if ROOF.has(id) else c
@@ -61,10 +76,14 @@ static func _stand(n: Node3D, x: float, y: float, z: float, s: float = 1.0, ry: 
 	e.rotation.y = ry
 	e.scale = Vector3(s, s, s)
 	n.add_child(e)
+	# pièce animable quand le bâtiment travaille (planche ActLook)
+	_tag(n, "embleme", e)
 	return e
 
-static func _flame(n: Node3D, x: float, y: float, z: float, s: float) -> void:
-	Gfx.part(n, Gfx.sph(0.16, 10), 0, x, y, z, {"mat": Gfx.glow(Color(3.0, 1.7, 0.4)), "cast": false}).scale = Vector3(s, s * 1.9, s)
+static func _flame(n: Node3D, x: float, y: float, z: float, s: float) -> MeshInstance3D:
+	var f := Gfx.part(n, Gfx.sph(0.16, 10), 0, x, y, z, {"mat": Gfx.glow(Color(3.0, 1.7, 0.4)), "cast": false})
+	f.scale = Vector3(s, s * 1.9, s)
+	return f
 
 ## Toits refaits. Renvoie null si le bâtiment garde son toit à deux pentes.
 static func roof(n: Node3D, w: float, h: float, d: float, x: float, y: float, z: float) -> MeshInstance3D:
@@ -169,6 +188,14 @@ static func dress(n: Node3D, id: String) -> void:
 			P.call(e, plate("ecu", sh, 0.16), 0x2e7a3e, 0, 0.85, 0.06, {"tex": "plaster"})
 			P.call(e, box.call(0.24, 1.5, 0.1), 0xf4e8cc, 0, 0.9, 0.13, {"tex": "plaster"})
 			P.call(e, box.call(1.3, 0.24, 0.1), 0xf4e8cc, 0, 1.05, 0.13, {"tex": "plaster"})
+		"prison":
+			# grosse clé de geôlier dorée
+			var e := _stand(n, 0.2, 4.15, -0.7, 1.1)
+			P.call(e, Gfx.arc_mesh(0.32, 0.09, TAU, 16, 6), GOLD, 0, 1.25, 0)
+			P.call(e, cyl.call(0.08, 0.08, 1.2, 8), GOLD, 0, 0.35, 0)
+			P.call(e, box.call(0.36, 0.14, 0.1), GOLD, 0.18, -0.12, 0)
+			P.call(e, box.call(0.26, 0.12, 0.1), GOLD, 0.13, 0.1, 0)
+			P.call(e, cyl.call(0.13, 0.13, 0.08, 10), 0xb88a20, 0, 0.93, 0)
 		"forgeron":
 			# enclume géante et marteau
 			var e := _stand(n, -0.1, 3.95, -0.2, 1.25)
@@ -181,6 +208,7 @@ static func dress(n: Node3D, id: String) -> void:
 			e.add_child(m)
 			P.call(m, cyl.call(0.07, 0.07, 1.3, 8), WOOD, 0, 0.75, 0)
 			P.call(m, box.call(0.75, 0.4, 0.42), 0x8a8f9a, 0, 1.35, 0, {"tex": "plaster"})
+			_tag(n, "marteau", m)
 		"fonderie":
 			# deux hautes cheminées cerclées et lingots rougeoyants
 			for q in [[-0.2, -1.1, 4.9, 0.42], [1.05, -0.9, 5.6, 0.5]]:
@@ -205,6 +233,7 @@ static func dress(n: Node3D, id: String) -> void:
 			ar.position = Vector3(0.05, 1.1, 0.1)
 			ar.rotation = Vector3(-0.35, 0.75, 0)
 			e.add_child(ar)
+			_tag(n, "fleche", ar)
 			P.call(ar, cyl.call(0.055, 0.055, 1.7, 6), 0xb8824a, 0, 0, 0.8).rotation.x = PI / 2
 			for k in 3:
 				var f := P.call(ar, box.call(0.04, 0.42, 0.5), 0x2a9a80, 0, 0, 1.5) as MeshInstance3D
@@ -260,8 +289,10 @@ static func dress(n: Node3D, id: String) -> void:
 		"echoppe":
 			# boucle et étoiles du chapeau
 			for q in [[1.35, 2.75, 0.95, 0.5], [0.35, 3.55, 0.85, 0.34], [1.15, 3.5, -0.35, 0.3]]:
-				P.call(n, plate("etoile", _star(), 0.2), 0xffe070, q[0], q[1], q[2], {"em": 0xffc040, "emi": 0.9, "tex": "plaster"}).scale = Vector3(q[3], q[3], 0.8)
-				(n.get_child(n.get_child_count() - 1) as Node3D).rotation = Vector3(-0.3, PI / 4, 0)
+				var st := P.call(n, plate("etoile", _star(), 0.2), 0xffe070, q[0], q[1], q[2], {"em": 0xffc040, "emi": 0.9, "tex": "plaster"}) as MeshInstance3D
+				st.scale = Vector3(q[3], q[3], 0.8)
+				st.rotation = Vector3(-0.3, PI / 4, 0)
+				_tag(n, "etoiles", st, true)
 		"alambic":
 			# fiole géante sur le toit, serpentin de cuivre
 			var e := _stand(n, 0.2, 4.35, -0.6, 1.15)
@@ -282,7 +313,7 @@ static func dress(n: Node3D, id: String) -> void:
 				for k in 3:
 					var a := 0.2 + k * 0.8
 					P.call(n, sph.call(0.12, 8), 0xfff8e6, q[0] + cos(a) * q[3], y0 + q[2] - 0.2 - k * 0.1, q[1] + sin(a) * q[3], {"tex": "plaster"}).scale.y = 2.6
-				_flame(n, q[0], y0 + q[2] + 0.42, q[1], 1.5)
+				_tag(n, "flammes", _flame(n, q[0], y0 + q[2] + 0.42, q[1], 1.5), true)
 		"rucher":
 			# ruche géante et son abeille
 			for i in 6:
@@ -320,6 +351,7 @@ static func dress(n: Node3D, id: String) -> void:
 			br.position.y = 0.75
 			br.rotation.x = PI / 2
 			e.add_child(br)
+			_tag(n, "foudre", br)
 			P.call(br, cyl.call(0.88, 0.76, 0.7, 16), 0xa8682e, 0, -0.35, 0, {"tex": "wood"})
 			P.call(br, cyl.call(0.76, 0.88, 0.7, 16), 0xa8682e, 0, 0.35, 0, {"tex": "wood"})
 			for q in [[-0.66, 0.81], [-0.2, 0.89], [0.2, 0.89], [0.66, 0.81]]:
@@ -401,7 +433,9 @@ static func dress(n: Node3D, id: String) -> void:
 			P.call(e, sph.call(0.17, 10), GOLD, 0, 4.5, 0)
 		"temple":
 			# auréole au-dessus du dôme
-			P.call(n, Gfx.arc_mesh(0.75, 0.09, TAU, 24), 0xffe27a, 0, 5.0, -0.35, {"em": 0xffc040, "emi": 1.2, "tex": "plaster"}).rotation.x = PI / 2
+			var au := P.call(n, Gfx.arc_mesh(0.75, 0.09, TAU, 24), 0xffe27a, 0, 5.0, -0.35, {"em": 0xffc040, "emi": 1.2, "tex": "plaster"}) as MeshInstance3D
+			au.rotation.x = PI / 2
+			_tag(n, "embleme", au)
 
 static func _star() -> Array:
 	var pts := []
@@ -432,7 +466,7 @@ static func catalogue(at: Vector3) -> void:
 			c.visible = false
 	Lbl.layer.visible = false
 	Gfx.part(G.world, Gfx.box(120, 0.1, 120), Color("#56802e"), at.x, -0.05, at.z, {"tex": "grass"})
-	var ids := ["taverne", "auberge", "guilde", "poste", "tour", "ferme", "champ", "brasserie", "comptoir", "fripier", "ecurie", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple", "carriere", "balayeur", "entrepot"]
+	var ids := ["taverne", "auberge", "guilde", "poste", "tour", "ferme", "champ", "brasserie", "comptoir", "fripier", "ecurie", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple", "carriere", "balayeur", "entrepot", "prison"]
 	for i in ids.size():
 		var b := BMesh.make(ids[i])
 		var u := float(i % 5) - 2.0

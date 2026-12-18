@@ -1,4 +1,6 @@
-# Matériaux spéciaux du donjon (conçus, pas encore en jeu)
+# Matériaux spéciaux du donjon
+
+**En jeu (lot 3) :** six matériaux servent aux objets de légende (`D.MATERIALS`, `D.LEGEND`, voir CLAUDE.md) : mithril, engrenages, corail des abysses, ectoplasme, encens funéraire, encre astrale. Leur usage n'est donc plus celui de la table ci-dessous ; les 18 autres restent à concevoir dans la ville.
 
 Chaque accès au donjon (niveaux 3 à 10) rapporte, en plus de l'or, un matériau qui lui est propre. Les héros le ramènent de leur descente et il sert ensuite à un bâtiment de la ville. Les accès eux-mêmes sont en jeu (`scripts/entrees.gd`, `D.ACCESS`, `D.KINDS`) ; les matériaux ne le sont pas encore.
 

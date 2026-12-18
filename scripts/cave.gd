@@ -175,7 +175,7 @@ func power(f: int) -> int:
 ## Puissance d'un héros à ce niveau (une classe peut y être chez elle).
 func power_of(a, f: int) -> float:
 	var K: Dictionary = floors[f].K
-	return a.power() * (K.cls_pow if a.cls == K.get("cls", "") else 1.0)
+	return a.power() * (K.cls_pow if D.floor_fav(K, a.cls) else 1.0)
 
 func _alive(f: int) -> Array:
 	return floors[f].m.filter(func(m): return m.alive)

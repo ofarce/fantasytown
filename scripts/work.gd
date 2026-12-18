@@ -25,6 +25,7 @@ const POSTS := {
 	"alambic": {"s": [[0.75, 1.75, 0.75, 1.1, "stir", 6.0], [-0.2, 1.75, -1.15, 1.1, "conjure", 4.0]], "anim": "stir"},
 	"ciergerie": {"s": [[-0.4, 1.3, -1.2, 1.2, "dip", 7.0], [0.95, 1.95, 0.95, 1.4, "hang", 3.5]], "anim": "dip"},
 	"archerie": {"s": [[-1.0, 1.75, 1.6, 1.9]], "anim": "shoot"},
+	"forge_benie": {"s": [[0.18, 1.65, 0.9, 1.6, "hammer", 6.0], [-0.4, 1.9, -1.15, 1.55, "tend", 2.5]], "anim": "hammer"},
 	"camp": {"s": [[1.5, 4.0, 0.0, 0.6]], "anim": "drill"},
 }
 
@@ -43,6 +44,17 @@ const STATUS := {"pick": "Pioche la roche", "chop": "Fend des bûches", "hoe": "
 	"shovel": "Charge le fourneau", "stir": "Remue la mixture", "scythe": "Fauche l'orge", "smoke": "Enfume les ruches",
 	"shoot": "Essaie un arc", "dip": "Trempe les mèches", "hang": "Suspend les cierges", "pull": "Arrache des mandragores",
 	"push": "Pousse la grume", "conjure": "Murmure à la cuve", "drill": "Hurle des ordres"}
+
+## Récolte au gisement (U.DEPOSITS, sorte D.DEPOSIT) : l'employé va piocher le filon, abattre un arbre du bosquet,
+## arracher les mandragores du rond de sorcière ou cueillir les fleurs du pré ; il rapporte sa charge au tas.
+## geste sur place ; écart entre le pied de l'obstacle et l'employé ; part du rayon où l'on cherche (sans points notés)
+const FIELD := {"mine": {"anim": "pick", "gap": 0.55, "k": 0.6}, "bucheron": {"anim": "chop", "gap": 0.75, "k": 0.7},
+	"mandragore": {"anim": "pull", "gap": 0.45, "k": 0.55}, "rucher": {"anim": "pull", "gap": 0.45, "k": 0.6}}
+const FIELD_STATUS := {"mine": "Pioche le filon", "bucheron": "Abat un arbre du bosquet", "mandragore": "Arrache des mandragores",
+	"rucher": "Cueille des fleurs pour les abeilles"}
+## temps de geste minimal au gisement avant de rapporter, unités portées au plus
+const FIELD_MIN := 4.0
+const FIELD_LOAD := 3
 
 const WALK := 1.7
 
@@ -63,6 +75,9 @@ var ph := 0.0
 var pu := 0.0
 var last_out := 0
 var drop_t := 0.0
+## au gisement (FIELD) ; temps passé à son poste
+var field := false
+var at_post := 0.0
 ## pose visée : bras droit, bras gauche, penché, torsion, accroupi
 var pose := [0.0, 0.0, 0.0, 0.0, 0.0]
 var cur := [0.0, 0.0, 0.0, 0.0, 0.0]
@@ -71,6 +86,14 @@ func _init(vil, bld) -> void:
 	v = vil
 	b = bld
 	post = POSTS[b.id]
+	if FIELD.has(b.id):
+		var fs := _field_spots()
+		if fs.size():
+			post = post.duplicate(true)
+			post.s = fs
+			post.anim = FIELD[b.id].anim
+			post.dwell = 9.0
+			field = true
 	c = vil.c
 	Chars.rig_arms(c)
 	last_out = b.out
@@ -79,6 +102,52 @@ func _init(vil, bld) -> void:
 		(b.g.get_meta("tool") as Node3D).visible = false
 	_set_tool(TOOL.get(_anim(), ""))
 	_go(_route(_local(v.g.position), _spot_p()), "post")
+
+## Postes au gisement le plus proche : trois arbres, roches ou touffes du côté du bâtiment
+## ([x, z, x visé, z visé] dans le repère du modèle) ; vide sans gisement de la sorte.
+func _field_spots() -> Array:
+	var kind: String = D.DEPOSIT[b.id]
+	var dep = null
+	var bd := 1e9
+	for d in U.DEPOSITS:
+		if d.k != kind:
+			continue
+		var dd: float = U.fdist(d.c, b.pos) - d.r
+		if dd < bd:
+			bd = dd
+			dep = d
+	if dep == null or bd > 12.0:
+		return []
+	var F: Dictionary = FIELD[b.id]
+	var pts: Array = dep.get("spots", [])
+	if pts.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(Vector2(dep.c.x, dep.c.z))
+		for i in 12:
+			var q: Vector2 = Vector2(dep.c.x, dep.c.z) + Vector2.from_angle(rng.randf_range(0, TAU)) * sqrt(rng.randf()) * dep.r * F.k
+			pts.append([Vector3(q.x, 0, q.y), 0.25])
+	# les plus proches du bâtiment d'abord
+	var cand := pts.duplicate()
+	cand.sort_custom(func(x, y): return U.fdist(x[0], b.pos) < U.fdist(y[0], b.pos))
+	var out := []
+	for pt in cand:
+		if out.size() >= 3:
+			break
+		var o: Vector3 = pt[0]
+		var dir := Vector3(b.pos.x - o.x, 0, b.pos.z - o.z).normalized()
+		var st: Vector3 = o + dir * (pt[1] + F.gap)
+		# ni sur une route, ni dans un bâtiment, ni dans l'eau
+		var ck := G.rkey(G.cell_of(st))
+		if G.ROADS.has(ck) or G.SROADS.has(ck) or G.CANALS.has(ck) or U.lake_sd(st.x, st.z) < 0.5:
+			continue
+		if G.buildings.any(func(o2): return o2 != b and absf(o2.pos.x - st.x) < o2.half and absf(o2.pos.z - st.z) < o2.half):
+			continue
+		if out.any(func(s0): return Vector2(s0[6], s0[7]).distance_to(Vector2(st.x, st.z)) < 0.9):
+			continue
+		var ls: Vector3 = b.g.to_local(st)
+		var lo: Vector3 = b.g.to_local(o)
+		out.append([ls.x, ls.z, lo.x, lo.z, F.anim, 9.0, st.x, st.z])
+	return out.map(func(s0): return s0.slice(0, 6))
 
 ## ----------------------------------------------------------------- repères
 func _local(p: Vector3) -> Vector2:
@@ -110,6 +179,8 @@ func _dwell() -> float:
 
 ## Chemin du point local a au point local d (par l'allée de devant et le portillon dans les champs).
 func _route(a: Vector2, d: Vector2) -> Array:
+	if field:
+		return _detour(a, d).map(func(p: Vector2): return _world(p.x, p.y))
 	var pts := []
 	if post.has("lane"):
 		var L: float = post.lane
@@ -127,6 +198,48 @@ func _route(a: Vector2, d: Vector2) -> Array:
 			pts.append(Vector2(d.x, L))
 	pts.append(d)
 	return pts.map(func(p: Vector2): return _world(p.x, p.y))
+
+## Chemin de a à d (repère du modèle) qui sort de l'emprise par le côté le plus proche et en fait le tour
+## par ses coins plutôt que de traverser les murs.
+func _detour(a: Vector2, d: Vector2) -> Array:
+	var E: float = b.half + 0.4
+	var inside := func(p: Vector2) -> bool: return absf(p.x) < b.half - 0.05 and absf(p.y) < b.half - 0.05
+	var out_of := func(p: Vector2) -> Vector2:
+		return Vector2(signf(p.x) * E, p.y) if absf(p.x) > absf(p.y) else Vector2(p.x, signf(p.y) * E)
+	var cross := func(p: Vector2, q: Vector2) -> bool:
+		for i in range(1, 16):
+			var m := p.lerp(q, i / 16.0)
+			if absf(m.x) < E - 0.45 and absf(m.y) < E - 0.45:
+				return true
+		return false
+	var pts := []
+	var a2 := a
+	if inside.call(a):
+		a2 = out_of.call(a)
+		pts.append(a2)
+	var d_in: bool = inside.call(d)
+	var d2: Vector2 = out_of.call(d) if d_in else d
+	if cross.call(a2, d2):
+		var corners := [Vector2(E, E), Vector2(-E, E), Vector2(E, -E), Vector2(-E, -E)]
+		var best := []
+		var bl := 1e9
+		for c1 in corners:
+			if not cross.call(a2, c1) and not cross.call(c1, d2):
+				var l: float = a2.distance_to(c1) + c1.distance_to(d2)
+				if l < bl:
+					bl = l
+					best = [c1]
+			for c2 in corners:
+				if c2 != c1 and (c1.x == c2.x or c1.y == c2.y) and not cross.call(a2, c1) and not cross.call(c2, d2):
+					var l2: float = a2.distance_to(c1) + c1.distance_to(c2) + c2.distance_to(d2)
+					if l2 < bl:
+						bl = l2
+						best = [c1, c2]
+		pts.append_array(best)
+	pts.append(d2)
+	if d_in:
+		pts.append(d)
+	return pts
 
 func _go(pts: Array, then: String) -> void:
 	path = pts
@@ -153,7 +266,9 @@ func status() -> String:
 	if mode == "walk" and after == "drop" or mode == "drop":
 		return "Porte au tas"
 	if mode != "post":
-		return "Va à son poste"
+		return "Va au gisement" if field else "Va à son poste"
+	if field and _busy():
+		return FIELD_STATUS[b.id]
 	return STATUS.get(_anim(), "Au travail") if _busy() else "Attend du travail"
 
 ## ------------------------------------------------------------------ boucle
@@ -193,6 +308,7 @@ func _arrive() -> void:
 	match after:
 		"post":
 			mode = "post"
+			at_post = 0.0
 			dwell = _dwell()
 			ph = 0.0
 			pu = 0.0
@@ -206,6 +322,7 @@ func _arrive() -> void:
 
 func _work(dt: float) -> void:
 	U.face(v.g, _look())
+	at_post += dt
 	var busy := _busy()
 	if busy:
 		_gesture(_anim(), dt)
@@ -220,10 +337,11 @@ func _work(dt: float) -> void:
 	# une unité produite : on la porte au tas
 	if b.out < last_out:
 		last_out = b.out
-	if post.has("carry") and b.out > last_out and b.g.has_meta("pile"):
+	if post.has("carry") and b.out > last_out and b.g.has_meta("pile") and (not field or at_post >= FIELD_MIN or not busy):
+		var got := mini(FIELD_LOAD, b.out - last_out) if field else 1
 		last_out = b.out
 		_hold_item(false)
-		v.carry = 1
+		v.carry = got
 		v.kind = post.carry
 		v.show_load()
 		var pp: Vector3 = (b.g.get_meta("pile") as Node3D).position
@@ -266,7 +384,16 @@ func _hand(left: bool = false) -> Vector3:
 
 ## Mandragore tenue à bout de bras (arrachage).
 func _hold_item(on: bool) -> void:
-	if on and item == null:
+	if on and item == null and b.id == "rucher":
+		# bouquet de lavande et de boutons d'or cueilli au pré
+		item = Node3D.new()
+		item.position = Vector3(0.08, -0.22, 0.06)
+		(c.ra as Node3D).add_child(item)
+		for k in 5:
+			var st := Gfx.part(item, Gfx.cyl(0.012, 0.012, 0.36, 4), 0x4f8a3a, (k - 2) * 0.03, -0.12, 0, {"outline": false, "cast": false})
+			st.rotation.z = (k - 2) * 0.12
+			Gfx.part(item, Gfx.cone(0.04, 0.14, 5), 0x9a6ae0 if k % 2 == 0 else 0xf2c040, (k - 2) * 0.05, 0.08, 0, {"outline": false, "cast": false}).rotation.x = PI
+	elif on and item == null:
 		# tenue par les feuilles, la racine pend sous la main (redressée à chaque image par apply)
 		item = Node3D.new()
 		item.position = Vector3(0.08, -0.22, 0.06)
@@ -495,8 +622,11 @@ func _gesture(a: String, dt: float) -> void:
 			pose = [th, -0.3 if u > 0.45 else th, ln, 0.0, cr]
 			if hit:
 				_hold_item(true)
-				Fx.chips(_hand(), 0x4a3424, 5)
-				if randf() < 0.3:
+				Fx.chips(_hand(), 0x4f9a3a if b.id == "rucher" else 0x4a3424, 5)
+				if b.id == "rucher":
+					if randf() < 0.15:
+						v.say(U.pick(["Pour vous, mesdames les abeilles.", "Ça sent bon le miel !", "Bzzz… non, c'est moi."]), 1.8)
+				elif randf() < 0.3:
 					v.say(U.pick(["AAAAAH !", "Elle hurle, elle hurle !", "Chut ! Chut !", "Aïe, elle mord !"]), 1.8)
 		"smoke":
 			var hit := _cycle(1.5, 0.5)

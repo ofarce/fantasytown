@@ -25,7 +25,12 @@ const NAMES := [["marche", "guerrier", "epee"], ["file", "apprenti", ""], ["agac
 	["frappe", "clerc", "noueux"], ["boxe", "apprenti", ""], ["poing", "apprenti", ""], ["assomme", "apprenti", ""],
 	["honte", "apprenti", ""], ["ivre", "apprenti", ""], ["blesse", "ranger", "arc"], ["cheval", "guerrier", "lance"],
 	["lac", "apprenti", ""], ["pre", "apprenti", ""], ["sieste", "apprenti", ""], ["ricochet", "apprenti", ""],
-	["montre", "ranger", "arc"], ["papillon", "apprenti", ""]]
+	["montre", "ranger", "arc"], ["papillon", "apprenti", ""], ["garde", "paladin", "benie"], ["coup", "paladin", "benie"],
+	["garde", "arbaletrier", "arbalete"], ["tir", "arbaletrier", "arbalete"], ["marche", "paladin", "benie"], ["marche", "arbaletrier", "arbalete"],
+	["garde", "lamesort", "runique"], ["garde", "druide", "ronces"], ["garde", "traqueur", "pieux"], ["garde", "necro", "lanterne"],
+	["coup", "lamesort", "runique"], ["sort", "druide", "ronces"], ["coup", "traqueur", "pieux"], ["sort", "necro", "lanterne"],
+	["garde", "lamesort", "w_mithril"], ["garde", "arbaletrier", "w_repet"], ["garde", "druide", "w_corail"], ["garde", "traqueur", "w_spectre"],
+	["garde", "paladin", "w_jugement"], ["garde", "necro", "w_astral"]]
 
 var a
 var c: Dictionary
@@ -51,11 +56,17 @@ var feel := ""
 var feel_t := 0.0
 ## planche : pose imposée (nom de NAMES)
 var force := ""
+## hauteur et roulis du corps calculés par Chars.walk_anim pour cette image (`pre`), posés par _apply
+var by := 0.0
+var bz := 0.0
+var pre := false
+var b0 := Vector3.ZERO
 
 func _init(adv) -> void:
 	a = adv
 	c = adv.c
 	b = c.b
+	b0 = b.position
 	ph = randf() * TAU
 	foot_y = (c.lf as Node3D).position.y
 	Chars.rig_arms(c)
@@ -127,10 +138,11 @@ func _start(n: String, d: float) -> void:
 func _style() -> String:
 	if a.wep == null:
 		return "fork"
-	match a.wep.id:
+	var wid: String = Chars.LEGEND_BASE.get(a.wep.id, a.wep.id)
+	match wid:
 		"baton": return "wand"
-		"arc": return "bow"
-		"noueux": return "staff"
+		"arc", "arbalete": return "bow"
+		"noueux", "ronces", "lanterne": return "staff"
 	return "blade"
 
 ## ------------------------------------------------------------------ boucle
@@ -175,6 +187,11 @@ func _pose(t: float, moving: bool) -> Dictionary:
 			return p
 		"fight":
 			_guard(p, t)
+			return p
+		"escort":
+			# mené au cachot : mains devant, tête basse
+			_shame(p, t)
+			p.lean = 0.25
 			return p
 		"queue":
 			var w: float = a.line_wait()
@@ -593,35 +610,51 @@ func _apply(t: float, moving: bool, p: Dictionary) -> void:
 	_stars(p.dazed, t)
 	var lf: Node3D = c.lf
 	var rf: Node3D = c.rf
+	# hauteur et roulis du corps : ceux de la marche (Chars.walk_anim), confiés ou lus sur le corps
+	var py: float
+	var rz: float
+	if pre:
+		py = by
+		rz = bz
+		pre = false
+	else:
+		py = b.position.y
+		rz = b.rotation.z
 	if p.dazed:
-		b.rotation = Vector3(cur.lean, 0, sin(t * 2.5) * 0.06)
-		b.position.y = 0.3
+		_body(0.3, Vector3(cur.lean, 0, sin(t * 2.5) * 0.06))
 		lf.position = Vector3(lf.position.x, foot_y, 0.04)
 		rf.position = Vector3(rf.position.x, foot_y, 0.04)
 		return
-	b.rotation.x = cur.lean
-	b.rotation.y = cur.yaw
 	if a.riding():
+		_body(py, Vector3(cur.lean, cur.yaw, rz))
 		return
-	b.position.y += cur.hop
+	py += cur.hop
 	var sit: float = cur.sit
 	if sit > 0.01:
 		# assis : le corps descend, les pieds restent au sol et passent devant
 		var drop := 0.05 * minf(sit, 1.0) + 0.8 * maxf(0, sit - 1.0)
-		b.position.y -= drop
-		lf.position.y = foot_y + drop
-		rf.position.y = foot_y + drop
-		lf.position.z = 0.04 + 0.18 * minf(sit, 1.0) + 0.5 * maxf(0, sit - 1.0)
-		rf.position.z = lf.position.z
+		py -= drop
+		var fz := 0.04 + 0.18 * minf(sit, 1.0) + 0.5 * maxf(0, sit - 1.0)
+		lf.position = Vector3(lf.position.x, foot_y + drop, fz)
+		rf.position = Vector3(rf.position.x, foot_y + drop, fz)
 		if cur.lean < -0.8:
 			# allongé dans l'herbe
-			b.position.y = 0.3
+			py = 0.3
 	else:
-		lf.position.y = foot_y
-		rf.position.y = foot_y
+		var ty := foot_y
 		if p.tap and not moving:
 			# pied qui tape d'impatience
-			rf.position.y = foot_y + maxf(0, sin(t * 9 + ph)) * 0.06
+			ty = foot_y + maxf(0, sin(t * 9 + ph)) * 0.06
+		if lf.position.y != foot_y:
+			lf.position.y = foot_y
+		if rf.position.y != ty:
+			rf.position.y = ty
+	_body(py, Vector3(cur.lean, cur.yaw, rz))
+
+## Pose le corps en deux écritures (position, orientation) : chacune se propage à toutes ses pièces.
+func _body(y: float, rot: Vector3) -> void:
+	b.position = Vector3(b0.x, y, b0.z)
+	b.rotation = rot
 
 func _mug(on: bool) -> void:
 	if on and mug == null:

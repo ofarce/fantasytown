@@ -10,6 +10,10 @@ var cam: Camera3D
 var sun: DirectionalLight3D
 var env_ref: Environment
 var zoom := 60.0
+## à partir de ce recul, la pastille de classe apparaît au-dessus des héros
+const BADGE_ZOOM := 40.0
+## au-delà : les héros qui marchent sont des figurines d'un seul bloc (G.statues)
+const STATUE_ZOOM := 85.0
 var cam_target := Vector3(20, 0, -18)
 var sim_t := 0.0
 var hud_t := 0.0
@@ -342,14 +346,6 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 		var p = ground_at(sp)
 		if p != null:
 			G.ghost_move(p)
-	if drag != null:
-		var w := absf(sp.x - drag.x)
-		var h := absf(sp.y - drag.y)
-		if w + h > 8:
-			var dr: Panel = G.hud.drag_rect
-			dr.visible = true
-			dr.position = Vector2(minf(drag.x, sp.x), minf(drag.y, sp.y))
-			dr.size = Vector2(w, h)
 
 func _on_button(e: InputEventMouseButton) -> void:
 	var sp := e.position
@@ -393,57 +389,32 @@ func _on_button(e: InputEventMouseButton) -> void:
 			G.stop_harvest()
 		if e.button_index != MOUSE_BUTTON_LEFT or drag == null:
 			return
-		G.hud.drag_rect.visible = false
-		var w := absf(sp.x - drag.x)
-		var h := absf(sp.y - drag.y)
-		if w + h > 8:
-			var r := Rect2(Vector2(minf(drag.x, sp.x), minf(drag.y, sp.y)), Vector2(w, h))
-			G.clear_sel()
-			G.selected = G.guards.filter(func(g): return g.active() and r.has_point(screen_of(g.g.position)))
-			for g in G.selected:
-				g.sel(true)
-			if G.selected.size():
-				var pl := "s" if G.selected.size() > 1 else ""
-				G.message("%d garde%s sélectionné%s. Clic droit pour les déplacer." % [G.selected.size(), pl, pl], 2.5)
+		# un glisser n'est pas un clic (les gardes ne se commandent plus : ils font leur ronde seuls)
+		if absf(sp.x - drag.x) + absf(sp.y - drag.y) > 8:
+			pass
 		elif Meteo.click(sp):
 			pass
 		else:
-			var gd = pick_at(sp, G.guards.filter(func(x): return x.active()))
-			G.clear_sel()
-			if gd != null:
-				G.selected = [gd]
-				gd.sel(true)
-				G.set_focus(null)
-			else:
-				G.hud.rank_panel.visible = false
-				var who = pick_at(sp, G.advs + G.vills)
-				if who == null:
-					var p = ground_at(sp)
-					if p != null:
-						who = Nav.OCC.get(Nav.idx_of(p))
-						if who != null and D.WALLISH.has(who.id):
-							who = null
-						# la grotte : rang du donjon
-						if who == null and (U.fdist(p, U.CAVE_POS) < 9 or U.fdist(p, G.cave.entrance) < 4):
-							G.hud.show_rank(sp)
-				G.set_focus(who)
+			G.hud.rank_panel.visible = false
+			var who = pick_at(sp, G.advs + G.vills)
+			if who == null:
+				var p = ground_at(sp)
+				if p != null:
+					who = Nav.OCC.get(Nav.idx_of(p))
+					if who != null and D.WALLISH.has(who.id):
+						who = null
+					# la grotte : rang du donjon
+					if who == null and (U.fdist(p, U.CAVE_POS) < 9 or U.fdist(p, G.cave.entrance) < 4):
+						G.hud.show_rank(sp)
+			G.set_focus(who)
 		drag = null
 
-## Clic droit bref (sans glisser) : annule la construction, sinon envoie les gardes sélectionnés.
-func _right_click(sp: Vector2) -> void:
+## Clic droit bref (sans glisser) : annule la construction.
+func _right_click(_sp: Vector2) -> void:
 	if G.over:
 		return
 	if G.build_mode != "":
 		G.cancel_build()
-		return
-	var p = ground_at(sp)
-	if p == null or G.selected.is_empty():
-		return
-	for i in G.selected.size():
-		var a := i * 2.4
-		var r := 1.1 + i * 0.25 if i else 0.0
-		G.selected[i].move_order(p + Vector3(cos(a) * r, 0, sin(a) * r))
-	_order_marker(p)
 
 func _order_marker(p: Vector3) -> void:
 	var mk := MeshInstance3D.new()
@@ -512,6 +483,8 @@ func _process(delta: float) -> void:
 		hud_t = 0.2
 		G.hud.render_hud()
 	_place_cam()
+	Lbl.far = zoom >= BADGE_ZOOM
+	G.far_view = zoom >= STATUE_ZOOM
 	Lbl.update_all(cam)
 
 ## ----------------------------------------------------------- partie automatique (tests)
@@ -519,11 +492,12 @@ var staff_hits := 0
 var grass_hits := 0
 
 ## Joueur automatique partant de zéro (sans triche) : affiche l'heure de jeu de chaque étape pour régler le rythme.
+## La recherche d'une classe débloque toute sa chaîne : le bot pose d'abord les ateliers (récolte à la main),
+## puis la mine et le bûcheron.
 const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["boutique", 5, 7],
-	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
+	["fonderie", 22, 6], ["forgeron", 10, 6], ["scierie", -14, -2], ["archerie", -8, -2], ["mine", 16, 6], ["bucheron", -20, -2], 
 	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 28, 6]]
-const PROG_RESEARCH := ["boutique", "guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
-	"magicien", "mandragore", "alambic", "echoppe", "clerc", "rucher", "ciergerie", "temple", "auberge", "poste", "etages"]
+const PROG_RESEARCH := ["boutique", "guerrier", "ranger", "magicien", "clerc", "auberge", "poste", "etages"]
 ## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
 const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 16, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
 	["puits", -50, -2], ["balayeur", 20, -2], ["arene", -43, 9], ["crypte", 29, -23], ["fontaine", -8, 6], ["camp", -55, 9],
@@ -554,7 +528,8 @@ func _progtest() -> void:
 		var b: Array = order[i]
 		if prog_seen.has("bâti %d %s" % [i, b[0]]) or not G.bld_known(b[0]):
 			continue
-		if G.can_afford(b[0]):
+		# garde de quoi payer deux paies (sinon grève, brasserie fermée, plus de bière : la ville se bloque)
+		if G.can_afford(b[0]) and (G.first_hero == false or G.gold - G.cost_of(b[0]) >= 2 * _prog_wages() + 20):
 			G.start_build(b[0])
 			_ghost_at(b[1], b[2])
 			if G.ghost_ok:
@@ -579,6 +554,11 @@ func _progtest() -> void:
 		if prog_min > 0:
 			_prog_summary()
 		get_tree().quit()
+
+## Montant d'une paie, plus l'employé que le prochain bâtiment amènera.
+func _prog_wages() -> int:
+	var p: Dictionary = G.payroll()
+	return int(p.get("total", p.get("salaire", 0))) + 4
 
 ## Dépenses d'un joueur au-delà de la liste de construction : agrandir ce qui déborde, peupler et entraîner
 ## le donjon. Une dépense par seconde de jeu au plus, et toujours une réserve pour le prochain bâtiment de la liste.
@@ -716,15 +696,9 @@ func _test_research() -> void:
 	ck.call("guerrier attend la boutique", not G.can_research("guerrier") and G.research_lock("guerrier").contains("Boutique"))
 	ck.call("boutique", G.do_research("boutique", true) and G.bld_known("boutique") and G.can_research("guerrier"))
 	ck.call("magicien après guerrier et ranger", not G.can_research("magicien"))
-	ck.call("guerrier : ouvre la fonderie sans la bâtir", G.do_research("guerrier", true) and not G.bld_known("fonderie") and G.can_research("fonderie") and not G.can_research("forgeron"))
-	ck.call("fonderie puis forge", G.do_research("fonderie", true) and G.bld_known("fonderie") and G.do_research("forgeron", true) and G.bld_known("forgeron") and not G.bld_known("mine"))
-	ck.call("mine refusée sans récit peu commun", G.rare == 0 and not G.do_research("mine", true))
-	G.rare = 2
-	ck.call("mine pour 2 peu communs", G.do_research("mine", true) and G.bld_known("mine") and G.rare == 0)
-	G.do_research("ranger", true)
-	G.do_research("scierie", true)
-	G.do_research("archerie", true)
-	ck.call("bûcheron après l'archerie", G.bld_known("archerie") and not G.bld_known("bucheron"))
+	ck.call("guerrier : débloque mine, fonderie et forge d'un coup", G.do_research("guerrier", true) and ["mine", "fonderie", "forgeron"].all(G.bld_known) and not G.bld_known("scierie"))
+	ck.call("ranger : débloque bûcheron, scierie et archerie", G.do_research("ranger", true) and ["bucheron", "scierie", "archerie"].all(G.bld_known))
+	ck.call("plus de recherche par bâtiment de chaîne", not D.RESEARCH.has("mine") and not D.RESEARCH.has("forgeron") and D.research_of("temple") == "clerc" and D.research_of("funebre") == "necro")
 	G.rare = 0
 	ck.call("donjon : 10 peu communs", G.research_rare("rats") == 10 and not G.do_research("rats", true))
 	G.tales = 0
@@ -732,6 +706,7 @@ func _test_research() -> void:
 	ck.call("ville refusée sans récits", not G.do_research("pause", true))
 	G.tales = 9999
 	G.rare = 9999
+	G.epic = 9999
 	G.gold = 0
 	ck.call("ville sans or", G.do_research("pause", true) and G.gold == 0)
 	ck.call("préalable exigé", not G.do_research("arene", true))
@@ -788,6 +763,32 @@ func _test_research() -> void:
 ## surplus déposé quand aucune fonderie n'a de place, retrait par l'atelier.
 ## Pont : le tablier fait route. Pont posé sur la route principale, une route mène à une rampe, un comptoir
 ## borde l'autre rampe (sans route dessus) : il est relié, sa porte est la rampe ; pont retiré : il ne l'est plus.
+## Prison : posée dans le secteur du poste de garde, reliée par une route des employés seulement ;
+## refusée hors secteur. Les héros éméchés de la ligne « personnel » doivent y finir (ligne « prison » plus tard).
+func _test_prison() -> void:
+	G.research["prison"] = true
+	var po = G.find_b("poste")
+	if po == null:
+		print("[autotest] prison : ERREUR, pas de poste de garde")
+		return
+	var far_ok := not Chaland.covered(po.pos + Vector3(D.PATROL_R + 12, 0, 0), "prison")
+	var spot = null
+	for r in [8, 10, 12, 14, 16]:
+		for i in 16:
+			var a := i * TAU / 16
+			var p := G.snap(po.pos + Vector3(cos(a), 0, sin(a)) * r, "prison")
+			if spot == null and G.can_place(p, "prison"):
+				spot = p
+	if spot == null:
+		print("[autotest] prison : ERREUR, aucun emplacement près du poste")
+		return
+	var b := Building.new("prison", spot.x, spot.z)
+	G.buildings.append(b)
+	b.build_k = 1.0
+	G.compute_net()
+	var staff_only: bool = b.connected and G.SROADS.has(G.rkey(b.door()))
+	print("[autotest] prison : posée près du poste %s, reliée par une route des employés %s, refusée hors secteur %s, geôlier %s" % ["ok", "ok" if staff_only else "ERREUR (relié %s)" % b.connected, "ok" if far_ok else "ERREUR", "ok" if b.worker != null else "ERREUR"])
+
 func _test_bridge() -> void:
 	G.gold += 500
 	var spot = null
@@ -819,6 +820,243 @@ func _test_bridge() -> void:
 
 ## Ru enchanté : une brasserie verse ses tonneaux dans un canal qui mène, loin, à une taverne ;
 ## un tourniquet partage le courant ; une route tracée par-dessus couvre le canal sans le couper.
+## Atelier à deux entrées (arbalèterie) : pose à portée des deux fournisseurs, stock par matière, livraison
+## d'un lingot quand la forge est pleine, fabrication, puis promotion d'un guerrier de niveau 5 à la Boutique.
+var order_ok := false
+
+## Lot 2 : récits épiques (prix des classes avancées), entrepôt spécialisé.
+func _test_lot2() -> void:
+	var keep := {"tales": G.tales, "rare": G.rare, "epic": G.epic}
+	var added: Array = []
+	for r in ["guerrier", "magicien"]:
+		if not G.research.has(r):
+			G.research[r] = true
+			added.append(r)
+	var had_ls: bool = G.research.has("lamesort")
+	G.research.erase("lamesort")
+	G.tales = 100
+	G.rare = 100
+	G.epic = 0
+	var refused: bool = not G.do_research("lamesort", true)
+	G.add_epic(U.TOWN_C, "un testeur")
+	G.add_epic(U.TOWN_C, "un testeur")
+	var bought: bool = G.do_research("lamesort", true) and G.epic == 0 and G.research.has("lamesort")
+	if not had_ls:
+		G.research.erase("lamesort")
+	for r in added:
+		G.research.erase(r)
+	G.tales = keep.tales
+	G.rare = keep.rare
+	G.epic = keep.epic
+	# entrepôt spécialisé : une seule matière cochée, les autres refusées, place doublée
+	var dp = G.find_b("entrepot")
+	var made := false
+	if dp == null:
+		for z in range(-60, 60, 6):
+			if dp != null:
+				break
+			for x in range(-60, 60, 6):
+				var q: Vector3 = G.snap(Vector3(x, 0, z), "entrepot")
+				if G.can_place(q, "entrepot"):
+					dp = Building.new("entrepot", q.x, q.z)
+					G.buildings.append(dp)
+					dp.build_k = 1.0
+					made = true
+					break
+	var spe := "non vérifié"
+	if dp != null:
+		var acc: Dictionary = dp.accept.duplicate()
+		var free0: int = dp.depot_room()
+		dp.accept = {}
+		dp.toggle_accept("ing")
+		var ok: bool = dp.depot_room("plank") == 0 and dp.depot_room("ing") == free0 + D.DEPOT_CAP and dp.depot_cap() == 2 * D.DEPOT_CAP
+		dp.toggle_accept("plank")
+		ok = ok and dp.depot_room("plank") == free0 and dp.depot_room("wax") == 0
+		dp.accept = acc
+		spe = "ok" if ok else "ERREUR"
+		if made:
+			G.demolish(dp)
+	print("[autotest] lot 2 : classe avancée refusée sans récit épique %s, achetée avec %s, entrepôt spécialisé %s" % ["ok" if refused else "ERREUR", "ok" if bought else "ERREUR", spe])
+
+## Lot 3 : matériaux du donjon, atelier de légende, achat par un héros de niveau 8.
+func _test_lot3() -> void:
+	var keep: Dictionary = G.mats.duplicate()
+	G.mats = {}
+	G.add_mat("mithril")
+	var drop_ok: bool = G.mats.get("mithril", 0) == 1
+	G.mats = {}
+	var lg = null
+	for z in range(-60, 60, 6):
+		if lg != null:
+			break
+		for x in range(-60, 60, 6):
+			var q: Vector3 = G.snap(Vector3(x, 0, z), "lg_lame")
+			# (même emprise qu'un fourbisseur, sans exiger de fournisseur à portée : on teste la fabrication seule)
+			if G.can_place(q, "maison") and D.half_of("maison") == D.half_of("lg_lame"):
+				lg = Building.new("lg_lame", q.x, q.z)
+				G.buildings.append(lg)
+				lg.build_k = 1.0
+				break
+	var make_ok := false
+	if lg != null:
+		lg.needs = false
+		lg.connected = true
+		lg.inp = 2
+		for i in 30:
+			lg.update(1.0)
+		var wait_ok: bool = lg.out == 0
+		G.mats["mithril"] = 1
+		for i in 30:
+			lg.update(1.0)
+		make_ok = wait_ok and lg.out == 1 and lg.inp == 1 and G.mats.mithril == 0
+		if not make_ok:
+			print("[autotest] lot 3, détail fabrication : attend %s, sortie %d, entrée %d, mithril %d, ouvert %s" % [wait_ok, lg.out, lg.inp, G.mats.mithril, lg.is_open()])
+		G.demolish(lg)
+	# achat : une lame-sort de niveau 8 prend la lame de mithril, une de niveau 7 et un paladin non
+	var bq = G.find_b("boutique")
+	var buy_ok := false
+	if bq != null:
+		var et: Array = bq.etals.duplicate(true)
+		for e in bq.etals:
+			e.w = ""
+			e.n = 0
+			e.lock = ""
+		bq.shelve("l_rune", 2)
+		var hs := [Adventurer.new(8, 800, U.TOWN_C, "guerrier"), Adventurer.new(7, 800, U.TOWN_C, "guerrier"), Adventurer.new(9, 800, U.TOWN_C, "guerrier")]
+		for i in 3:
+			hs[i].cls = "lamesort" if i < 2 else "paladin"
+			hs[i].aff = "runique" if i < 2 else "benie"
+			hs[i].wep = {"id": hs[i].aff, "tier": 0}
+		var p0: float = hs[0].power()
+		var w0: Array = hs[0].wants_at(bq)
+		buy_ok = w0.size() == 1 and w0[0].k == "l" and hs[1].wants_at(bq).all(func(it): return it.k != "l") and hs[2].wants_at(bq).all(func(it): return it.k != "l")
+		var nd: bool = bq.needs
+		bq.needs = false
+		hs[0].tb = bq
+		hs[0].finish_service()
+		bq.needs = nd
+		buy_ok = buy_ok and hs[0].wep.id == "w_mithril" and is_equal_approx(hs[0].power(), p0 + 3) and bq.units("w_mithril") == 1
+		if not buy_ok:
+			print("[autotest] lot 3, détail achat : offres %s, arme %s, puissance %.1f → %.1f" % [w0, hs[0].wep, p0, hs[0].power()])
+		for a in hs:
+			a.g.queue_free()
+			G.advs.erase(a)
+		bq.etals = et
+		bq.draw_stock()
+	G.mats = keep
+	print("[autotest] lot 3 : matériau rapporté %s, objet de légende fabriqué avec le matériau %s, acheté au niveau 8 %s" % ["ok" if drop_ok else "ERREUR", "ok" if make_ok else ("non vérifié" if lg == null else "ERREUR"), "ok" if buy_ok else "ERREUR"])
+
+func _test_hybrid() -> void:
+	var fos: Array = G.buildings.filter(func(b): return b.id == "fonderie")
+	var scs: Array = G.buildings.filter(func(b): return b.id == "scierie")
+	if fos.is_empty() or scs.is_empty():
+		print("[autotest] atelier hybride : ERREUR, ni fonderie ni scierie")
+		return
+	var spot = null
+	var half_ok := false
+	for r in range(4, 24, 2):
+		for i in 24:
+			var q: Vector3 = G.snap(fos[0].pos + Vector3(cos(TAU * i / 24), 0, sin(TAU * i / 24)) * r, "arbaleterie")
+			if not G.can_place(q, "arbaleterie") or not G.linked(q, D.half_of("arbaleterie")):
+				continue
+			if Chaland.covered(q, "arbaleterie") and spot == null:
+				spot = q
+	# à portée d'une fonderie mais d'aucune scierie : une forge s'y poserait, pas l'arbalèterie
+	for f in fos:
+		for r in range(6, 22, 2):
+			for i in 32:
+				var q: Vector3 = G.snap(f.pos + Vector3(cos(TAU * i / 32), 0, sin(TAU * i / 32)) * r, "arbaleterie")
+				if not half_ok and Chaland.missing(q, "arbaleterie") == "scierie" and G.can_place(q, "forgeron") and not G.can_place(q, "arbaleterie"):
+					half_ok = true
+	if spot == null:
+		print("[autotest] atelier hybride : ERREUR, aucun emplacement à portée d'une fonderie et d'une scierie")
+		return
+	var ab := Building.new("arbaleterie", spot.x, spot.z)
+	G.buildings.append(ab)
+	ab.build_k = 1.0
+	G.compute_net()
+	var room_ok: bool = ab.room_in("ing") == D.RECIPE_CAP and ab.room_in("plank") == 2 * D.RECIPE_CAP and ab.room_in("ore") == 0
+	# livraison : forges pleines, la fonderie envoie ses lingots à l'arbalèterie (si une entrée des employés la relie)
+	var v = G.vills.filter(func(x): return not x.magic)[0] if G.vills.size() else null
+	var fg: Array = G.buildings.filter(func(b): return b.id == "forgeron" or b.id == "forge_benie")
+	var saved := fg.map(func(b): return [b.inp, b.mix.duplicate()])
+	for b in fg:
+		b.inp = b.cap("inp")
+		for k in D.RECIPE.get(b.id, {}):
+			b.mix[k] = b.cap_of(k)
+	var link_ok := true
+	order_ok = false
+	if v != null:
+		G.link_entry(ab)
+		var o0: int = fos[0].out
+		fos[0].out = fos[0].cap("out")
+		var j = v.find_job(fos[0])
+		link_ok = ab.can_receive() and j != null and j.to == ab and j.kind == "ing"
+		if not link_ok:
+			print("[autotest] atelier hybride, détail livraison : reçoit %s, job %s" % [ab.can_receive(), [j.from.id, j.to.id, j.kind, j.n] if j != null else null])
+		if j != null:
+			j.from.res_out -= j.n
+			j.to.res_in -= j.n
+		# consigne « jamais » pour l'arbalèterie : la fonderie ne la livre plus
+		var had: bool = G.research.has("consignes")
+		G.research["consignes"] = true
+		fos[0].orders = {"arbaleterie": 0}
+		var j2 = v.find_job(fos[0])
+		order_ok = j2 == null or j2.to != ab
+		if j2 != null:
+			j2.from.res_out -= j2.n
+			j2.to.res_in -= j2.n
+		fos[0].orders = {}
+		fos[0].sent = {}
+		if not had:
+			G.research.erase("consignes")
+		fos[0].out = o0
+	for i in fg.size():
+		fg[i].inp = saved[i][0]
+		fg[i].mix = saved[i][1]
+	# fabrication : il faut les deux matières
+	ab.needs = false
+	ab.receive("ing", 3)
+	ab.update(30.0)
+	var wait_ok: bool = ab.out == 0
+	ab.receive("plank", 2)
+	ab.prod = 0.0
+	for i in 20:
+		ab.update(1.0)
+	var make_ok: bool = ab.out == 1 and ab.mix.ing == 2 and ab.mix.plank == 0 and ab.inp == 2
+	G.demolish(ab)
+	# promotion : un guerrier de niveau 5 achète l'arbalète, un de niveau 4 et un magicien non
+	var bq = G.find_b("boutique")
+	var promo_ok := false
+	if bq != null:
+		var et: Array = bq.etals.duplicate(true)
+		for e in bq.etals:
+			e.w = ""
+			e.n = 0
+			e.lock = ""
+		bq.shelve("arba", 2)
+		var hs := [Adventurer.new(5, 500, U.TOWN_C, "guerrier"), Adventurer.new(4, 500, U.TOWN_C, "guerrier"), Adventurer.new(6, 500, U.TOWN_C, "magicien")]
+		var w0: Array = hs[0].wants_at(bq)
+		promo_ok = w0.size() == 1 and w0[0].k == "p" and hs[1].wants_at(bq).all(func(it): return it.k != "p") and hs[2].wants_at(bq).all(func(it): return it.k != "p")
+		if not promo_ok:
+			print("[autotest] atelier hybride, détail promotion : rayon %d, offres %s / %s / %s" % [bq.units("arbalete"), w0, hs[1].wants_at(bq), hs[2].wants_at(bq)])
+		# la Boutique peut être sans vendeur à cet instant : on la tient ouverte le temps de l'achat
+		var nd: bool = bq.needs
+		bq.needs = false
+		hs[0].tb = bq
+		hs[0].finish_service()
+		bq.needs = nd
+		if hs[0].cls != "arbaletrier":
+			print("[autotest] atelier hybride, détail promotion : boutique ouverte %s, classe %s, bourse %d" % [bq.is_open(), hs[0].cls, hs[0].purse])
+		promo_ok = promo_ok and hs[0].cls == "arbaletrier" and hs[0].wep != null and hs[0].wep.id == "arbalete" and bq.units("arbalete") == 1 and G.promos.get("arbaletrier", 0) == 1
+		for a in hs:
+			a.g.queue_free()
+			G.advs.erase(a)
+		bq.etals = et
+		bq.draw_stock()
+	print("[autotest] atelier hybride : refusé à portée d'un seul fournisseur %s, place par matière %s, lingots livrés %s, consigne « jamais » %s, attend les deux matières %s, fabrique %s, promotion %s" % [
+		"ok" if half_ok else "non vérifié", "ok" if room_ok else "ERREUR", "ok" if link_ok else "ERREUR", "ok" if order_ok else "ERREUR", "ok" if wait_ok else "ERREUR", "ok" if make_ok else "ERREUR %s" % [ab.mix], "ok" if promo_ok else "ERREUR"])
+
 func _test_canal() -> void:
 	G.gold += 500
 	G.research["canaux"] = true
@@ -1035,7 +1273,21 @@ var acc_line := {}
 ## longueur maximale de file observée par type de bâtiment
 var line_seen := {}
 
+## récolte au gisement (Work.FIELD) : métier → [vu à l'ouvrage au bord du gisement, charge rapportée au tas]
+var field_seen := {}
+
 func _watch_lines() -> void:
+	for v in G.vills:
+		if v.w == null or not v.w.field or v.job == null:
+			continue
+		var fs: Array = field_seen.get(v.job.id, [false, false])
+		if v.w.mode == "post" and v.w._busy():
+			for d in U.DEPOSITS:
+				if d.k == D.DEPOSIT[v.job.id] and U.fdist(v.g.position, d.c) < d.r + 1.2:
+					fs[0] = true
+		if v.w.mode == "drop":
+			fs[1] = true
+		field_seen[v.job.id] = fs
 	for b in G.buildings:
 		if b.line.size():
 			line_seen[b.id] = maxi(line_seen.get(b.id, 0), b.line_count())
@@ -1053,16 +1305,19 @@ func _check_grass() -> void:
 			continue
 		if not a.is_v and a.off_ok:
 			continue
-		if a.is_v and (a.state == "work" or a.state == "exit"):
+		# les gardes de ronde sont contrôlés (routes et routes des employés), pas pendant une vague
+		if a.is_v and (a.state == "work" or a.state == "exit") and not (a.guard() and G.enemies.is_empty() and not a.off_road):
 			continue
+		# héros mené en prison ou qui en sort : il suit les routes des employés, comme un follet
+		var staffy: bool = a.is_v or a.state == "escort" or a.state == "released"
 		var near := false
 		for o in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
 			var k := Nav.idx_of(a.g.position + o)
-			if Nav.staff_walkable(k) if a.is_v else Nav.walkable(k):
+			if Nav.staff_walkable(k) if staffy else Nav.walkable(k):
 				near = true
 		# un héros ne met jamais le pied sur une route ou une entrée des employés
 		var hk := Nav.idx_of(a.g.position)
-		if not a.is_v and not Nav.walkable(hk) and (Nav.SG[hk] == 1 or Nav.ENT.has(hk)):
+		if not staffy and not Nav.walkable(hk) and (Nav.SG[hk] == 1 or Nav.ENT.has(hk)):
 			if staff_hits < 3:
 				print("[autotest] ERREUR : héros %s sur une route des employés en %s" % [a.name, a.g.position])
 			staff_hits += 1
@@ -1181,6 +1436,9 @@ func _autotest(real: float) -> void:
 		var lone := []
 		for ch in D.CHAINS:
 			var rs: Array = G.buildings.filter(func(x): return x.id == ch[1])
+			# ateliers à deux entrées : vérifiés à part (_test_hybrid)
+			if D.RECIPE.has(ch[1]) or D.LEGEND.has(ch[1]):
+				continue
 			if rs.is_empty() or rs.any(func(x): return Chaland.suppliers_of(x).is_empty()):
 				lone.append(ch[1])
 		var far_ok := true
@@ -1189,6 +1447,10 @@ func _autotest(real: float) -> void:
 				continue
 			for sx in range(-100, 101, 20):
 				var q := Vector3(sx, 0, 100)
+				# près d'un gisement récolté à la main, le gisement tient lieu de fournisseur
+				var hk: String = Chaland.hand_kind(ch[0])
+				if hk != "" and U.DEPOSITS.any(func(d): return d.k == hk and U.fdist(d.c, q) < d.r + D.REACH_HAND + 6.0):
+					continue
 				if not G.buildings.any(func(b): return b.id == ch[0] and Chaland.in_reach(b.pos, q)) and G.can_place(q, ch[1]):
 					far_ok = false
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
@@ -1196,6 +1458,9 @@ func _autotest(real: float) -> void:
 		_test_bridge()
 		_test_field()
 		_test_canal()
+		_test_hybrid()
+		_test_lot2()
+		_test_lot3()
 		var g0: int = G.gold
 		var b0: int = G.beer
 		var ok: bool = G.sell(G.find_b("comptoir"), "beer", 10, 3)
@@ -1222,7 +1487,7 @@ func _autotest(real: float) -> void:
 			if arg.begins_with("--tree="):
 				if OS.get_cmdline_user_args().has("--treestart"):
 					G.research = D.START_RESEARCH.duplicate()
-					for r in ["guerrier", "fonderie", "forgeron", "ferme", "comptoir", "poste"]:
+					for r in ["boutique", "guerrier", "ferme", "comptoir", "poste"]:
 						G.research[r] = true
 					G.unlocked = {"ranger": false, "guerrier": true, "magicien": false, "clerc": false}
 					G.tales = 43
@@ -1234,8 +1499,16 @@ func _autotest(real: float) -> void:
 					G.studies.heros.t = G.studies.heros.len * 0.35
 					G.studies.or.t = G.studies.or.len * 0.6
 					G.hud.render_build()
+				# --treetout : tout est acquis ; --treebas : page défilée jusqu'en bas (classes de niveau 2)
+				if OS.get_cmdline_user_args().has("--treetout"):
+					for r in D.RESEARCH:
+						G.research[r] = true
+					G.first_hero = true
 				G.hud.toggle_tree()
 				G.hud.set_branch(arg.substr(7))
+				if OS.get_cmdline_user_args().has("--treebas"):
+					G.hud.render_tree()
+					G.later(0.3, func(): G.hud.tree_boxes[arg.substr(7)].scroll_vertical = 100000)
 			if arg.begins_with("--finrecherche"):
 				# --finrecherche[=id] : bannière de fin d'une recherche (fripier par défaut)
 				var rid: String = arg.substr(15) if arg.length() > 15 else "fripier"
@@ -1256,6 +1529,8 @@ func _autotest(real: float) -> void:
 				G.set_focus(G.find_b(arg.substr(8)))
 			if arg == "--catalogue":
 				BLook.catalogue(Vector3.ZERO)
+			if arg.begins_with("--distinct="):
+				DistLook.planche(arg.substr(11))
 			if arg == "--portes":
 				Site.portes()
 			if arg.begins_with("--etages="):
@@ -1268,6 +1543,8 @@ func _autotest(real: float) -> void:
 				RuLook.planche(arg.substr(5))
 			if arg.begins_with("--boutique="):
 				BoutLook.planche(arg.substr(11))
+			if arg.begins_with("--activite="):
+				ActLook.planche(arg.substr(11))
 			# portraits des bâtiments et des monstres enregistrés en PNG (planches hors jeu)
 			if arg.begins_with("--portraits="):
 				var pdir: String = arg.substr(12)
@@ -1300,6 +1577,15 @@ func _autotest(real: float) -> void:
 				_stage_stroll(arg.get_slice("=", 1) if arg.contains("=") else "lac")
 			if arg == "--balai":
 				_stage_broom()
+			if arg.begins_with("--vignettes"):
+				# --vignettes[=id] : vignettes d'arrêt visibles malgré --nohud, caméra sur le premier bâtiment id
+				var vl := CanvasLayer.new()
+				get_tree().root.add_child(vl)
+				Lbl.layer.reparent(vl)
+				var vb = G.find_b(arg.get_slice("=", 1)) if arg.contains("=") else null
+				if vb != null:
+					shot_cam = Vector3(vb.pos.x, vb.pos.z, shot_cam.z)
+					cam_target = Vector3(shot_cam.x, 0, shot_cam.y)
 			if arg == "--focusadv" and G.advs.size():
 				G.set_focus(G.advs[0])
 			if arg == "--focusvil" and G.vills.size():
@@ -1337,6 +1623,12 @@ func _autotest(real: float) -> void:
 		if OS.get_cmdline_user_args().has("--bestiaire") and not has_meta("bestiaire"):
 			set_meta("bestiaire", true)
 			_bestiaire(cam_target)
+		if OS.get_cmdline_user_args().has("--foule"):
+			if not has_meta("foule"):
+				set_meta("foule", _foule(cam_target))
+			for h in get_meta("foule"):
+				Chars.walk_anim(h.c, test_t, false)
+				h.anim.step(real, test_t, false)
 		if Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("--gestes")):
 			if not has_meta("gestes"):
 				var pg := Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--gestes="))
@@ -1361,7 +1653,7 @@ func _autotest(real: float) -> void:
 			if arg == "--etals" and test_t > 14.5 and not has_meta("etals"):
 				# Boutique garnie : --etals (caméra centrée dessus ; --niveau ne s'applique pas)
 				set_meta("etals", true)
-				for r in ["boutique", "guerrier", "ranger", "fonderie", "forgeron", "arsenal", "scierie", "archerie", "magicien", "clerc", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]:
+				for r in ["boutique", "guerrier", "ranger", "arsenal", "magicien", "clerc"]:
 					G.do_research(r, true)
 				var bq := Building.new("boutique", 5, 9)
 				G.buildings.append(bq)
@@ -1423,11 +1715,11 @@ func _autotest(real: float) -> void:
 			G.spawn_adventurer(1)
 	if test_step == 1 and test_t > 20:
 		test_step = 2
-		G.recruit_guard()
 		var nv: int = G.vills.size()
-		var ng: int = G.guards.size()
+		var po = G.find_b("poste")
+		var ng: int = po.guards().size() if po != null else 0
 		G.demolish(G.find_b("fripier"))
-		print("[autotest] démolition : l'employé part avec le bâtiment : %s ; garde engagé : %s" % ["ok" if G.vills.size() == nv - 1 else "ERREUR", "ok" if ng == 1 else "ERREUR"])
+		print("[autotest] démolition : l'employé part avec le bâtiment : %s ; gardes du poste : %d / %d, follets en tenue %s" % ["ok" if G.vills.size() == nv - 1 else "ERREUR", ng, D.GUARD_PER_LV, "ok" if ng == D.GUARD_PER_LV and po.guards().all(func(v): return v.guard() and v.look == "poste") else "ERREUR"])
 		G.announce_wave()
 	if test_step == 2 and test_t > 20 and not line_seen.has("personnel"):
 		# personnel à bout et héros ivres : bousculades, ardoises, pauses à la buvette, démission
@@ -1435,6 +1727,7 @@ func _autotest(real: float) -> void:
 		G.research["pause"] = true
 		G.research["couvre"] = true
 		G.research["prime"] = true
+		_test_prison()
 		G.gold += G.cost_of("buvette")
 		G.start_build("buvette")
 		_ghost_at(-8, 14)
@@ -1453,6 +1746,12 @@ func _autotest(real: float) -> void:
 		if staff.size():
 			staff[0].morale = 0.5
 		print("[autotest] personnel : buvette posée %s, %d héros éméchés, %d habitants à bout" % ["ok" if bv_ok else "ERREUR", G.advs.filter(func(a): return a.drunk()).size(), staff.size()])
+	if test_step == 2 and test_t > 46 and not line_seen.has("prison"):
+		line_seen["prison"] = 1
+		var pr = G.find_b("prison")
+		var held: int = pr.inmates.size() if pr != null else 0
+		var esc: int = G.advs.filter(func(a): return a.state == "escort").size()
+		print("[autotest] prison : arrestations %d, détenus %d, en route %d, gardes en ronde %d : %s" % [G.city.arrests, held, esc, G.guard_list(true).size(), "ok" if held + esc > 0 else "ERREUR"])
 	if test_step == 2 and test_t > 30 and not line_seen.has("fronde"):
 		line_seen["fronde"] = 1
 		G.start_fronde()
@@ -1504,14 +1803,26 @@ func _autotest(real: float) -> void:
 		print("[autotest] livraisons par l'entrée des employés : ", G.delivered, " ; bière en cave par taverne : ", G.buildings.filter(func(b): return b.id == "taverne").map(func(b): return b.beer_left()))
 		var stuck: Array = G.advs.filter(func(a): return a.state == "queue" and (a.tb == null or not a.tb.line.any(func(e): return e.ms.has(a))))
 		print("[autotest] files d'attente : longueurs max %s ; héros perdus hors file : %d" % [line_seen, stuck.size()])
+		var fok: bool = ["mine", "bucheron", "mandragore", "rucher"].all(func(id): return field_seen.get(id, [false, false]) == [true, true])
+		print("[autotest] récolte au gisement (au bord, rapporte au tas) : %s %s" % [field_seen, "ok" if fok else "ERREUR"])
 		print("[autotest] flâneries : %d au lac, %d dans les prés ; saynètes au grand air : %d à deux, %d en solo" % [G.outings.lac, G.outings.pre, G.outings.sayn, G.outings.solo])
 		print("[autotest] saletés : %d en ville, %d balayées, propreté %d %%, charme %d %%" % [G.city.dirt.size(), G.city.swept, G.city.cleanliness(), G.city.charm()])
 		print("[autotest] doléances (%d au total) : %s" % [G.city.gripes_total, G.city.top_gripes()])
 		var cy: City = G.city
 		print("[autotest] personnel : moral moyen %.0f (min %.0f), bousculades %d (chargements perdus %d), ardoises %d (%d or), démissions %d, pauses %d, arrestations %d, frondes %d, héros éméchés %d/%d ; moral, 5 dernières min : %s" % [cy.staff_morale(), G.vills.filter(func(v): return not v.magic).reduce(func(m, v): return minf(m, v.morale), 100.0), cy.bumps, cy.spilled, cy.tabs, cy.unpaid, cy.quits, cy.breaks, cy.arrests, cy.frondes, G.advs.filter(func(a): return a.drunk()).size(), G.advs.size(), cy.staff_sums().map(func(x): return "%s %+.0f" % [x[0], x[1]])])
 		print("[autotest] récits=%d (total %d) ; classes attirées : %s" % [G.tales, G.tales_total, G.unlocked])
+		# Activite : bâtiments producteurs en marche, et vignettes d'arrêt affichées
+		var act_on := []
+		var act_why := {}
+		for b in G.buildings:
+			if Activite.has(b.id) and not b.act.is_empty():
+				if b.act.on:
+					act_on.append(b.id)
+				elif b.act.lbl.show:
+					act_why[b.id] = b.act.why
+		print("[autotest] activité : en marche %s ; à l'arrêt avec vignette %s" % [act_on, act_why])
 		print("[autotest] guild_tried=" + str(G.advs.filter(func(a): return a.guild_tried).size()) + " solos=" + str(G.advs.filter(func(a): return a.party == null).size()) + " ; camp : %d séances, %d héros entraînés ; place des bagarres : %d combats ; guilde : %d inscrits, %d groupes formés ; groupes : %d ; drapeaux : %s" % [G.find_b("camp").fights if G.find_b("camp") != null else -1, G.advs.filter(func(a): return a.trained > 0).size(), G.find_b("arene").fights, G.find_b("guilde").queue.size(), G.find_b("guilde").formed, G.parties.size(), G.buildings.filter(func(b): return b.needs).map(func(b): return b.flag_state.substr(0, 1))])
-		print("[autotest] t=%.0f s  or=%d  gagné=%d  aventuriers=%d  habitants=%d  gardes=%d  ennemis=%d  vagues=%d  donjon rang %d  rep=%.1f" % [sim_t, G.gold, G.earned, G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), G.waves_won, G.cave.lvl, G.rep])
+		print("[autotest] t=%.0f s  or=%d  gagné=%d  aventuriers=%d  habitants=%d  gardes=%d  ennemis=%d  vagues=%d  donjon rang %d  rep=%.1f" % [sim_t, G.gold, G.earned, G.advs.size(), G.vills.size(), G.guard_list().size(), G.enemies.size(), G.waves_won, G.cave.lvl, G.rep])
 		print("[autotest] départs : %s ; recettes : %s ; droit d'entrée %d or" % [G.city.departures.keys().map(func(k): return "%s %d" % [k, G.city.departures[k].size()]), G.income, G.entry_fee])
 		get_tree().quit()
 
@@ -1847,6 +2158,27 @@ func _bestiaire(at: Vector3) -> void:
 		h.rotation.y = -0.5 + i * 2.6
 		G.world.add_child(h)
 
+## Capture de contrôle (« --foule ») : soixante héros mêlés, apprentis pour moitié, devant la caméra
+## (lisibilité des classes : --shot=img.png --nohud --foule --cam=60,60,60, de près --cam=60,60,14).
+func _foule(at: Vector3) -> Array:
+	var hs := []
+	var kinds := ["apprenti", "guerrier", "apprenti", "ranger", "apprenti", "magicien", "apprenti", "clerc"]
+	seed(7)
+	for i in 60:
+		var a := i * 2.4
+		var r := 0.9 * sqrt(i + 0.5)
+		var cl: String = kinds[i % 8]
+		var h := Adventurer.new(1, 10, at + Vector3(cos(a) * r, 0, sin(a) * r), cl, i == 13)
+		h.entered = true
+		h.g.rotation.y = randf() * TAU
+		if cl != "apprenti":
+			h.wep = {"id": {"guerrier": "epee", "ranger": "arc", "magicien": "baton", "clerc": "noueux"}[cl], "tier": 0}
+		h.rebuild_equip()
+		h.set_shame()
+		h.anim.force = "file"
+		hs.append(h)
+	return hs
+
 ## Capture de contrôle (« --gestes ») : un héros par pose de HAnim.NAMES, alignés face à la caméra
 ## (avec « --alt » : le nom de la pose dans la bulle) ; « --gestes=n » : page n, 8 poses de près
 ## (caméra conseillée : --cam=60,60,6).
@@ -1869,7 +2201,7 @@ func _gestes(at: Vector3, page: int = -1) -> Array:
 		h.g.rotation.y = PI / 4
 		if e[2] != "":
 			h.wep = {"id": e[2], "tier": 0}
-		if e[0] in ["garde", "attend"]:
+		if e[0] in ["garde", "attend"] and not D.WEAPONS.get(e[2], {}).get("two", 0):
 			h.shield = "bois"
 		h.naked = e[0] == "honte"
 		h.injured = e[0] == "blesse"
@@ -1890,6 +2222,8 @@ var perf_n := 0
 var perf_acc := {}
 var perf_frames: Array = []
 var perf_last := 0
+var perf_heroes := 0
+var perf_warm := PERF_WARM
 
 func _perf_frame(real: float) -> void:
 	var vp := get_viewport().get_viewport_rid()
@@ -1909,12 +2243,24 @@ func _perf_frame(real: float) -> void:
 			G.unlocked[c] = true
 		for i in 8:
 			G.spawn_adventurer(3)
-		G.recruit_guard()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--perfheros="):
+				perf_heroes = int(a.substr(12))
+			if a.begins_with("--perfwarm="):
+				perf_warm = int(a.substr(11))
 		cam_target = Vector3(-5, 0, 2)
-	if perf_n == PERF_WARM - 150:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--perfcam="):
+				var pc := a.substr(10).split_floats(",")
+				cam_target = Vector3(pc[0], 0, pc[1])
+				zoom = pc[2]
+	if perf_n == perf_warm - 150 and perf_heroes == 0:
 		G.announce_wave()
+	# « --perfheros=N » : la ville est tenue à N héros (arrivées étalées), sans vague
+	if perf_heroes > 0 and perf_n % 2 == 0 and G.advs.size() < perf_heroes:
+		G.spawn_adventurer(randi() % 4)
 	perf_n += 1
-	var rec := perf_n > PERF_WARM
+	var rec := perf_n > perf_warm
 	var now := Time.get_ticks_usec()
 	if rec:
 		perf_frames.append(now - perf_last)
@@ -1926,6 +2272,9 @@ func _perf_frame(real: float) -> void:
 			perf_acc[k] = perf_acc.get(k, 0.0) + n - t0
 		return n
 	sim_t += real
+	G.prof_on = true
+	if not rec:
+		G.PROF.clear()
 	G.update(real, sim_t)
 	t = lap.call("update", t)
 	G.step_anims(real)
@@ -1939,6 +2288,8 @@ func _perf_frame(real: float) -> void:
 		G.hud.render_hud()
 	t = lap.call("render_hud", t)
 	_place_cam()
+	Lbl.far = zoom >= BADGE_ZOOM
+	G.far_view = zoom >= STATUE_ZOOM
 	Lbl.update_all(cam)
 	t = lap.call("labels", t)
 	if rec:
@@ -1949,7 +2300,7 @@ func _perf_frame(real: float) -> void:
 			"primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)}
 		for k in mon:
 			perf_acc[k] = perf_acc.get(k, 0.0) + mon[k]
-	if perf_n < PERF_WARM + PERF_FRAMES:
+	if perf_n < perf_warm + PERF_FRAMES:
 		return
 	perf_frames.sort()
 	var sum := 0
@@ -1958,7 +2309,9 @@ func _perf_frame(real: float) -> void:
 	print("[perf] image : moyenne %.2f ms, médiane %.2f, 99e centile %.2f, max %.2f" % [sum / 1000.0 / perf_frames.size(), perf_frames[perf_frames.size() / 2] / 1000.0, perf_frames[int(perf_frames.size() * 0.99)] / 1000.0, perf_frames[-1] / 1000.0])
 	for k in perf_acc:
 		print("[perf] %-12s %10.1f" % [k, perf_acc[k] / PERF_FRAMES])
-	print("[perf] bâtiments %d, aventuriers %d, habitants %d, gardes %d, ennemis %d, étiquettes %d, nœuds %d, or %d" % [G.buildings.size(), G.advs.size(), G.vills.size(), G.guards.size(), G.enemies.size(), Lbl.all.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), G.gold])
+	for k in G.PROF:
+		print("[perf]   %-10s %10.1f" % [k, float(G.PROF[k]) / PERF_FRAMES])
+	print("[perf] bâtiments %d, aventuriers %d, habitants %d, gardes %d, ennemis %d, étiquettes %d, nœuds %d, or %d" % [G.buildings.size(), G.advs.size(), G.vills.size(), G.guard_list().size(), G.enemies.size(), Lbl.all.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), G.gold])
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--perfshot="):
 			get_viewport().get_texture().get_image().save_png(a.substr(11))

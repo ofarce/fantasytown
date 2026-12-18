@@ -61,7 +61,7 @@ static func _lake_point(l: Dictionary, margin: float) -> Vector3:
 static func _threat(p: Vector3, r: float):
 	var best = null
 	var bd := r * r
-	for list in [G.advs, G.vills, G.guards]:
+	for list in [G.advs, G.vills]:
 		for e in list:
 			if e == null or e.g == null or not is_instance_valid(e.g):
 				continue

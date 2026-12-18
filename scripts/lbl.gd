@@ -5,10 +5,13 @@ extends RefCounted
 
 static var all: Array = []
 static var layer: Control
+static var _frame := 0
 
 var anchor: Node3D
 var ctrl: Control
 var show := true
+## affichée à la dernière image (update_all)
+var on := false
 var label: Label
 var fill: ColorRect
 var kind := ""
@@ -88,6 +91,73 @@ static func tag(parent: Node3D, y: float, text: String) -> Lbl:
 	l.label = lb
 	return l
 
+## Pastille de classe au-dessus d'un héros : disque à la couleur de la classe (D.CLASS_COL), emblème à l'encre.
+## Affichée en vue éloignée seulement (`far`, réglé par la caméra) ou touche Alt enfoncée.
+static var far := false
+
+class Badge extends Control:
+	var cls := ""
+	func _init(c: String) -> void:
+		cls = c
+		custom_minimum_size = Vector2(22, 22)
+		size = custom_minimum_size
+	func _draw() -> void:
+		var o := Vector2(11, 11)
+		var ink := Registre.ENCRE
+		draw_circle(o, 11, ink)
+		draw_circle(o, 9, U.col(D.CLASS_COL.get(cls, 0xffffff)))
+		match cls:
+			"guerrier":
+				# épée
+				draw_line(o + Vector2(-5, 5), o + Vector2(5, -5), ink, 2.4, true)
+				draw_line(o + Vector2(-5, 0), o + Vector2(0, 5), ink, 2.4, true)
+			"ranger":
+				# arc bandé et sa flèche
+				draw_arc(o + Vector2(-3, 0), 6.5, -1.1, 1.1, 10, ink, 2.0, true)
+				draw_line(o + Vector2(-0.2, -5.8), o + Vector2(-0.2, 5.8), ink, 1.0, true)
+				draw_line(o + Vector2(-5, 0), o + Vector2(6, 0), ink, 1.6, true)
+			"magicien":
+				# étoile
+				var pts := PackedVector2Array()
+				for i in 10:
+					var a := -PI / 2 + i * PI / 5
+					pts.append(o + Vector2(cos(a), sin(a)) * (7.0 if i % 2 == 0 else 3.0))
+				draw_colored_polygon(pts, Color("#fff6e0"))
+			"clerc":
+				# cierge allumé
+				draw_rect(Rect2(o + Vector2(-1.8, -1.5), Vector2(3.6, 7.5)), ink)
+				draw_circle(o + Vector2(0, -4.2), 2.2, Color("#e89a1e"))
+			"paladin":
+				# croix
+				draw_line(o + Vector2(0, -6), o + Vector2(0, 6), ink, 2.6)
+				draw_line(o + Vector2(-4.5, -1.5), o + Vector2(4.5, -1.5), ink, 2.6)
+			"arbaletrier":
+				# arbalète
+				draw_line(o + Vector2(0, -5), o + Vector2(0, 6), Color("#fff6e0"), 2.4)
+				draw_arc(o + Vector2(0, 3), 7.0, -PI * 0.82, -PI * 0.18, 10, Color("#fff6e0"), 2.0, true)
+			"lamesort":
+				# losange runique
+				draw_colored_polygon(PackedVector2Array([o + Vector2(0, -6.5), o + Vector2(4.5, 0), o + Vector2(0, 6.5), o + Vector2(-4.5, 0)]), Color("#fff6e0"))
+				draw_line(o + Vector2(0, -3), o + Vector2(0, 3), ink, 1.6)
+			"druide":
+				# feuille
+				draw_colored_polygon(PackedVector2Array([o + Vector2(0, -6.5), o + Vector2(4, -1), o + Vector2(0, 6), o + Vector2(-4, -1)]), Color("#e8f6c0"))
+				draw_line(o + Vector2(0, -5), o + Vector2(0, 6), ink, 1.2)
+			"traqueur":
+				# pieu
+				draw_line(o + Vector2(0, -3), o + Vector2(0, 6), Color("#fff6e0"), 2.8)
+				draw_colored_polygon(PackedVector2Array([o + Vector2(-2.4, -3), o + Vector2(2.4, -3), o + Vector2(0, -7)]), Color("#fff6e0"))
+				draw_line(o + Vector2(-3.5, 1), o + Vector2(3.5, 1), Color("#fff6e0"), 1.6)
+			"necro":
+				# crâne
+				draw_circle(o + Vector2(0, -1), 5.0, Color("#fff6e0"))
+				draw_rect(Rect2(o + Vector2(-2.5, 2.5), Vector2(5, 3)), Color("#fff6e0"))
+				draw_circle(o + Vector2(-1.9, -1.2), 1.3, ink)
+				draw_circle(o + Vector2(1.9, -1.2), 1.3, ink)
+
+static func badge(parent: Node3D, y: float, cls: String) -> Lbl:
+	return _attach(parent, y, Badge.new(cls), "badge")
+
 func set_text(t: String) -> void:
 	label.text = t
 	ctrl.reset_size()
@@ -154,7 +224,7 @@ func set_rows(rows: Array) -> void:
 		p.add_theme_stylebox_override("panel", _sb(Color(c[0]), Color(c[1]), 2, 4, Vector2(7, 0)))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 5)
-		if r.size() > 2 and r[2] != "":
+		if r.size() > 2 and RES_COL.has(r[2]):
 			var sw := ColorRect.new()
 			sw.color = Color(RES_COL[r[2]])
 			sw.custom_minimum_size = Vector2(10, 10)
@@ -201,8 +271,14 @@ static func update_all(cam: Camera3D) -> void:
 	# les étiquettes des bâtiments ne s'affichent que touche Alt enfoncée
 	var stock_on := Input.is_key_pressed(KEY_ALT)
 	var i := all.size() - 1
+	_frame += 1
 	while i >= 0:
 		var l: Lbl = all[i]
+		# étiquette masquée (le cas courant) : rien à calculer ; son ancre n'est vérifiée qu'une image sur huit
+		# de même pour celles que le mode d'affichage écarte (Alt relâché, pastilles en vue rapprochée)
+		if not l.on and (i + _frame) & 7 != 0 and (not l.show or (not stock_on and (l.kind == "stock" or l.alt_only or (l.kind == "badge" and not far)))):
+			i -= 1
+			continue
 		if not is_instance_valid(l.anchor) or not is_instance_valid(l.ctrl):
 			if is_instance_valid(l.ctrl):
 				l.ctrl.queue_free()
@@ -210,10 +286,11 @@ static func update_all(cam: Camera3D) -> void:
 			i -= 1
 			continue
 		# la plupart des étiquettes sont masquées : on ne calcule leur position que si elles s'affichent
-		var vis := l.show and (stock_on or (l.kind != "stock" and not l.alt_only)) and l.anchor.is_visible_in_tree()
+		var vis := l.show and (stock_on or (l.kind != "stock" and not l.alt_only and (far or l.kind != "badge"))) and l.anchor.is_visible_in_tree()
 		var p := l.anchor.global_position if vis else Vector3.ZERO
 		vis = vis and not cam.is_position_behind(p)
 		l.ctrl.visible = vis
+		l.on = vis
 		if vis:
 			var s := cam.unproject_position(p)
 			var sz := l.ctrl.size

@@ -51,10 +51,11 @@ var speed := 1
 var buildings: Array = []
 var advs: Array = []
 var enemies: Array = []
-var guards: Array = []
 var vills: Array = []
 var parties: Array = []
 var unlocked := {}
+## promotions vers chaque classe de niveau 2 (compteur)
+var promos := {}
 var selected: Array = []
 var focus = null
 var build_mode := ""
@@ -77,6 +78,13 @@ var tales_total := 0
 ## récits peu communs : exploits du donjon racontés à la taverne par les héros de classe 1
 var rare := 0
 var rare_total := 0
+## récits épiques : exploits des classes de niveau 2, racontés à la taverne (3e monnaie de l'arbre)
+var epic := 0
+var epic_total := 0
+## matériaux du donjon (D.MATERIALS) : stock commun ; objets de légende achetés, par classe
+var mats := {}
+var legends := {}
+var legend_seen := {}
 ## réputation par classe (0 à 100) : pèse sur la classe des héros qui arrivent
 var crep := {}
 ## récolte à la main en cours : {k : sorte de gisement, p : point cliqué, t : avancement en secondes} (vide sinon)
@@ -122,10 +130,11 @@ func reset() -> void:
 	dry_t = 0.0; arena_t = 0.0; fronde = {}
 	gold = D.START_GOLD; entry_fee = D.ENTRY_FEE; rep = 20.0; threat = 0.0; calm = 0.0; earned = 0; income = {}; outgo = {}; flows = {"or": [], "food": [], "beer": []}; wave = 0; waves_won = 0
 	countdown = -1.0; over = false; started = false; speed = 1
-	buildings = []; advs = []; enemies = []; guards = []; vills = []; parties = []
-	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false}
+	buildings = []; advs = []; enemies = []; vills = []; parties = []
+	unlocked = {"ranger": false, "guerrier": false, "magicien": false, "clerc": false, "arbaletrier": false, "paladin": false, "lamesort": false, "druide": false, "traqueur": false, "necro": false}
+	promos = {}
 	selected = []; focus = null; build_mode = ""; spawn_t = 3.0
-	shop_warned = {}; research = D.START_RESEARCH.duplicate(); studies = {}; paused = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; harvest = {}; harvested = {}
+	shop_warned = {}; research = D.START_RESEARCH.duplicate(); studies = {}; paused = {}; tales = D.START_TALES; tales_total = 0; rare = 0; rare_total = 0; epic = 0; epic_total = 0; mats = {}; legends = {}; legend_seen = {}; harvest = {}; harvested = {}
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	if hud: hud.beer_seen = -1
@@ -301,8 +310,41 @@ func nearest_enemy(p: Vector3, r: float):
 			best = e
 	return best
 
+## Gardes : les feux follets du poste de garde (vivants, pas en partance). `active` : ni assommés ni en pause.
+func guard_list(active := false) -> Array:
+	return vills.filter(func(v): return v.guard() and (not active or v.on_duty()))
+
+## Vague : ennemi visé par toute la garde (le même tant qu'il tient debout ; sinon le plus proche du groupe),
+## et distance moyenne des gardes à lui (`guard_gap`, pour avancer en rang). Calculé une fois par image.
+var guard_gap := 0.0
+var _gt = null
+var _gt_f := -1
+
+func guard_target():
+	var f := Engine.get_process_frames()
+	if f == _gt_f:
+		return _gt
+	_gt_f = f
+	var gs := guard_list(true)
+	if gs.is_empty() or enemies.is_empty():
+		_gt = null
+		return null
+	var c := Vector3.ZERO
+	for v in gs:
+		c += v.g.position
+	c /= gs.size()
+	if _gt == null or not enemies.has(_gt) or _gt.hp <= 0:
+		_gt = nearest_enemy(c, 1e9)
+	if _gt == null:
+		return null
+	guard_gap = 0.0
+	for v in gs:
+		guard_gap += U.fdist(v.g.position, _gt.g.position)
+	guard_gap /= gs.size()
+	return _gt
+
 func defenders() -> Array:
-	var out := guards.filter(func(g): return g.active())
+	var out := guard_list(true)
 	for m in cave.all():
 		if m.alive:
 			out.append(m)
@@ -414,6 +456,17 @@ func add_rare(p: Vector3, who: String = "") -> void:
 	if rare_total == 1:
 		message("Premier récit peu commun : %s raconte son exploit au donjon ! Ces récits débloquent la mine, le bûcheron, le donjon et la suite de l'arbre (T)." % (who if who != "" else "un héros"), 8)
 
+## Un héros de classe 2 rentre vainqueur : son exploit devient, à la taverne, un récit épique.
+func add_epic(p: Vector3, who: String = "") -> void:
+	epic += 1
+	epic_total += 1
+	Lbl.float_text(p + Vector3(0, 3.6, 0), "+1 récit épique", "lvl")
+	Fx.sfx("research", p)
+	Fx.burst(p + Vector3(0, 2.4, 0), 0xffd24a, 0.8)
+	if hud: hud.bump_tales()
+	if epic_total == 1:
+		message("Premier récit épique : %s raconte un exploit digne des chansons ! Ces récits ouvrent les classes avancées et l'entrepôt spécialisé (T)." % (who if who != "" else "un héros"), 8)
+
 ## Premier héros d'une nouvelle classe : annoncé dès son départ, fêté à son entrée en ville (herald_entry).
 func class_herald(a) -> void:
 	a.set_meta("herald", true)
@@ -521,6 +574,10 @@ func has_research(id: String) -> bool:
 func haul_fast() -> float:
 	return 1.0 + D.HAUL_FAST * research_rank("vitesse")
 
+## Débit des rus (recherche « Courant des rus ») : vitesse du courant et cadence de versement.
+func canal_fast() -> float:
+	return 1.0 + D.CANAL_FAST * research_rank("debit_ru")
+
 ## Rang d'une recherche répétable (0 : jamais faite).
 func research_rank(id: String) -> int:
 	var v = research.get(id, 0)
@@ -541,6 +598,9 @@ func research_cost(id: String) -> int:
 func research_rare(id: String) -> int:
 	return _rank_k(id, D.RESEARCH[id].get("rare", 0))
 
+func research_epic(id: String) -> int:
+	return _rank_k(id, D.RESEARCH[id].get("epic", 0))
+
 func _rank_k(id: String, n: int) -> int:
 	if not D.RESEARCH[id].get("repeat", false):
 		return n
@@ -549,12 +609,14 @@ func _rank_k(id: String, n: int) -> int:
 	return n * (1 << mini(research_rank(id), 30))
 
 ## Prix lisible : « 15 récits + 2 peu communs ».
-func price_text(o: int, r: int) -> String:
+func price_text(o: int, r: int, e: int = 0) -> String:
 	var t: Array = []
 	if o > 0:
 		t.append("%d récit%s" % [o, "s" if o > 1 else ""])
 	if r > 0:
 		t.append("%d peu commun%s" % [r, "s" if r > 1 else ""])
+	if e > 0:
+		t.append("%d épique%s" % [e, "s" if e > 1 else ""])
 	return " + ".join(t) if t.size() else "gratuit"
 
 ## Pourquoi la recherche est bloquée (vide si ses conditions sont remplies, prix mis à part).
@@ -573,7 +635,7 @@ func research_lock(id: String) -> String:
 	return ""
 
 func research_afford(id: String) -> bool:
-	return tales >= research_cost(id) and rare >= research_rare(id)
+	return tales >= research_cost(id) and rare >= research_rare(id) and epic >= research_epic(id)
 
 func can_research(id: String) -> bool:
 	return not research_done(id) and research_lock(id) == "" and (paused.has(id) or research_afford(id))
@@ -614,27 +676,32 @@ func do_research(id: String, instant := false) -> bool:
 		return true
 	var cost := research_cost(id)
 	var rc := research_rare(id)
+	var ec := research_epic(id)
 	if paused.has(id):
 		# terminée d'office (tests) : rien à repayer
 		cost = 0
 		rc = 0
+		ec = 0
 		paused.erase(id)
-	if tales < cost or rare < rc:
+	if tales < cost or rare < rc or epic < ec:
 		var miss: Array = []
 		if tales < cost:
 			miss.append("%d récit%s ordinaire%s (racontés en terrasse)" % [cost - tales, "s" if cost - tales > 1 else "", "s" if cost - tales > 1 else ""])
 		if rare < rc:
 			miss.append("%d récit%s peu commun%s (exploits du donjon des guerriers et rangers)" % [rc - rare, "s" if rc - rare > 1 else "", "s" if rc - rare > 1 else ""])
+		if epic < ec:
+			miss.append("%d récit%s épique%s (exploits du donjon des classes de niveau 2)" % [ec - epic, "s" if ec - epic > 1 else "", "s" if ec - epic > 1 else ""])
 		message("Il manque " + " et ".join(miss) + ".")
 		return false
 	tales -= cost
 	rare -= rc
+	epic -= ec
 	if hud: hud.bump_tales()
 	if not instant:
 		var slot := study_slot(id)
 		var cur := studying(slot)
 		pause_study(slot)
-		var dur: float = cost * D.RESEARCH_SEC + rc * D.RESEARCH_RARE_SEC
+		var dur: float = cost * D.RESEARCH_SEC + (rc + 2 * ec) * D.RESEARCH_RARE_SEC
 		studies[slot] = {"id": id, "t": 0.0, "len": maxf(dur, D.RESEARCH_MIN)}
 		message("Recherche lancée : %s. %s" % [R.n, ("« %s » est mise en pause : reprenez-la quand vous voulez." % D.RESEARCH[cur].n) if cur != "" else ("Les récits circulent…" if slot == "heros" else "Les artisans s'y mettent…")], 5)
 		if hud:
@@ -683,6 +750,8 @@ func finish_research(id: String, announce := false) -> void:
 	var names: Array = R.ids.filter(func(b): return D.B.has(b)).map(func(b): return D.B[b].name)
 	if id == "vitesse":
 		message("Transporteurs rapides (rang %d/%d) : +%d %% de vitesse." % [research_rank(id), R.max, roundi(haul_fast() * 100 - 100)], 6)
+	elif id == "debit_ru":
+		message("Courant des rus (rang %d/%d) : +%d %% de débit." % [research_rank(id), R.max, roundi(canal_fast() * 100 - 100)], 6)
 	elif id == "etages":
 		message("Étages (rang %d/%d) : les bâtiments peuvent monter jusqu'au niveau %d." % [research_rank(id), R.max, research_rank(id) + 1], 6)
 	elif id == "agrandir":
@@ -725,7 +794,12 @@ func research_lines(id: String, names: Array) -> Array:
 	if R.has("item"):
 		var w: Dictionary = D.WEAPONS[R.wep]
 		lines.append(["Objet fabriqué", "%s, vendu %d or" % [R.item, w.p]])
-		lines.append(["Le premier fabriqué attire", "les %ss" % R.n.to_lower()])
+		if D.CLASS2.has(id):
+			var rec: Dictionary = D.RECIPE[D.CLASS2[id].shop]
+			lines.append(["Recette", " + ".join(rec.keys().map(func(k): return "%d %s" % [rec[k], D.KIND[k][1 if rec[k] > 1 else 0]]))])
+			lines.append(["Promotion", "%s de niveau %d qui l'achètent" % [" et ".join(D.CLASS2[id].from.map(func(x): return D.CLASSES[x].n.to_lower() + "s")).capitalize(), D.PROMO_LV]])
+		else:
+			lines.append(["Le premier fabriqué attire", "les %ss" % R.n.to_lower()])
 	if R.has("harvest"):
 		lines.append(["En attendant la récolte automatique", "clic maintenu sur %s" % D.DEPOSIT_N[R.harvest]])
 	# une classe ouvre les recherches de sa chaîne dans la branche Ville
@@ -743,6 +817,8 @@ func research_lines(id: String, names: Array) -> Array:
 			lines.append(["Places par accès", "×%d" % (1 << research_rank(id))])
 		"vitesse":
 			lines.append(["Vitesse des transporteurs", "+%d %% (rang %d sur %d)" % [roundi(haul_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
+		"debit_ru":
+			lines.append(["Débit des rus", "+%d %% (rang %d sur %d)" % [roundi(canal_fast() * 100 - 100), research_rank(id), D.RESEARCH[id].max]])
 		"ponts":
 			lines.append(["Outil Pont", "%d or, sur une route droite" % D.BRIDGE_COST])
 			lines.append(["Dessous", "les follets passent sans croiser les héros"])
@@ -761,10 +837,13 @@ func _n_of(n: int, w: String) -> String:
 ## Promesse chiffrée d'un bâtiment : ce qu'il produit, ou ce qu'il rapporte.
 func building_promise(b: String) -> Array:
 	if not D.B.has(b):
-		return ["Gardes", "%d or l'engagement, %d par poste" % [D.GUARD_COST, 4]] if b == "garde" else []
+		return []
 	var nm: String = D.B[b].name
 	if D.GATHER.has(b):
 		return [nm, "%s toutes les %d s" % [D.GATHER[b][1], D.GATHER[b][0]]]
+	if D.RECIPE.has(b):
+		var rec: Dictionary = D.RECIPE[b]
+		return [nm, "%s → %s en %d s" % [" + ".join(rec.keys().map(func(k): return "%d %s" % [rec[k], D.KIND[k][1 if rec[k] > 1 else 0]])), String(D.TRANSFORM[b][3]).trim_prefix("+"), D.TRANSFORM[b][2]]]
 	if D.TRANSFORM.has(b):
 		var t: Array = D.TRANSFORM[b]
 		var i: String = Building.STOCK_NAMES.inp.get(b, "?").to_lower().trim_suffix("s")
@@ -791,9 +870,10 @@ func bld_known(id: String) -> bool:
 	return r == "" or research.has(r)
 
 ## Armes que la ville sait (ou saura) fabriquer ; sans « Arsenal varié », la forge se limite à l'épée.
+## Sans atelier précisé, pas les objets des classes de niveau 2 (on ne les choisit pas en arrivant).
 func weapons_known(shop: String = "") -> Array:
 	return D.WEAPONS.keys().filter(func(w):
-		return (shop == "" or D.WEAPONS[w].shop == shop) and (w == "epee" or D.WEAPONS[w].shop != "forgeron" or research.has("arsenal")))
+		return (D.WEAPONS[w].shop == shop if shop != "" else not D.WEAPONS[w].has("cls2") and not D.WEAPONS[w].has("legend")) and (w == "epee" or D.WEAPONS[w].shop != "forgeron" or research.has("arsenal")))
 
 func add_tale(p: Vector3) -> void:
 	tales += 1
@@ -812,15 +892,48 @@ func hero_entered(a) -> void:
 	message("%s est votre premier héros ! Les chaînes Guerrier et Ranger sont accessibles dans l'arbre (T) ; le Magicien et le Prêtre viendront avec les récits peu communs." % a.name, 7)
 	if hud: hud.render_tree()
 
-## Un atelier vient de fabriquer un objet : le tout premier attire la classe de héros.
+## Un atelier vient de fabriquer un objet : le tout premier attire la classe de héros
+## (classe de niveau 2 : il ouvre la promotion, sans arrivée directe).
 func item_crafted(cls: String, p = null) -> void:
 	class_rep(cls, D.CREP_CRAFT, p)
+	if D.CLASS2.has(cls):
+		if not unlocked.get(cls, false):
+			unlocked[cls] = true
+			var C: Dictionary = D.CLASSES[cls]
+			var K: Dictionary = D.CLASS2[cls]
+			var from: String = " et ".join(K.from.map(func(x): return D.CLASSES[x].n.to_lower() + "s"))
+			var lines := [[C.why[0], C.why[1]], ["Promotion", "%s de niveau %d qui l'achètent" % [from.capitalize(), D.PROMO_LV]],
+				["Bonus de classe", C.bonus], ["Prix", "%d or pièce, à la Boutique" % D.WEAPONS[K.wep].p]]
+			if hud: hud.reward("Promotion possible : %s !" % C.n, lines, 7.0, cls)
+			Fx.sfx("fanfare")
+			message("%s en rayon : les %s aguerris (niveau %d) vont vouloir devenir %ss." % [D.WEAPONS[K.wep].n, from, D.PROMO_LV, C.n.to_lower()], 6)
+		return
 	if not unlocked[cls]:
 		unlock_class(cls)
 		if taverne() != null:
 			later(4.0, func():
 				spawn_adventurer(1, cls)
 				class_herald(advs[advs.size() - 1]))
+
+## Un héros vient d'être promu (classe de niveau 2) : la ville l'acclame, la caméra suit le tout premier.
+func promoted(a, old: String) -> void:
+	promos[a.cls] = promos.get(a.cls, 0) + 1
+	var nm: String = D.CLASSES[a.cls].n.to_lower()
+	a.say(U.pick({"paladin": ["Par la lumière… et par la masse !", "Je cogne, mais avec bénédiction.", "Le ciel est de mon côté. Et le métal aussi."],
+		"arbaletrier": ["Fini le corps à corps : place au carreau !", "Je vise, je tire, je recharge. Je recharge encore.", "Ça, c'est une arme !"],
+		"lamesort": ["L'épée dans une main, le grimoire dans l'autre. Et le bouclier ? Bonne question.", "Ma lame lit dans les pensées. Surtout les mauvaises.", "Tranchant ET érudit !"],
+		"druide": ["Les ronces m'obéissent. Enfin, la plupart.", "Je sens la sève qui monte. Ou c'est la bière.", "Que les racines soient avec vous !"],
+		"traqueur": ["Les morts n'ont qu'à bien se tenir. Debout, si possible.", "Un pieu, une prière, un problème de moins.", "La chasse est ouverte !"],
+		"necro": ["Les âmes, c'est comme les chopes : on les collectionne.", "Ma lanterne brille. Ce n'est pas bon signe pour vous.", "Je parle aux morts. Ils sont plus polis que vous."]}.get(a.cls, ["Me voilà promu !"])), 4, "win")
+	Lbl.float_text(a.g.position + Vector3(0, 3.0, 0), "Promu %s !" % nm, "lvl")
+	for i in 12:
+		Fx.spark(a.g.position + Vector3(U.rnd(-0.6, 0.6), U.rnd(0.4, 2.0), U.rnd(-0.6, 0.6)), true)
+	Fx.sfx("fanfare" if promos[a.cls] == 1 else "research", a.g.position)
+	if promos[a.cls] == 1:
+		message("%s, ancien %s, devient le premier %s de la ville !" % [a.name, D.CLASSES[old].n.to_lower(), nm], 6)
+		_cheer(a.g.position, 22.0, 3)
+	elif seen(a.g.position):
+		message("%s devient %s." % [a.name, nm], 3)
 
 ## Aucun plafond d'aventuriers : seuls le rythme des arrivées (réputation) et les départs régulent la foule.
 func spawn_adventurer(force_n: int = 0, force_cls: String = "") -> void:
@@ -854,6 +967,7 @@ func spawn_adventurer(force_n: int = 0, force_cls: String = "") -> void:
 			message("Un Héros de Renom arrive : %s (niveau %d, bourse bien garnie) !" % [a.name, lvl], 6)
 			Fx.sfx("fanfare")
 		advs.append(a)
+		adv_set[a] = true
 		city.arrivals += 1
 		ms.append(a)
 	if n > 1:
@@ -876,6 +990,7 @@ func remove_adv(a) -> void:
 	rep = clampf(rep + (a.sat - 50) / 15.0, 0, 100)
 	city.left(a.left_why if a.left_why != "" else ("mecontent" if a.sat < 30 else "comble"))
 	advs.erase(a)
+	adv_set.erase(a)
 	a.g.queue_free()
 	if focus == a:
 		set_focus(null)
@@ -911,8 +1026,8 @@ func pick_access(ms: Array, can_line: bool = true, fuzz: float = 0.3) -> Diction
 		s += 0.0 if ch.empty else 1.0 - absf(ch.chance - 0.65) * 1.5
 		# un vétéran s'ennuie en haut, un débutant ne descend pas tout en bas
 		s -= 0.1 * maxf(0, lv - K.base - 2) + 0.2 * maxf(0, K.base - lv - 2)
-		if K.has("cls"):
-			s += 0.4 * ms.filter(func(m): return m.cls == K.cls).size() / n
+		if K.has("cls") or K.has("cls2"):
+			s += 0.4 * ms.filter(func(m): return D.floor_fav(K, m.cls)).size() / n
 		s -= U.fdist(ms[0].g.position, o.b.door() if o.b != null else cave.entrance) / 300.0
 		s += randf() * fuzz
 		if s > bs:
@@ -1025,6 +1140,7 @@ func access_result(b, ms: Array, r: Dictionary) -> Dictionary:
 	r = r.duplicate()
 	r.xp = D.acc(b.id, "xp", 0.0)
 	if r.win:
+		_drop_mat(b)
 		r.loot = ceili(r.loot * D.acc(b.id, "loot", 1.0))
 		if D.acc(b.id, "bell", 0) > 0:
 			Lbl.float_text(b.pos + Vector3(0, 4.0, 0.6), "Dong !")
@@ -1037,6 +1153,43 @@ func access_result(b, ms: Array, r: Dictionary) -> Dictionary:
 			if tb != null:
 				r.to = tb.door()
 	return r
+
+## Victoire par un accès : parfois, son matériau remonte avec les héros (casse-cou : deux fois plus souvent).
+func _drop_mat(b) -> void:
+	for m in D.MATERIALS:
+		if D.MATERIALS[m].from == b.id and randf() < D.MAT_DROP * (2.0 if D.acc(b.id, "kind", "") == "cas" else 1.0):
+			add_mat(m, b.pos)
+
+func add_mat(m: String, p = null) -> void:
+	mats[m] = mats.get(m, 0) + 1
+	if p != null:
+		Lbl.float_text(p + Vector3(0, 4.0, 0), "+1 %s" % D.MATERIALS[m].n.to_lower(), "lvl")
+		Fx.burst(p + Vector3(0, 2.5, 0), D.MATERIALS[m].col, 0.7)
+	if mats[m] == 1 and not legend_seen.has(m):
+		legend_seen[m] = true
+		message("Les héros remontent du %s ! Ce matériau du donjon sert aux objets de légende (branche Ville)." % D.MATERIALS[m].n.to_lower(), 7)
+
+## Premier objet de légende en rayon : annonce.
+func legend_crafted(w: String) -> void:
+	if legend_seen.has(w):
+		return
+	legend_seen[w] = true
+	var W: Dictionary = D.WEAPONS[w]
+	var C: Dictionary = D.CLASSES[W.legend]
+	if hud: hud.reward("Objet de légende : %s !" % W.n, [["En rayon", "à la Boutique, %d or pièce" % W.p], ["Pour qui", "les %s de niveau %d" % [C.msg.trim_prefix("des "), D.LEGEND_LV]], ["Effet", "+%d de puissance" % W.pow]], 7.0, W.legend)
+	Fx.sfx("fanfare")
+
+## Un héros s'offre un objet de légende.
+func legend_bought(a) -> void:
+	legends[a.cls] = legends.get(a.cls, 0) + 1
+	a.say(U.pick(["Il me va comme un gant. Un gant de légende.", "On chantera mon nom. Et le prix, aussi.", "Enfin une arme à ma hauteur !"]), 4, "win")
+	Lbl.float_text(a.g.position + Vector3(0, 3.0, 0), "Objet de légende !", "lvl")
+	for i in 14:
+		Fx.spark(a.g.position + Vector3(U.rnd(-0.6, 0.6), U.rnd(0.4, 2.2), U.rnd(-0.6, 0.6)), i % 2 == 0)
+	if legends.values().reduce(func(x, y): return x + y, 0) == 1:
+		Fx.sfx("fanfare", a.g.position)
+		message("%s brandit le premier objet de légende de la ville !" % a.name, 6)
+	_cheer(a.g.position, 14.0, 3)
 
 ## Satisfaction offerte aux héros proches (cloche, plongeon).
 func _cheer(p: Vector3, rad: float, n: float) -> void:
@@ -1110,7 +1263,10 @@ func evict(v) -> void:
 	v.say(U.pick(["Plus de toit ? Je m'en vais.", "Dormir dehors ? Je suis un feu follet, pas un champignon !", "Adieu, la ville !"]), 4, "sad")
 	if b != null and buildings.has(b):
 		v.job = null
-		b.worker = null
+		if v.helper:
+			b.helpers.erase(v)
+		elif b.worker == v:
+			b.worker = null
 		b.draw_stock()
 		Lbl.float_text(b.pos + Vector3(0, 3.8, 0), "Sans toit !", "r")
 	message("%s n'a plus de maison et quitte la ville. Bâtissez une maison des follets à 10 cases au plus de son poste." % v.first, 5)
@@ -1196,20 +1352,64 @@ func quit_job(v) -> void:
 			v.post.haul_t = D.REHIRE
 		message("%s, transporteur, rend son tablier. Un remplaçant arrivera dans %d s." % [v.first, int(D.REHIRE)], 5)
 
-## Un habitant bousculé appelle la garde : le garde libre le plus proche (s'il y a un poste) ramasse l'ivrogne.
+## Un habitant bousculé appelle la garde : le garde libre le plus proche (à 40 au plus) ramasse l'ivrogne.
 func report_drunk(a, v) -> void:
-	if not a.arrestable() or find_b("poste") == null or guards.any(func(o): return o.catch == a):
+	var gs := guard_list(true)
+	if not a.arrestable() or gs.any(func(o): return o.catch == a or o.prisoner == a):
 		return
 	var best = null
 	var bd := 40.0
-	for gd in guards:
+	for gd in gs:
 		var l := U.fdist(gd.g.position, a.g.position)
-		if gd.active() and gd.order == null and gd.tg == null and gd.catch == null and l < bd:
+		if gd.free_guard() and l < bd:
 			bd = l
 			best = gd
 	if best != null:
 		best.catch = a
 		v.say(U.pick(["Garde ! Par ici, un ivrogne !", "Je vous le signale, celui-là !", "GAAARDE !"]), 2.5)
+
+## ----------------------------------------------------------- prison
+## Poste de garde dont le secteur (D.PATROL_R) couvre p (null : aucun).
+func post_near(p: Vector3):
+	var best = null
+	var bd := D.PATROL_R
+	for b in buildings:
+		var d := U.fdist(b.pos, p)
+		if b.id == "poste" and d <= bd:
+			bd = d
+			best = b
+	return best
+
+## La prison b tourne-t-elle ? Reliée, geôlier au travail, dans le secteur d'un poste de garde.
+func prison_ok(b) -> bool:
+	return b != null and buildings.has(b) and b.id == "prison" and b.is_open() and post_near(b.pos) != null
+
+## Prison ouverte la plus proche de p avec un cachot libre (null : aucune).
+func prison_for(p: Vector3):
+	var best = null
+	var bd := 1e9
+	for b in buildings:
+		if prison_ok(b) and b.inmates.size() + b.res_in < D.PRISON_CAP:
+			var d := U.fdist(b.pos, p)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+## Case de route des héros reliée la plus proche de p (p lui-même à défaut) : un prisonnier libéré y retrouve la rue.
+func nearest_road(p: Vector3) -> Vector3:
+	var best := p
+	var bd := 1e9
+	var c := cell_of(p)
+	for dx in range(-24, 26, 2):
+		for dz in range(-24, 26, 2):
+			var q := c + Vector3(dx, 0, dz)
+			if NET.has(rkey(q)) and not BRIDGES.has(rkey(q)):
+				var d := U.fdist(q, p)
+				if d < bd:
+					bd = d
+					best = q
+	return best
 
 ## ----------------------------------------------------------- Fronde des Tabliers
 ## Moral moyen trop bas trop longtemps : le personnel pose les outils et manifeste devant la taverne.
@@ -1238,7 +1438,8 @@ func start_fronde() -> void:
 	var tv = taverne()
 	if tv == null or fronde.size():
 		return
-	var ms: Array = vills.filter(func(v): return not v.magic and not v.gone)
+	# les gardes ne manifestent pas : c'est eux qu'on envoie
+	var ms: Array = vills.filter(func(v): return not v.magic and not v.gone and not v.guard())
 	if ms.is_empty():
 		return
 	var asks: Array = D.FRONDE_ASKS.filter(func(x): return x[0] != "bagarres" or find_b("arene") != null)
@@ -1275,7 +1476,7 @@ func end_fronde(how: String) -> void:
 				arena_t = D.FRONDE_ARENA
 			message("Vous cédez : %s. Les tabliers rentrent au travail." % fronde.ask[1].to_lower(), 6)
 		"gardes":
-			if guards.is_empty():
+			if guard_list().is_empty():
 				return
 			message("Les gardes dispersent la Fronde. Le travail reprend… dans un silence glacial.", 6)
 		_:
@@ -1323,7 +1524,8 @@ func assign_jobs() -> void:
 			while vills.has(b.worker) and b.brooms.size() < b.lv - 1:
 				b.brooms.append(_wake_broom(b))
 		b.homeless = false
-		if b.needs and b.connected and not vills.has(b.worker) and b.hire_t <= 0:
+		# poste de garde : il lui faut aussi son entrée des employés reliée
+		if b.needs and b.connected and not vills.has(b.worker) and b.hire_t <= 0 and (b.id != "poste" or b.entry_linked()):
 			if b.id == "balayeur":
 				# pas d'employé à la cabane du balayeur : un balai enchanté s'éveille et sort tout seul
 				b.worker = _wake_broom(b)
@@ -1335,6 +1537,9 @@ func assign_jobs() -> void:
 				h = house_for(b.pos, true)
 			if h == null:
 				b.homeless = true
+				continue
+			# la maison posée d'office a relancé assign_jobs (compute_net) : le poste est peut-être déjà pourvu
+			if vills.has(b.worker):
 				continue
 			var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je prends le poste à : %s !" % b.d.name)
 			v.home = h
@@ -1357,6 +1562,9 @@ func _assign_helpers(b) -> void:
 			h = house_for(b.pos, true)
 		if h == null:
 			b.homeless = true
+			return
+		b.helpers = b.helpers.filter(func(x): return vills.has(x) and not x.gone)
+		if b.helpers.size() >= b.staff_need():
 			return
 		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je viens prêter main-forte à : %s !" % b.d.name)
 		v.home = h
@@ -1403,6 +1611,9 @@ func _assign_haulers(b) -> void:
 			h = house_for(b.pos, true)
 		if h == null:
 			b.homeless = true
+			return
+		b.haulers = haulers_of(b)
+		if b.haulers.size() >= haul_n():
 			return
 		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je livre pour : %s !" % b.d.name)
 		v.home = h
@@ -1471,27 +1682,6 @@ func wave_won() -> void:
 			a.say(U.pick(["On a gagné !", "Tournée générale !", "Quelle ville !"]), 3, "win")
 	hud.reward("Vague %d repoussée !" % wave, [["Butin des vaincus", "+%d or" % g], ["Réputation", "+5"], ["Les héros présents", "ravis"], ["Accalmie", "3 min"]], 6)
 	Fx.sfx("fanfare")
-
-func recruit_guard() -> void:
-	if find_b("poste") == null:
-		message("Il faut un poste de garde.")
-		return
-	var po = null
-	for b in buildings:
-		if b.id == "poste" and b.guards_hired < 4:
-			po = b
-			break
-	if po == null:
-		message("Les postes de garde sont complets (4 gardes chacun).")
-		return
-	if not spend(D.GUARD_COST, "gardes"):
-		return
-	var nm := "%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)]
-	guards.append(Guard.new(po.door(), nm))
-	po.guards_hired += 1
-	po.draw_stock()
-	hud.render_build()
-	message("%s s'engage dans la garde !" % nm, 3)
 
 func game_over() -> void:
 	over = true
@@ -1860,11 +2050,12 @@ func step_brawls(dt: float) -> void:
 			i -= 1
 			continue
 		if br.guard == null and br.arena == null:
-			for gd in guards:
-				if gd.active() and everyone.any(func(m): return U.fdist(m.g.position, gd.g.position) < 12):
+			# un garde de ronde à portée accourt et sépare les bagarreurs
+			for gd in guard_list(true):
+				if gd.free_guard() and everyone.any(func(m): return U.fdist(m.g.position, gd.g.position) < D.SIGHT + 3):
 					br.guard = gd
-					br.t = minf(br.t, 3)
-					gd.move_order(br.am[0].g.position)
+					br.t = minf(br.t, 4)
+					gd.intervene(br.am[0].g.position)
 					break
 		if br.t > 0 and A.size() and Bm.size():
 			i -= 1
@@ -2280,7 +2471,7 @@ func depot_door_of(p: Vector3, h: int):
 
 ## Le bâtiment id posé en p serait-il relié ? (route ; route des employés aussi pour D.STAFF_LINK ; seulement elle pour D.STAFF_ONLY)
 func link_of(id: String, p: Vector3, h: int) -> bool:
-	if D.STAFF_ONLY.has(id):
+	if D.STAFF_SOLE.has(id):
 		return linked_depot(p, h)
 	return linked_staff(p, h) if D.STAFF_LINK.has(id) else linked(p, h)
 
@@ -2305,7 +2496,7 @@ func road_door(p: Vector3, h: int):
 ## Quart de tour qui tourne la façade (+z des modèles) vers la route voisine ; null sans route.
 ## Entrepôt : vers sa route des employés ; D.STAFF_LINK : vers la route, sinon vers la route des employés.
 func face_angle(p: Vector3, h: int, id := ""):
-	var dp = depot_door_of(p, h) if D.STAFF_ONLY.has(id) else road_door(p, h)
+	var dp = depot_door_of(p, h) if D.STAFF_SOLE.has(id) else road_door(p, h)
 	if dp == null and D.STAFF_LINK.has(id):
 		dp = staff_door_of(p, h)
 	if dp == null:
@@ -2322,7 +2513,7 @@ func compute_net() -> void:
 	for b in buildings:
 		var was: bool = b.connected
 		b.connected = link_of(b.id, b.pos, b.half)
-		b.door_pos = depot_door_of(b.pos, b.half) if D.STAFF_ONLY.has(b.id) else road_door(b.pos, b.half)
+		b.door_pos = depot_door_of(b.pos, b.half) if D.STAFF_SOLE.has(b.id) else road_door(b.pos, b.half)
 		if b.door_pos == null and D.STAFF_LINK.has(b.id):
 			b.door_pos = staff_door_of(b.pos, b.half)
 		b.face_road(true)
@@ -2336,7 +2527,7 @@ func compute_net() -> void:
 		for b in buildings.duplicate():
 			if D.STAFF_IN.has(b.id) and b.connected and not b.entry_linked():
 				link_entry(b)
-			elif (b.id == "maison" or D.STAFF_ONLY.has(b.id)) and not b.connected:
+			elif (b.id == "maison" or D.STAFF_SOLE.has(b.id)) and not b.connected:
 				_lay_staff_path(b.pos + Vector3(1, 0, b.half + 1), true)
 
 ## Réseau atteint depuis `seeds` : routes des héros (staff : routes des employés aussi).
@@ -2647,7 +2838,7 @@ func _mark_zones(id: String) -> void:
 				any = true
 		if not any:
 			message("Aucune maison des follets n'a de lit libre : sans elle, %s n'aura pas d'employé." % D.B[id].name, 5)
-	if Chaland.supplier(id) == "" or Chaland.FREE.has(id):
+	if (Chaland.supplier(id) == "" or Chaland.FREE.has(id)) and id != "prison":
 		return
 	if dep_marks == null:
 		dep_marks = Node3D.new()
@@ -2958,7 +3149,7 @@ func ghost_move(p: Vector3) -> void:
 	# façade : là où les clients entrent et achètent (sauf décor, murailles et bâtiments sans façade)
 	if not Site.FIXED.has(build_mode) and not D.DECOR.has(build_mode) and not D.WALLISH.has(build_mode):
 		if ghost_front == null:
-			ghost_front = Building.entry_mark(0xe0a020, "Porte" if D.STAFF_ONLY.has(build_mode) or D.STAFF_LINK.has(build_mode) else "Clients")
+			ghost_front = Building.entry_mark(0xe0a020, "Porte" if D.STAFF_SOLE.has(build_mode) or D.STAFF_LINK.has(build_mode) else "Clients")
 			world.add_child(ghost_front)
 		var f := cell_of(ghost_pos + dir * hh)
 		ghost_front.position = Vector3(f.x, U.height_at(f.x, f.z) + 0.02, f.z)
@@ -2983,7 +3174,7 @@ func try_place() -> void:
 		elif build_mode == "bains" and not U.near_water(ghost_pos, D.half_of(build_mode), D.BATH_WATER):
 			why = "Des bains sans eau ? À bâtir au bord d'un lac."
 		elif not Chaland.covered(ghost_pos, build_mode):
-			why = Chaland.why(build_mode)
+			why = Chaland.why(build_mode, ghost_pos)
 		message(why)
 		return
 	var id := build_mode
@@ -3007,7 +3198,7 @@ func try_place() -> void:
 	buildings.append(nb)
 	Fx.sfx("build", nb.pos)
 	compute_net()
-	if not nb.connected and D.STAFF_ONLY.has(id):
+	if not nb.connected and D.STAFF_SOLE.has(id):
 		message("%s n'est relié à aucune route des employés : les feux follets n'y entreront pas. Les routes des héros ne comptent pas (touche E)." % D.B[id].name, 5)
 	elif not nb.connected and not D.WALLISH.has(id) and not D.DECOR.has(id):
 		message("Ce bâtiment (%s) n'est relié à aucune route : il ne fonctionnera pas. Pavez un chemin jusqu'à la route principale." % D.B[id].name, 5)
@@ -3071,8 +3262,10 @@ func upgrade(b) -> bool:
 	b.lv += 1
 	assign_jobs()
 	if b.staff_need() > 0:
-		message("%s niveau %d : il faut %d feux follets pour le faire tourner." % [b.name, b.lv, b.lv], 5)
-	if b.id == "ferme":
+		message("%s niveau %d : il faut %d feux follets pour le faire tourner." % [b.name, b.lv, b.staff_need() + 1], 5)
+	if b.id == "champ":
+		Lbl.float_text(b.pos + Vector3(0, 4, 0), "Champ niveau %d : %s !" % [b.lv, b.cap_text()], "lvl")
+	elif b.id == "ferme":
 		Lbl.float_text(b.pos + Vector3(0, 4, 0), "Ferme niveau %d : %d nourriture par cycle !" % [b.lv, b.farm_food()], "lvl")
 	else:
 		Lbl.float_text(b.pos + Vector3(0, 4, 0), "%s niveau %d : %s !" % [b.name, b.lv, b.cap_text()], "lvl")
@@ -3122,10 +3315,13 @@ func payroll() -> Dictionary:
 	var r := {"employes": 0, "gardes": 0, "transporteurs": 0, "monstres": 0, "salaire": 0}
 	var staff := 0
 	var haul := 0
+	var gds := 0
 	for v in vills:
 		if v.magic or v.gone:
 			continue
-		if v.job != null:
+		if v.guard():
+			gds += 1
+		elif v.job != null:
 			staff += 1
 		else:
 			haul += 1
@@ -3136,7 +3332,7 @@ func payroll() -> Dictionary:
 	if has_research("prime"):
 		r.employes += staff * D.PRIME_PAY
 		r.transporteurs += haul * D.PRIME_PAY
-	r.gardes = guards.size() * D.PAY.garde
+	r.gardes = gds * D.PAY.garde
 	# les monstres du niveau 1 ne réclament rien tant qu'aucune chaîne n'a fabriqué son premier objet
 	var paid_from := 0 if unlocked.values().has(true) else 1
 	for f in range(paid_from, cave.floors.size()):
@@ -3202,15 +3398,58 @@ func _levy_tax() -> void:
 		message("Le percepteur du Baron a flairé votre trésor : %d %% de l'or au-delà de %d, à chaque paie. Dépensez, il repartira bredouille." % [roundi(D.TAX_RATE * 100), D.TAX_FREE], 7)
 
 ## ----------------------------------------------------------- boucle
+## Mesure de performance (« --perf ») : temps passé dans chaque partie de `update`, en microsecondes cumulées.
+var PROF := {}
+var prof_on := false
+var _lap_t := 0
+
+func _lap(k: String) -> void:
+	var n := Time.get_ticks_usec()
+	if k != "":
+		PROF[k] = PROF.get(k, 0) + n - _lap_t
+	_lap_t = n
+
+## cadence allégée : hors champ, la logique d'un héros ou d'un habitant tourne tous les LAZY_DT ; au-delà de CROWD
+## héros à l'écran, les gestes se font tous les `anim_dt`, puis les déplacements tous les `move_dt`
+const LAZY_DT := 0.15
+const CROWD := 90
+var tick := 0
+var anim_dt := 0.0
+var move_dt := 0.0
+## figurines d'un seul bloc pour les héros qui marchent (Adventurer._lod) : seuils de foule à l'écran,
+## vue très éloignée (`far_view`, tenue par main), temps de fabrication permis par image (µs)
+const STATUE_ON := 180
+const STATUE_OFF := 140
+const LOD_USEC := 5000
+var statues := false
+## « --figurines » : figurines pour tous les héros qui marchent, quels que soient la foule et le zoom (contrôle visuel)
+var force_statues := OS.get_cmdline_user_args().has("--figurines")
+var far_view := false
+var lod_left := 0
+## héros présents, pour un test d'appartenance sans parcourir `advs` (refait à chaque image)
+var adv_set := {}
+
+func is_adv(a) -> bool:
+	return adv_set.has(a)
+
+## la caméra a bougé depuis l'image précédente : le champ est relu pour tout le monde
+var cam_moved := true
+var _cam_xf := Transform3D()
 func update(dt: float, t: float) -> void:
+	adv_set.clear()
+	for a in advs:
+		adv_set[a] = true
+	if prof_on: _lap("")
 	world.step(dt, t)
 	Meteo.step(dt)
 	Fx.step_smoke(dt)
 	Fx.step_sparks(dt)
 	cave.update(dt, t)
+	if prof_on: _lap("monde")
 	for b in buildings.duplicate():
 		b.update(dt)
 	Canal.update(dt)
+	if prof_on: _lap("bâtiments")
 	if not started or over:
 		return
 	step_study(dt)
@@ -3239,25 +3478,63 @@ func update(dt: float, t: float) -> void:
 				if countdown < 0 and enemies.size():
 					hud.banner(""))
 			spawn_wave()
+	# Héros hors champ ou à l'intérieur : la logique ne tourne que tous les LAZY_DT (temps cumulé, seuil
+	# décalé d'un héros à l'autre pour étaler la charge) ; en foule très dense, ceux de l'écran avancent
+	# au plus 30 fois par seconde ; ceux qui se battent restent à pleine cadence.
+	# Le champ de la caméra est relu une image sur quatre, ou dès que la caméra bouge.
+	tick += 1
+	var cam_ok := camera != null and camera.is_inside_tree()
+	cam_moved = not cam_ok or not camera.global_transform.is_equal_approx(_cam_xf)
+	if cam_ok:
+		_cam_xf = camera.global_transform
+	var n_seen := 0
+	var ai := 0
 	for a in advs.duplicate():
-		a.update(dt)
+		ai += 1
+		if not a.g.visible:
+			a.on_screen = false
+		elif (tick + ai) & 3 == 0 or cam_moved:
+			a.on_screen = seen(a.g.position)
+		var need := LAZY_DT
+		if a.on_screen:
+			n_seen += 1
+			need = move_dt
+		if a.lag + dt < need * a.lod_k and a.foe == null and a.brawl == null and a.state != "fight":
+			a.lag += dt
+			continue
+		a.update(dt + a.lag)
+		a.lag = 0.0
+	# foule à l'écran : gestes moins souvent (Adventurer.update), puis déplacements à 30 par seconde
+	anim_dt = 0.0 if n_seen <= CROWD else (0.05 if n_seen <= CROWD * 3 else (0.07 if n_seen <= CROWD * 6 else 0.1))
+	move_dt = 0.0 if n_seen <= CROWD * 3 else 0.03
+	# figurines d'un bloc (Adventurer._lod) : au-delà de STATUE_ON héros à l'écran (retour sous STATUE_OFF), ou de très loin
+	statues = n_seen > (STATUE_OFF if statues else STATUE_ON) or (cam_ok and far_view) or force_statues
+	lod_left = LOD_USEC
+	if prof_on: _lap("héros")
 	for e in enemies.duplicate():
 		e.update(dt)
-	for gd in guards:
-		gd.update(dt)
 	for v in vills.duplicate():
-		v.update(dt)
+		ai += 1
+		if v.lag + dt < LAZY_DT * (0.8 + 0.04 * (ai % 10)) and not (v.g.visible and seen(v.g.position)) and not v.guard():
+			v.lag += dt
+			continue
+		v.update(dt + v.lag)
+		v.lag = 0.0
+	if prof_on: _lap("habitants")
 	for p in parties.duplicate():
 		p.update(dt)
+	if prof_on: _lap("compagnies")
 	city.update(dt)
 	step_food(dt)
 	step_pay(dt)
 	step_fronde(dt)
 	step_scenes(dt)
 	step_brawls(dt)
+	if prof_on: _lap("ville")
 	job_t -= dt
 	if job_t <= 0:
 		job_t = 1
 		assign_jobs()
 		step_town()
+		if prof_on: _lap("postes")
 	update_herald(dt)

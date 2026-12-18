@@ -6,19 +6,22 @@ class_name Follet
 
 ## Filière → teinte. La couleur relie les bâtiments d'une même chaîne.
 const TINT := {"guerrier": 0xf0602a, "ranger": 0x5cc05a, "magicien": 0xa66cf0, "pretre": 0xf2ead2, "table": 0xf2c23a,
-	"ville": 0xf078b0, "pierre": 0x5a78f0, "donjon": 0x2ec8b4, "transport": 0x3fa8e8}
+	"ville": 0xf078b0, "pierre": 0x5a78f0, "donjon": 0x2ec8b4, "transport": 0x3fa8e8,
+	"arbaletrier": 0x9ab03a, "paladin": 0xf2c640, "lamesort": 0x5a8af0, "druide": 0x7ac03a, "traqueur": 0xc05a4a, "necro": 0x7ae0a0}
 ## métier (bâtiment) → [filière, coiffe]
 const JOBS := {
 	"mine": ["guerrier", "bougie"], "fonderie": ["guerrier", "lunettes"], "forgeron": ["guerrier", "foulard"],
 	"bucheron": ["ranger", "bonnet"], "scierie": ["ranger", "beret"], "archerie": ["ranger", "plume"],
 	"mandragore": ["magicien", "oreilles"], "alambic": ["magicien", "lunettes"], "echoppe": ["magicien", "pointu"],
+	"arbaleterie": ["arbaletrier", "lunettes"], "forge_benie": ["paladin", "aureole"], "fourbisseur": ["lamesort", "lunettes"], "serre": ["druide", "couronne"], "tonnelier": ["traqueur", "gibus"], "funebre": ["necro", "voile"],
+	"lg_lame": ["lamesort", "aureole"], "lg_arba": ["arbaletrier", "aureole"], "lg_druide": ["druide", "aureole"], "lg_traqueur": ["traqueur", "aureole"], "lg_paladin": ["paladin", "aureole"], "lg_necro": ["necro", "aureole"],
 	"rucher": ["pretre", "voile"], "ciergerie": ["pretre", "couronne"], "temple": ["pretre", "aureole"],
 	"ferme": ["table", "paille"], "champ": ["table", "paille"], "brasserie": ["table", "beret"], "auberge": ["table", "toque"],
 	"fripier": ["ville", "melon"], "boutique": ["ville", "beret"], "ecurie": ["ville", "bombe"], "bains": ["ville", "melon"], "guilde": ["ville", "gibus"], "camp": ["ville", "casque"],
-	"carriere": ["pierre", "foulard"], "tour": ["pierre", "casque"], "poste": ["pierre", "casque"],
+	"carriere": ["pierre", "foulard"], "tour": ["pierre", "casque"], "poste": ["pierre", "morion"], "prison": ["pierre", "trousseau"],
 	"": ["transport", "casquette"]}
 ## souvenir gardé par un héros reconverti : la coiffe de son ancienne classe
-const SOUVENIR := {"apprenti": "seau", "guerrier": "cornes", "ranger": "plume", "magicien": "pointu", "clerc": "calotte"}
+const SOUVENIR := {"apprenti": "seau", "guerrier": "cornes", "ranger": "plume", "magicien": "pointu", "clerc": "calotte", "arbaletrier": "plume", "paladin": "aureole", "lamesort": "pointu", "druide": "couronne", "traqueur": "gibus", "necro": "voile"}
 ## flamme : pleine, pâlie (au ralenti), presque éteinte (service exécrable)
 const PALE := [0.0, 0.45, 0.8]
 
@@ -78,6 +81,7 @@ static func make(job: String, s: float = 1.0) -> Dictionary:
 	for i in 2:
 		c.embers.append(Gfx.part(f, Gfx.sph(0.04, 6), 0, 0, 0, 0, {"cast": false}))
 	c.core.append_array(c.embers)
+	Fuse.fuse(eyes)
 	c["hat"] = _pivot(f, 0, 0.26, 0, Vector3(-0.12, 0, 0))
 	dress(c, job)
 	g.scale = Vector3.ONE * s * (1.1 if Style.painted() else 1.0)
@@ -95,6 +99,28 @@ static func dress(c: Dictionary, job: String, keep: String = "") -> void:
 	_paint(c)
 	Gfx.clear_children(c.hat)
 	hat(c.hat, keep if keep != "" else JOBS.get(job, ["", "lampe"])[1], 0.26)
+	Fuse.fuse(c.hat)
+	for n in c.get("gear", []):
+		(n as Node).queue_free()
+	c["gear"] = []
+	if job == "poste":
+		_guard_gear(c)
+
+## Tenue de garde : tabard bleu à bande d'or par-dessus le tablier, lance en main droite, écu au bras gauche.
+static func _guard_gear(c: Dictionary) -> void:
+	var f: Node3D = c.f
+	c.gear.append(soft(f, Gfx.cyl(0.355, 0.265, 0.2), 0x2c4a9a, 0, -0.26, 0.0))
+	c.gear.append(soft(f, Gfx.box(0.09, 0.19, 0.04), 0xe8c040, 0, -0.26, 0.34, {"outline": false}))
+	var sp := _pivot(c.ra, 0.08, -0.22, 0.08)
+	c.gear.append(sp)
+	Gfx.part(sp, Gfx.cyl(0.025, 0.025, 1.75), 0x7a5030, 0, 0.42, 0)
+	Gfx.part(sp, Gfx.cone(0.06, 0.24, 6), 0xdfe6f0, 0, 1.4, 0, {"em": 0x8aa0ff, "emi": 0.25})
+	Gfx.part(sp, Gfx.box(0.02, 0.14, 0.2), 0xd4432c, 0, 1.17, 0.1, {"outline": false})
+	var sh := _pivot(c.la, -0.13, -0.2, 0.1, Vector3(0, 0, PI / 2))
+	c.gear.append(sh)
+	soft(sh, Gfx.cyl(0.21, 0.21, 0.05, 16), 0x2c4a9a, 0, 0, 0)
+	soft(sh, Gfx.cyl(0.225, 0.225, 0.03, 16), 0xd9a632, 0, -0.012, 0, {"outline": false})
+	Gfx.part(sh, Gfx.sph(0.06, 8), 0xe8c040, 0, 0.03, 0, {"outline": false})
 
 static func _paint(c: Dictionary) -> void:
 	var m := _flame(U.col(c.col), c.dim)
@@ -234,6 +260,19 @@ static func hat(h: Node3D, id: String, r: float) -> void:
 					soft(h, Gfx.cone(0.07, 0.3, 8), 0xf3ead6, sx * r * 1.05, 0.24, 0).rotation.z = -sx * 0.5
 			else:
 				soft(h, Gfx.sph(0.1, 8), 0xd4432c, 0, r * 1.2, -0.04).scale = Vector3(0.6, 1, 1.8)
+		"morion":
+			# casque de garde : bombe d'acier, bord relevé, crête et plumet rouge
+			soft(h, Gfx.hemi(r * 1.08, 16), 0xb4bac6, 0, 0.02, 0)
+			soft(h, Gfx.cyl(r * 1.45, r * 1.55, 0.05, 16), 0x8a909c, 0, 0.02, 0).scale = Vector3(1, 1, 0.8)
+			soft(h, Gfx.box(0.04, 0.12, r * 1.9), 0x9aa0aa, 0, r * 1.02, 0)
+			soft(h, Gfx.sph(0.09, 8), 0xd4432c, 0, r * 1.25, -r * 0.55).scale = Vector3(0.7, 1.3, 1.6)
+		"trousseau":
+			# geôlier : calotte de cuir et gros trousseau de clés pendu sur le côté
+			soft(h, Gfx.hemi(r * 1.05, 16), 0x4a3a2c, 0, 0, 0)
+			soft(h, Gfx.cyl(r * 1.1, r * 1.1, 0.06, 16), 0x2c2218, 0, 0.03, 0)
+			Gfx.part(h, Gfx.arc_mesh(0.08, 0.018, TAU), 0xd9a632, r * 1.15, -0.1, 0.05).rotation.y = PI / 2
+			for i in 3:
+				Gfx.part(h, Gfx.box(0.025, 0.14, 0.05), 0xd9a632, r * 1.18, -0.22 - i * 0.02, 0.0 + (i - 1) * 0.05, {"outline": false}).rotation.x = (i - 1) * 0.3
 		"seau":
 			# le seau du débutant, cabossé et posé de travers
 			soft(h, Gfx.cyl(r * 1.0, r * 0.85, 0.3, 14), 0x9aa0a8, 0.03, 0.14, 0).rotation.z = -0.22

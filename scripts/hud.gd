@@ -23,19 +23,19 @@ const HOVER_W := 340
 const CATS := [
 	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "boutique", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
-	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "carriere"]},
+	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "carriere"]},
 	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
 	{"name": "Donjon", "col": "#39404e", "icon": "crypte", "ids": ["rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite",
 		"faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe",
 		"escalier", "wyverne", "gueule"]},
-	{"name": "Défense", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "garde"]},
+	{"name": "Défense", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "prison"]},
 	{"name": "Décor", "col": "#2c6a7c", "icon": "fleurs", "ids": ["fleurs", "lampion", "fontaine", "statue", "kiosque"]},
 ]
 ## noms courts des cartes (le nom complet est dans la fiche au survol)
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Enchanteur", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "prison": "Prison", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Enchanteur", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde", "arbaleterie": "Arbalèterie", "forge_benie": "Forge bénie", "fourbisseur": "Fourbisseur", "serre": "Serre", "tonnelier": "Pieux", "funebre": "Funèbre", "lg_lame": "Forge-étoile", "lg_arba": "Horlogerie", "lg_druide": "Bosquet", "lg_traqueur": "Spectres", "lg_paladin": "Jugement", "lg_necro": "Observatoire"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -49,6 +49,7 @@ void fragment() {
 const ICONS := {
 	"tale": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 5c4-2 7-1 10 1 3-2 6-3 10-1v14c-4-2-7-1-10 1-3-2-6-3-10-1z" fill="#fff6dd" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v14M5 9h4M5 12h4M15 9h4M15 12h4" stroke="#8a5a00" stroke-width="1.5"/></svg>',
 	"rare": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 5c4-2 7-1 10 1 3-2 6-3 10-1v14c-4-2-7-1-10 1-3-2-6-3-10-1z" fill="#d9ccff" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v14" stroke="#5b3fa8" stroke-width="1.5"/><circle cx="17" cy="15" r="4.2" fill="#7b4fd6" stroke="#3a2314" stroke-width="1.6"/><path d="M17 12.6l.8 1.6 1.7.2-1.3 1.1.4 1.7-1.6-.9-1.6.9.4-1.7-1.3-1.1 1.7-.2z" fill="#ffe27a"/></svg>',
+	"epic": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 5c4-2 7-1 10 1 3-2 6-3 10-1v14c-4-2-7-1-10 1-3-2-6-3-10-1z" fill="#ffe08a" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v14" stroke="#a86a00" stroke-width="1.5"/><path d="M17 9.5l1.6 3.2 3.4.5-2.5 2.4.6 3.4-3.1-1.6-3.1 1.6.6-3.4-2.5-2.4 3.4-.5z" fill="#e0402a" stroke="#3a2314" stroke-width="1.2" stroke-linejoin="round"/></svg>',
 	"gold": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5b82e" stroke="#3a2314" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#b07a10" stroke-width="2"/></svg>',
 	"stone": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 18 L6 9 L13 6 L20 10 L21 18z" fill="#b4b0a4" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M6 9 L12 12 L20 10 M12 12 V18" stroke="#3a2314" stroke-width="1.5" fill="none"/></svg>',
 	"rep": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#ffd447" stroke="#3a2314" stroke-width="1.8" stroke-linejoin="round"/></svg>',
@@ -73,6 +74,10 @@ var s_tales: Label
 var s_rare: Label
 var rep_chip: Control
 var tree_rare: Label
+var tree_epic: Label
+var tree_epic_icon: Control
+var s_epic: Label
+var epic_chip: Control
 ## barre de récolte à la main (suit la souris)
 var harvest_p: PanelContainer
 var harvest_fill: ColorRect
@@ -98,6 +103,9 @@ var tree_branch := "heros"
 var info_sell: GridContainer
 ## Boutique : un bouton par étal (clic : réserver l'étal à une arme)
 var info_etals: GridContainer
+## consignes de livraison (fournisseur) ou matières acceptées (entrepôt spécialisé) : un bouton par client ou par matière
+var info_opts: GridContainer
+var info_opts_t: Label
 var info_up: Button
 var ov: Control
 var ov_cls: VBoxContainer
@@ -597,6 +605,10 @@ func _build_cave() -> void:
 	a = _chip(ICONS.rare, "", "Récits peu communs : exploits du donjon racontés à la taverne par les guerriers et les rangers.\nIls débloquent la mine, le bûcheron, les chaînes du magicien et du prêtre, le donjon et la suite de l'arbre (T)", 22, 21)
 	s_rare = a[1]
 	all.append(a[0])
+	a = _chip(ICONS.epic, "", "Récits épiques : exploits du donjon des classes de niveau 2 (arbalétriers, paladins…), racontés à la taverne.\nIls ouvrent les classes avancées et l'entrepôt spécialisé (T)", 22, 21)
+	s_epic = a[1]
+	epic_chip = a[0]
+	all.append(a[0])
 	a = _chip(ICONS.vil, "", "Habitants : un employé par bâtiment, plus les transporteurs", 22, 21)
 	s_vil = a[1]
 	all.append(a[0])
@@ -953,6 +965,32 @@ func _build_info() -> void:
 				render_hud())
 		info_etals.add_child(eb)
 	v.add_child(info_etals)
+	info_opts_t = lbl("", 14, INK)
+	info_opts_t.visible = false
+	v.add_child(info_opts_t)
+	info_opts = GridContainer.new()
+	info_opts.columns = 2
+	info_opts.add_theme_constant_override("h_separation", 6)
+	info_opts.add_theme_constant_override("v_separation", 6)
+	info_opts.visible = false
+	for i in 24:
+		var ob := Button.new()
+		ob.add_theme_font_size_override("font_size", Registre.fs(13))
+		ob.custom_minimum_size = Vector2(130, 30)
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ob.focus_mode = Control.FOCUS_NONE
+		style_button(ob)
+		ob.pressed.connect(func():
+			if not (G.focus is Building) or not ob.has_meta("opt"):
+				return
+			var o: String = ob.get_meta("opt")
+			if D.STAFF_ONLY.has(G.focus.id):
+				G.focus.toggle_accept(o)
+			else:
+				G.focus.cycle_order(o)
+			render_hud())
+		info_opts.add_child(ob)
+	v.add_child(info_opts)
 	# ferme : agrandir d'un niveau
 	info_up = Button.new()
 	info_up.add_theme_font_size_override("font_size", Registre.fs(14))
@@ -964,6 +1002,36 @@ func _build_info() -> void:
 		if G.focus is Building and G.upgrade(G.focus):
 			render_hud())
 	v.add_child(info_up)
+
+## Consignes de livraison d'un fournisseur, ou matières acceptées par un entrepôt spécialisé.
+const ORDER_W := ["jamais", "un peu", "autant", "plus", "beaucoup"]
+func _render_opts(b) -> void:
+	var opts: Array = []
+	if D.STAFF_ONLY.has(b.id) and b.id == "entrepot" and G.research.has("entrepot_spe"):
+		info_opts_t.text = "Matières acceptées (%s) :" % ("toutes" if b.accept.is_empty() else ("une seule : place doublée" if b.accept.size() == 1 else "%d" % b.accept.size()))
+		var have := {}
+		for x in G.buildings:
+			for ch in D.CHAINS:
+				if ch[0] == x.id:
+					have[ch[2]] = true
+		for k in Building.depot_kinds():
+			if have.has(k) or b.accept.has(k) or b.store.get(k, 0) > 0:
+				opts.append([k, ("✓ " if b.accept.has(k) else "") + D.KIND[k][1].capitalize(), "Clic : accepter ou refuser les %s" % D.KIND[k][1]])
+	elif b.orders_on():
+		info_opts_t.text = "Consignes de livraison (part visée) :"
+		for c in Chaland.clients(b.id):
+			opts.append([c, "%s : %s · %d %%" % [SHORT.get(c, D.B[c].name), ORDER_W[b.order_w(c)], roundi(b.order_share(c) * 100)], "Clic : changer la part de la production envoyée à %s (jamais, un peu, autant, plus, beaucoup)" % D.B[c].name])
+	if opts.is_empty():
+		return
+	info_opts_t.visible = true
+	info_opts.visible = true
+	for i in info_opts.get_child_count():
+		var ob := info_opts.get_child(i) as Button
+		ob.visible = i < opts.size()
+		if i < opts.size():
+			ob.set_meta("opt", opts[i][0])
+			ob.text = opts[i][1]
+			ob.tooltip_text = opts[i][2]
 
 ## Barre de construction : outils (route, démolir) à gauche, puis les bâtiments de la
 ## catégorie choisie par les onglets. Les cartes sont créées une fois, puis mises à jour.
@@ -1360,7 +1428,7 @@ func reward(title: String, lines: Array, dur: float, icons = [], build: Array = 
 	reward_icons.visible = icons.size() > 0
 	reward_build = ""
 	for id in build:
-		if D.B.has(id) and id != "garde":
+		if D.B.has(id):
 			reward_build = id
 			break
 	# plus de bouton « Poser maintenant » : la carte vole vers la barre de construction ; croix ou Échap pour fermer
@@ -1495,8 +1563,8 @@ func render_fronde() -> void:
 	cb.text = "Céder : %s%s (moral +%d)" % [F.ask[1].to_lower(), " (%d or)" % extra if extra else "", int(D.FRONDE_CEDE)]
 	cb.disabled = G.gold < extra
 	var gb: Button = fronde_btns.gardes
-	gb.text = "Envoyer les gardes (moral au plancher)" if G.guards.size() else "Envoyer les gardes (il faut des gardes)"
-	gb.disabled = G.guards.is_empty()
+	gb.text = "Envoyer les gardes (moral au plancher)" if G.guard_list().size() else "Envoyer les gardes (il faut des gardes)"
+	gb.disabled = G.guard_list().is_empty()
 	_center_top(fronde_p)
 
 func bump_gold() -> void:
@@ -1505,6 +1573,10 @@ func bump_gold() -> void:
 	var tw := create_tween()
 	p.scale = Vector2.ONE * 1.18
 	tw.tween_property(p, "scale", Vector2.ONE, 0.25)
+
+## les récits épiques ne s'affichent qu'une fois la première classe de niveau 2 recherchée
+func epic_known() -> bool:
+	return G.epic_total > 0 or D.CLASS2.keys().any(func(c): return G.research.has(c))
 
 func bump_tales() -> void:
 	var p: Control = tales_chip
@@ -1567,6 +1639,11 @@ func _build_tree() -> void:
 	tree_rare = lbl("0", 22)
 	head.add_child(tree_rare)
 	_gap(head, 8)
+	tree_epic_icon = icon_rect(ICONS.epic, Vector2(30, 30), 1.5)
+	head.add_child(tree_epic_icon)
+	tree_epic = lbl("0", 22)
+	head.add_child(tree_epic)
+	_gap(head, 8)
 	head.add_child(icon_rect(ICONS.gold, Vector2(30, 30), 1.5))
 	tree_gold = lbl("0", 22)
 	head.add_child(tree_gold)
@@ -1585,17 +1662,14 @@ func _build_tree() -> void:
 		var pg := Control.new()
 		pg.custom_minimum_size = Vector2(TREE_W, TREE_H)
 		pg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if br == "heros":
-			v.add_child(pg)
-			tree_boxes[br] = pg
-		else:
-			var sc := ScrollContainer.new()
-			sc.custom_minimum_size = Vector2(TREE_W + 14, TREE_H)
-			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			sc.theme = Registre.scroll_theme()
-			v.add_child(sc)
-			sc.add_child(pg)
-			tree_boxes[br] = sc
+		# toutes les pages défilent (Héros : rangée des classes de niveau 2 sous les autres)
+		var sc := ScrollContainer.new()
+		sc.custom_minimum_size = Vector2(TREE_W + 14, TREE_H)
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.theme = Registre.scroll_theme()
+		v.add_child(sc)
+		sc.add_child(pg)
+		tree_boxes[br] = sc
 		tree_pages[br] = pg
 		pg.draw.connect(_draw_links.bind(br))
 	_tree_heros(tree_pages.heros)
@@ -1686,6 +1760,14 @@ func _tree_heros(pg: Control) -> void:
 	_hero_card(pg, "ranger", Rect2(TREE_W / 2 + w * 0.5 + 60, w + gy, w, w))
 	_hero_card(pg, "magicien", Rect2(TREE_W / 2 - w - 30, 2 * (w + gy), w, w))
 	_hero_card(pg, "clerc", Rect2(TREE_W / 2 + 30, 2 * (w + gy), w, w))
+	# classes de niveau 2 : une rangée de six places sous les autres (la page défile), dans l'ordre des couples de parents
+	var w2 := 196.0
+	var slots := ["lamesort", "paladin", "arbaletrier", "druide", "traqueur", "necro"]
+	var y2 := 3 * (w + gy) + 10
+	for i in slots.size():
+		if D.RESEARCH.has(slots[i]):
+			_hero_card(pg, slots[i], Rect2(i * (TREE_W - 28.0 - w2) / (slots.size() - 1), y2, w2, w))
+	pg.custom_minimum_size.y = y2 + w + 8
 
 func _tree_grid(pg: Control, br: String) -> void:
 	# arbre vertical : la ligne (pos[0]) descend, toujours sous les préalables ; les voies (pos[1]) forment les colonnes.
@@ -1722,8 +1804,7 @@ func _tree_grid(pg: Control, br: String) -> void:
 		v.add_child(row)
 		var ic: Array = R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"])
 		for k in ic:
-			if k != "garde":
-				row.add_child(bicon_rect(k, Vector2(64 if ic.size() == 1 else 40, 40)))
+			row.add_child(bicon_rect(k, Vector2(64 if ic.size() == 1 else 40, 40)))
 		var nl := _center_lbl(R.n, 14)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.custom_minimum_size.x = NODE_S - 10
@@ -1733,7 +1814,7 @@ func _tree_grid(pg: Control, br: String) -> void:
 			v.add_child(_center_lbl("Niveau %d" % (D.floor_of(R.ids[0]) + 1), 11, Color(INK, 0.8)))
 		var st := _center_lbl("", 11, BROWN)
 		v.add_child(st)
-		var names: Array = R.ids.map(func(k): return "Recrutement de gardes" if k == "garde" else D.B[k].name)
+		var names: Array = R.ids.map(func(k): return D.B[k].name)
 		var nx: Array = _next_of(id).map(func(k): return D.RESEARCH[k].n)
 		var dsc: String = R.get("desc", D.B[R.ids[0]].desc if R.ids.size() else "")
 		if br == "donjon" and R.ids.size():
@@ -1778,7 +1859,9 @@ func _draw_links(br: String) -> void:
 			else:
 				var a := Vector2(from.get_center().x, from.end.y)
 				var z := Vector2(to.get_center().x, to.position.y)
-				var my := z.y - 20 if br != "heros" else (a.y + z.y) / 2
+				var my := z.y - 20 if br != "heros" or D.CLASS2.has(id) else (a.y + z.y) / 2
+				if br == "heros" and D.CLASS2.has(id):
+					my -= 10 * R.req.find(r)
 				pts = [a, Vector2(a.x, my), Vector2(z.x, my), z]
 			pg.draw_polyline(pts, WOOD, 8.0)
 			if G.is_studying(r):
@@ -1843,6 +1926,9 @@ func render_tree() -> void:
 		return
 	tree_tales.text = str(G.tales)
 	tree_rare.text = str(G.rare)
+	tree_epic.text = str(G.epic)
+	tree_epic.visible = epic_known()
+	tree_epic_icon.visible = tree_epic.visible
 	tree_gold.text = str(G.gold)
 	for id in tree_nodes:
 		var N: Dictionary = tree_nodes[id]
@@ -1854,6 +1940,7 @@ func render_tree() -> void:
 		var can: bool = G.can_research(id)
 		var cost: int = G.research_cost(id)
 		var rc: int = G.research_rare(id)
+		var ec: int = G.research_epic(id)
 		var arrived: bool = G.unlocked.get(id, false)
 		var busy: bool = G.is_studying(id)
 		var after: String = "" if done else _next_after(id)
@@ -1862,11 +1949,11 @@ func render_tree() -> void:
 		N.shown = shown
 		(N.panel if hero else N.btn).visible = shown
 		var held: bool = G.is_paused(id)
-		var sig := str([done, lock, can, cost, rc, arrived, rank, G.studies.keys().map(G.studying), held])
+		var sig := str([done, lock, can, cost, rc, ec, arrived, rank, G.studies.keys().map(G.studying), held])
 		if sig == N.sig:
 			continue
 		N.sig = sig
-		var price := G.price_text(cost, rc)
+		var price := G.price_text(cost, rc, ec)
 		var open: bool = lock == "" or busy
 		var bg := Color("#cfe3ae") if done else (Color("#ffe9a8") if busy else (Color("#fff6dd") if open else (Color("#ffe1c2") if after != "" else Color(PARCH2, 0.6))))
 		var b: Button = N.btn
@@ -1888,6 +1975,8 @@ func render_tree() -> void:
 				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
 			elif done and id == "base":
 				N.st.text = "Les héros débutants prennent la route."
+			elif done and D.CLASS2.has(id):
+				N.st.text = ("Des %ss en ville !" % R.n.to_lower()) if arrived else "Ses héros de niveau %d qui achètent l'objet sont promus." % D.PROMO_LV
 			elif done:
 				if not D.HERO_CHAINS.has(id):
 					N.st.text = ""
@@ -1915,6 +2004,8 @@ func render_tree() -> void:
 				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
 			elif id == "vitesse" and rank > 0:
 				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
+			elif id == "debit_ru" and rank > 0:
+				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 25]) + ("" if done else " · suivant : %s" % price)
 			elif id == "etages" and rank > 0:
 				N.st.text = ("Rang %d/%d · niveau %d" % [rank, R.max, rank + 1]) + ("" if done else " · suivant : %s" % price)
 			elif rank > 0:
@@ -2031,13 +2122,6 @@ func _card_info(id: String) -> Dictionary:
 			r.name = "Arbre de recherche"
 			r.desc = "Tout se paie en récits : ordinaires (racontés en terrasse) et peu communs (exploits du donjon des guerriers et rangers, racontés à la taverne). L'or sert aux bâtiments et à l'entretien."
 			r.key = "T"
-		"garde":
-			r.name = "Recruter un garde"
-			r.desc = "Un garde s'engage aussitôt. Sélection au clic gauche, déplacement au clic droit."
-			r.gold = D.GUARD_COST
-			r.note = "4 gardes par poste de garde."
-			if G.find_b("poste") == null:
-				r.why = "Il faut d'abord un poste de garde."
 		_:
 			var d: Dictionary = D.B[id]
 			r.name = d.name
@@ -2141,8 +2225,6 @@ func render_build() -> void:
 func _on_bld(id: String) -> void:
 	if id == "recherche":
 		toggle_tree()
-	elif id == "garde":
-		G.recruit_guard()
 	elif G.build_mode == id:
 		G.cancel_build()
 	else:
@@ -2186,6 +2268,12 @@ func render_cave() -> void:
 	cxp_fill.size.x = (cxp_fill.get_parent().size.x - 4) * clampf(float(cv.xp) / cv.need(), 0, 1)
 	cxp_small.text = "%d/%d XP" % [cv.xp, cv.need()]
 	rank_note.text = "Chaque expédition rapporte de l'XP au donjon, d'autant plus que le combat est serré (réussite proche de 50 %%). Rang %d : jusqu'à %d monstres par niveau.\nÉtoiles : la note du donjon, qui monte avec les niveaux ouverts et leurs monstres." % [cv.lvl, cv.max_per()]
+	var mats_l: Array = []
+	for m in D.MATERIALS:
+		if G.mats.get(m, 0) > 0 or G.legend_seen.has(m):
+			mats_l.append("%s %d" % [D.MATERIALS[m].n, G.mats.get(m, 0)])
+	if mats_l.size():
+		rank_note.text += "\nMatériaux remontés (objets de légende) : " + " · ".join(mats_l)
 	set_stars(cv.rating())
 	Gfx.clear_children(floors_box)
 	dg_crowd = null
@@ -2379,6 +2467,8 @@ func render_info() -> void:
 	info_small.get_parent().visible = true
 	info_sell.visible = false
 	info_etals.visible = false
+	info_opts.visible = false
+	info_opts_t.visible = false
 	info_up.visible = false
 	info_title.text = a.name
 	# un nom trop long est réduit plutôt que coupé
@@ -2463,6 +2553,13 @@ func _building_alert(b: Building) -> String:
 		return "sans employé"
 	if G.strike and b.needs:
 		return "en grève"
+	if b.id == "poste" and not b.entry_linked():
+		return "entrée des employés non reliée"
+	if b.id == "prison" and G.post_near(b.pos) == null:
+		return "aucun poste de garde à portée"
+	if b.id == "poste" and b.helpers.size() < b.staff_need():
+		var gm: int = b.staff_need() - b.helpers.size()
+		return "il manque %d garde%s (niveau %d)" % [gm, "s" if gm > 1 else "", b.lv]
 	if b.needs and not b.staff_ok() and b.helpers.size() < b.staff_need():
 		return "il manque %d employé%s (niveau %d)" % [b.staff_need() - b.helpers.size(), "s" if b.staff_need() - b.helpers.size() > 1 else "", b.lv]
 	# la taverne ne s'en soucie qu'une fois la brasserie connue
@@ -2473,8 +2570,14 @@ func _building_alert(b: Building) -> String:
 		return "entrée des employés non reliée"
 	if b.id == "taverne" and b.beer_left() == 0:
 		return "cave vide"
+	if D.LEGEND.has(b.id) and G.mats.get(D.LEGEND[b.id].mat, 0) <= 0:
+		return "aucun %s en réserve (rapporté du donjon)" % D.MATERIALS[D.LEGEND[b.id].mat].n.to_lower()
 	if b.inp == 0 and Chaland.supplier(b.id) != "" and G.bld_known(Chaland.supplier(b.id)) and Chaland.suppliers_of(b).is_empty():
 		return "aucun fournisseur à portée"
+	# atelier à deux entrées : il lui faut les deux
+	for s in Chaland.lacking(b):
+		if D.RECIPE.has(b.id) and G.bld_known(s):
+			return "aucune %s à portée" % D.B[s].name.to_lower()
 	if b.id == "boutique" and b.shelf_total() == 0:
 		return "étals vides : aucun atelier ne la livre"
 	return ""
@@ -2492,7 +2595,10 @@ func _render_building(b: Building) -> void:
 			rows.append(["Absence", why, Color("#b07a10")])
 		if b.staff_need() > 0:
 			var hn: int = b.helpers_in() + (1 if b.worker != null else 0)
-			rows.append(["Employés", "%d / %d (un par niveau)" % [hn, b.lv], INK if b.staff_ok() else red])
+			if b.id == "poste":
+				rows.append(["Gardes", "%d / %d (%d par niveau)" % [b.guards().size(), b.staff_need() + 1, D.GUARD_PER_LV], INK if b.guards().size() > b.staff_need() else red])
+			else:
+				rows.append(["Employés", "%d / %d (un par niveau)" % [hn, b.lv], INK if b.staff_ok() else red])
 	var more := []
 	for l in b.stock_lines():
 		var full: bool = l[2] > 0 and l[1] >= l[2]
@@ -2500,11 +2606,22 @@ func _render_building(b: Building) -> void:
 		more.append([l[0], "%s%s · %s" % [q, " (plein)" if full else "", l[3]], red if full else INK])
 	if Chaland.supplier(b.id) != "":
 		var sup: Array = Chaland.suppliers_of(b)
-		more.append(["Fournisseurs", "%d à portée" % sup.size() if sup.size() else "aucun à portée", INK if sup.size() else red])
+		if Chaland.suppliers(b.id).size() > 1:
+			# un fournisseur de chaque sorte
+			for sid in Chaland.suppliers(b.id):
+				var n: int = sup.filter(func(x): return x.id == sid).size()
+				more.append([D.B[sid].name, "%d à portée" % n if n else "aucune à portée", INK if n else red])
+		else:
+			more.append(["Fournisseurs", "%d à portée" % sup.size() if sup.size() else "aucun à portée", INK if sup.size() else red])
 	if Chaland.client(b.id) != "":
 		var cli: Array = Chaland.clients_of(b)
 		more.append(["Chalandise", "%d cases autour" % roundi(D.REACH / 2)])
-		more.append(["Livre", "%d × %s" % [cli.size(), D.B[Chaland.client(b.id)].name.to_lower()] if cli.size() else "personne : pas de %s dans la zone" % D.B[Chaland.client(b.id)].name.to_lower(), INK if cli.size() else red])
+		var parts := []
+		for cid in Chaland.clients(b.id):
+			var n: int = cli.filter(func(x): return x.id == cid).size()
+			if n:
+				parts.append("%d × %s" % [n, D.B[cid].name.to_lower()])
+		more.append(["Livre", ", ".join(parts) if parts.size() else "personne : pas de %s dans la zone" % D.B[Chaland.client(b.id)].name.to_lower(), INK if parts.size() else red])
 	if b.id == "comptoir":
 		more.append(["À vendre", "%d bières · %d vivres" % [G.beer, G.food]])
 		if not b.connected:
@@ -2528,16 +2645,17 @@ func _render_building(b: Building) -> void:
 				var e: Dictionary = b.etals[i]
 				var w: String = e.w if e.w != "" else e.lock
 				eb.text = ("%s %d/%d" % [Building.etal_label(w), e.n, D.ETAL_CAP] if w != "" else "Étal libre") + (" · réservé" if e.lock != "" else "")
+	_render_opts(b)
 	if b.id == "ferme":
 		more.append(["Niveau", "%d / %d · %d nourriture par cycle" % [b.lv, D.FARM_MAX_LV, b.farm_food()]])
-	elif D.PUBLIC.has(b.id) or b.id == "balayeur" or b.id == "maison":
+	elif D.PUBLIC.has(b.id) or b.id == "balayeur" or b.id == "maison" or b.id == "champ":
 		more.append(["Niveau", "%d / %d · %s" % [b.lv, b.max_lv(), b.cap_text()]])
 	if b.max_lv() > 1:
 		var uc: int = b.up_cost()
 		info_up.visible = b.build_k >= 1.0
 		var capped: bool = uc > 0 and b.lv >= G.lv_cap(b)
 		info_up.disabled = uc == 0 or capped or G.gold < uc
-		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else ("+%d lits" % D.HOUSE_CAP if b.id == "maison" else "+50 % de capacité"))
+		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else ("+%d lits" % D.HOUSE_CAP if b.id == "maison" else ("+50 % de récolte" if b.id == "champ" else "+50 % de capacité")))
 		info_up.text = "Niveau maximal" if uc == 0 else ("Agrandir : recherche" if capped else "Agrandir · %d or" % uc)
 		info_up.tooltip_text = "" if uc == 0 else ("Niveau %d : il faut la recherche Étages, rang %d (touche T)." % [b.lv + 1, b.lv] if capped else "Niveau %d : %s" % [b.lv + 1, gain])
 	if b.id == "taverne" or b.id == "auberge":
@@ -2762,7 +2880,7 @@ func render_overview() -> void:
 	ov_title.text = "Aventuriers en ville : %d   ·   satisfaction moyenne : %s" % [advs.size(), str(roundi(avg / advs.size())) if advs.size() else "–"]
 	Gfx.clear_children(ov_cls)
 	Gfx.clear_children(ov_lvl)
-	var cols := {"apprenti": Color("#b9a27c"), "ranger": Color("#2f7a3a"), "guerrier": Color("#9aa0aa"), "magicien": Color("#5a3aa0"), "clerc": Color("#e0c050")}
+	var cols := {"apprenti": Color("#b9a27c"), "ranger": Color("#2f7a3a"), "guerrier": Color("#9aa0aa"), "magicien": Color("#5a3aa0"), "clerc": Color("#e0c050"), "arbaletrier": Color("#6a7a3a"), "paladin": Color("#e8b030"), "lamesort": Color("#3a6ad8"), "druide": Color("#6a9a2a"), "traqueur": Color("#8a2a2a"), "necro": Color("#5a2a7a")}
 	for k in D.CLASSES:
 		var n := advs.filter(func(x): return x.cls == k).size()
 		if n or k == "apprenti" or G.unlocked.get(k, false):
@@ -2875,6 +2993,8 @@ func render_hud() -> void:
 	s_stone.text = str(G.stone_total())
 	s_tales.text = str(G.tales)
 	s_rare.text = str(G.rare)
+	s_epic.text = str(G.epic)
+	epic_chip.visible = epic_known()
 	s_rep.text = str(roundi(G.rep))
 	var cr: Array = []
 	for c in G.crep:
@@ -2915,7 +3035,7 @@ func render_hud() -> void:
 		s_wave.text = "accalmie : %d min" % ceili(G.calm / 60)
 	else:
 		s_wave.text = "%d vague%s repoussée%s" % [G.waves_won, "s" if G.waves_won > 1 else "", "s" if G.waves_won > 1 else ""]
-	var sig := str([G.tales, G.rare, G.first_hero, G.built.hash(), G.research.size(), D.RESEARCH.keys().filter(func(r): return G.can_research(r)), G.stone_total(), G.gold / 25, G.taverne() != null, G.find_b("poste") != null, G.build_mode, cards.keys().filter(func(id): return _card_info(id).why == "")])
+	var sig := str([G.tales, G.rare, G.epic, G.first_hero, G.built.hash(), G.research.size(), D.RESEARCH.keys().filter(func(r): return G.can_research(r)), G.stone_total(), G.gold / 25, G.taverne() != null, G.find_b("poste") != null, G.build_mode, cards.keys().filter(func(id): return _card_info(id).why == "")])
 	if sig != last_sig:
 		last_sig = sig
 		render_build()
@@ -2968,11 +3088,59 @@ func _step_new(real: float) -> void:
 		var hot: bool = new_cards.keys().any(func(x): return CATS[i].ids.has(x)) and i != cat
 		tab_btns[i].modulate = Color(1.25, 1.15, 0.8) if hot and fmod(new_t, 1.0) < 0.5 else Color.WHITE
 
+## Curseur en forme d'outil au-dessus d'un gisement récoltable (pioche : fer, hache : bois) ; "" : flèche normale.
+var _cur_k := ""
+var _cur_img := {}
+func _harvest_cursor(k: String) -> void:
+	if k == _cur_k:
+		return
+	_cur_k = k
+	if k == "":
+		Input.set_custom_mouse_cursor(null)
+		return
+	if not _cur_img.has(k):
+		_cur_img[k] = _tool_image(k)
+	Input.set_custom_mouse_cursor(_cur_img[k], Input.CURSOR_ARROW, Vector2(9, 9))
+
+## Distance d'un point au segment [a, b].
+static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	return p.distance_to(a + ab * clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0))
+
+## Pioche (« fer ») ou hache (« bois ») dessinée pixel par pixel, cernée d'encre ; 32×32.
+static func _tool_image(k: String) -> Image:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	var ink := Color("2a1a0e")
+	var wood := Color("a06a34")
+	var metal := Color("c9ccd2") if k == "fer" else Color("d8dde2")
+	for y in 32:
+		for x in 32:
+			var p := Vector2(x + 0.5, y + 0.5)
+			# manche en diagonale, outil en haut à gauche
+			var dh := _seg_d(p, Vector2(27, 27), Vector2(9, 9)) - 1.6
+			var dm: float
+			if k == "fer":
+				# fer de pioche : deux pointes recourbées de part et d'autre du manche
+				dm = minf(_seg_d(p, Vector2(9, 9), Vector2(3, 18)), _seg_d(p, Vector2(9, 9), Vector2(18, 3))) - 1.9 + 0.08 * p.distance_to(Vector2(9, 9))
+			else:
+				# lame de hache : disque coupé, du côté opposé au manche
+				dm = maxf(p.distance_to(Vector2(9, 14)) - 6.5, (p.x - p.y) + 1.5)
+				dm = minf(dm, _seg_d(p, Vector2(7, 7), Vector2(12, 12)) - 1.5)
+			var d := minf(dh, dm)
+			if dm <= 0:
+				img.set_pixel(x, y, metal.darkened(0.25) if (k == "fer" and p.distance_to(Vector2(9, 9)) < 2.5) else metal)
+			elif dh <= 0:
+				img.set_pixel(x, y, wood)
+			elif d <= 1.4:
+				img.set_pixel(x, y, ink)
+	return img
+
 ## Récolte à la main : barre sous le curseur ; au survol d'un gisement récoltable, l'indication du clic.
 func _step_harvest() -> void:
 	var m := get_viewport().get_mouse_position()
 	var k := G.harvest_k()
 	var txt := ""
+	var gs_k := ""
 	if k >= 0:
 		txt = {"fer": "Minage…", "bois": "Coupe…"}.get(G.harvest.k, "Récolte…")
 	elif G.started and not G.over and G.build_mode == "" and not tree.visible and G.main != null:
@@ -2981,7 +3149,9 @@ func _step_harvest() -> void:
 			var gs: Dictionary = G.harvest_spot(p)
 			if not gs.is_empty() and G.research.has(G.harvest_research(gs.k)):
 				txt = {"fer": "Clic maintenu : miner le fer", "bois": "Clic maintenu : couper du bois"}.get(gs.k, "")
+				gs_k = gs.k
 	harvest_p.visible = txt != ""
+	_harvest_cursor(G.harvest.k if k >= 0 else (gs_k if txt != "" else ""))
 	if txt == "":
 		return
 	harvest_l.text = txt

@@ -147,8 +147,11 @@ static func shot(from: Vector3, to: Vector3, color: int = 0xffe9a8) -> void:
 ## ----------------------------------------------------------- coups des héros
 ## Effet d'un coup selon la classe : guerrier = estafilade et étincelles, ranger = flèche,
 ## magicien = trait violet et éclat, prêtre = cercle doré et lumière sacrée, apprenti = poussière.
+## classes de niveau 2 : l'effet de coup d'une classe parente
+const HIT_OF := {"arbaletrier": "ranger", "paladin": "clerc", "lamesort": "magicien", "druide": "magicien", "traqueur": "ranger", "necro": "magicien"}
+
 static func class_hit(cls: String, from: Vector3, to: Vector3) -> void:
-	match cls:
+	match HIT_OF.get(cls, cls):
 		"guerrier":
 			slash(to)
 			for i in 4:

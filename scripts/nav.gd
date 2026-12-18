@@ -220,7 +220,8 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 	var cur := from
 	var i := 0
 	while i < raw.size():
-		var j := raw.size() - 1
+		# raccourci cherché à 10 cases au plus : au-delà, chaque essai manqué coûtait une longue ligne à sonder
+		var j := mini(raw.size() - 1, i + 10)
 		while j > i and not clear_line(cur, raw[j], mode):
 			j -= 1
 		out.append(raw[j])
@@ -232,7 +233,11 @@ static func find_path(from: Vector3, to: Vector3, mode: int) -> Dictionary:
 ## ou (mode brèche) le bâtiment qui bloque le passage.
 static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: bool, free: bool = false, staff: bool = false):
 	var mode := BREACH if br else (FREE if free else (STAFF if staff else WALK))
-	if U.fdist(obj.position, target) < 0.12:
+	# appelé pour chaque marcheur à chaque image : la position n'est lue qu'une fois, les distances sont calculées sur place
+	var op := obj.position
+	var tx := target.x - op.x
+	var tz := target.z - op.z
+	if tx * tx + tz * tz < 0.0144:
 		return true
 	var nav: Dictionary
 	if obj.has_meta("nav"):
@@ -241,7 +246,7 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 		nav = {}
 		obj.set_meta("nav", nav)
 	if not nav.has("pts") or nav.mode != mode or nav.ver != NAVVER or U.fdist(nav.goal, target) > 1.5:
-		var r := find_path(obj.position, target, mode)
+		var r := find_path(op, target, mode)
 		nav.mode = mode
 		nav.pts = r.pts
 		nav.exact = r.exact
@@ -249,25 +254,34 @@ static func nav_step(obj: Node3D, target: Vector3, speed: float, dt: float, br: 
 		nav.goal = target
 		nav.ver = NAVVER
 	var pts: Array = nav.pts
-	var last: bool = nav.i >= pts.size() - 1
-	var wp: Vector3 = target if (last and nav.exact) else pts[nav.i]
+	var ni: int = nav.i
+	var last := ni >= pts.size() - 1
+	var wp: Vector3 = target if (last and nav.exact) else pts[ni]
 	if br:
 		var occ = OCC.get(idx_of(wp))
-		if occ != null and occ.hp > 0 and U.fdist(obj.position, wp) < 2.4:
+		if occ != null and occ.hp > 0 and U.fdist(op, wp) < 2.4:
 			return occ
-	var d := Vector3(wp.x - obj.position.x, 0, wp.z - obj.position.z)
-	var L := d.length()
+	var dx := wp.x - op.x
+	var dz := wp.z - op.z
+	var L := sqrt(dx * dx + dz * dz)
 	if L < 0.12:
 		if not last:
-			nav.i += 1
+			nav.i = ni + 1
 			return false
 		return true
-	d *= minf(speed * dt, L) / L
-	obj.position += d
-	obj.position.y = U.height_at(obj.position.x, obj.position.z) + G.bridge_lift(obj.position, d)
-	var yaw := atan2(d.x, d.z)
-	var dy := wrapf(yaw - obj.rotation.y, -PI, PI)
-	obj.rotation.y += dy * minf(1, dt * 12)
+	var k := minf(speed * dt, L) / L
+	dx *= k
+	dz *= k
+	# une seule écriture de la position et, si besoin, de l'orientation : chacune se propage à toutes les pièces
+	var np := Vector3(op.x + dx, 0.0, op.z + dz)
+	np.y = U.height_at(np.x, np.z)
+	if not G.BRIDGES.is_empty():
+		np.y += G.bridge_lift(np, Vector3(dx, 0, dz))
+	obj.position = np
+	var ry := obj.rotation.y
+	var dy := wrapf(atan2(dx, dz) - ry, -PI, PI)
+	if absf(dy) > 0.002:
+		obj.rotation.y = ry + dy * minf(1, dt * 12)
 	return false
 
 ## free : monstres seulement. Tous les autres restent sur les routes ; staff : feux follets (routes des employés en plus).

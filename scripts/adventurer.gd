@@ -38,6 +38,8 @@ var skin: int
 var c: Dictionary
 var g: Node3D
 var bucket: Node3D
+## pastille de classe au-dessus de la tête, en vue éloignée (aucune pour les apprentis)
+var badge: Lbl
 var fork: Node3D
 var eq: Node3D
 var pouch: MeshInstance3D
@@ -59,6 +61,9 @@ var final_arrive := Vector3.ZERO
 var exit_dest := Vector3.ZERO
 var depart_dest := Vector3.ZERO
 var foe = null
+## garde qui l'escorte, prison où il est (ou sera) enfermé
+var guard = null
+var jail = null
 var brawl = null
 var bhp := 0.0
 var regen := 0.0
@@ -98,6 +103,20 @@ var bump_t := 0.0
 ## histoire rapportée du donjon, racontée à la prochaine table de taverne : "rare" (exploit : récit peu commun),
 ## "defaite" (déroute racontée quand même : récit ordinaire), "" (rien à raconter)
 var exploit := ""
+## cadence allégée (G.update) : dans le champ de la caméra, temps de logique et de gestes en attente, seuil propre
+var on_screen := true
+var lag := 0.0
+var anim_lag := 0.0
+var lod_i := randi() & 3
+var lod_k := randf_range(0.8, 1.2)
+var road_k := -1
+var road_on := false
+## figurine d'un seul bloc qui remplace le corps articulé en foule ou de très loin (`_lod`), et ses pièces
+## mises de côté, hors de l'arbre, pendant ce temps
+var statue: MeshInstance3D = null
+var statue_mesh: ArrayMesh = null
+var statue_n := 0
+var limbo: Array = []
 
 func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren: bool = false) -> void:
 	cls = cl
@@ -120,14 +139,9 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 	calc_hp()
 	hp = max_hp
 	t = U.rnd(0, 9)
-	match cls:
-		"magicien": tunic = U.pick([0x5a3aa0, 0x3a3a8a, 0x7a2a6a])
-		"clerc": tunic = U.pick([0xf0ece0, 0xe8e0c8])
-		"ranger": tunic = U.pick([0x6a8a3a, 0x7a5a3a, 0x3f6a5a])
-		"guerrier": tunic = U.pick([0xb83a2a, 0x6a6a7a, 0x8a2a2a, 0x3a4a8a])
-		_: tunic = U.pick(D.TUNICS)
+	tunic = U.pick(D.CLASS_TUNICS.get(cls, [D.CLASS_COL.get(cls, 0x8a7a66)]))
 	skin = U.pick(R.skin)
-	c = Chars.make_char(tunic, skin, R.sc * D.HERO_SCALE)
+	c = Chars.make_char(tunic, skin, R.sc * (D.APPRENTI_SCALE if cls == "apprenti" else D.HERO_SCALE))
 	g = c.g
 	g.position = p
 	G.world.add_child(g)
@@ -135,35 +149,11 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 	race_parts(b, race, skin)
 	bucket = Node3D.new()
 	b.add_child(bucket)
-	match cls:
-		"magicien":
-			Gfx.part(bucket, Gfx.cyl(0.52, 0.52, 0.05, 16), 0x4a2a8a, 0, 1.33, 0)
-			Gfx.part(bucket, Gfx.cone(0.36, 0.95, 14), 0x4a2a8a, 0, 1.8, -0.04).rotation.x = -0.18
-			Gfx.part(bucket, Gfx.sph(0.06, 6), 0, 0.12, 1.75, 0.24, {"mat": Gfx.glow(Color(2.6, 2.2, 0.5))})
-			Gfx.part(bucket, Gfx.cone(0.2, 0.45, 10), 0xf3f0ea, 0, 0.82, 0.26).rotation.x = PI - 0.25
-		"clerc":
-			Gfx.part(bucket, Gfx.hemi(0.38, 16), 0xf0ece0, 0, 1.12 + 0.1, -0.03)
-			Gfx.part(bucket, Gfx.cyl(0.39, 0.39, 0.05, 16), 0xd9a632, 0, 1.13, -0.03, {"outline": false})
-			Gfx.part(bucket, Gfx.box(0.06, 0.22, 0.04), 0xffd84a, 0, 0.62, 0.32, {"em": 0xffa000, "emi": 0.6, "outline": false})
-			Gfx.part(bucket, Gfx.box(0.16, 0.06, 0.04), 0xffd84a, 0, 0.66, 0.32, {"em": 0xffa000, "emi": 0.6, "outline": false})
-		"ranger":
-			Gfx.part(bucket, Gfx.cone(0.42, 0.62, 14), 0x2f6a3a, 0, 1.4, -0.06).rotation.x = -0.12
-			Gfx.part(bucket, Gfx.box(0.58, 0.8, 0.06), 0x2f6a3a, 0, 0.62, -0.31).rotation.x = 0.08
-			Gfx.part(bucket, Gfx.sph(0.06, 6), 0xd9a632, 0, 0.98, 0.3, {"outline": false})
-		"guerrier":
-			Gfx.part(bucket, Gfx.hemi(0.37, 16), 0x9aa0aa, 0, 1.18 + 0.1, 0, {"em": 0x8aa0ff, "emi": 0.15})
-			Gfx.part(bucket, Gfx.box(0.06, 0.22, 0.06), 0x9aa0aa, 0, 1.18, 0.35, {"outline": false})
-			for x in [-0.3, 0.3]:
-				Gfx.part(bucket, Gfx.cone(0.07, 0.32, 8), 0xf3ead6, x, 1.45, 0).rotation.z = -x * 2
-				Gfx.part(bucket, Gfx.sph(0.17, 10), 0x9aa0aa, x * 1.15, 0.82, 0).scale = Vector3(1, 0.6, 1)
-		_:
-			var pail := Gfx.part(bucket, Gfx.cyl(0.33, 0.28, 0.34, 14), 0x9aa0a8, 0, 1.47, 0)
-			Gfx.part(pail, Gfx.cyl(0.02, 0.02, 0.5, 6), 0x707070, 0, 0.05, 0.3, {"outline": false}).rotation.z = PI / 2
-	Chars.outfit(bucket, cls, tunic)
+	_hat()
 	if renown:
 		# couronne dorée et halo : on les reconnaît de loin
 		var cr := Node3D.new()
-		cr.position.y = 1.95 if cls == "magicien" else 1.62
+		cr.position.y = {"magicien": 2.0, "clerc": 1.78}.get(cls, 1.62)
 		b.add_child(cr)
 		Gfx.part(cr, Gfx.cyl(0.24, 0.22, 0.14, 12), 0xffd447, 0, 0, 0, {"em": 0xffa000, "emi": 0.6})
 		for i in 5:
@@ -214,6 +204,7 @@ func _init(lv: int, pur: int, p: Vector3 = U.SPAWN, cl: String = "apprenti", ren
 		horse = Chars.make_horse(U.pick([0x8a5a32, 0x5a3a22, 0xd8d0c0, 0x3a3a3a, 0xb07a40]))
 		g.add_child(horse)
 		c.lift = 0.85
+	Fuse.figure(c)
 	say("En avant, %s !" % horse_name if horse != null else "Me voilà, la gloire !")
 	go(U.TOWN_C + Vector3(U.rnd(-4, 4), 0, U.rnd(-2, 4)), "arrive")
 
@@ -260,6 +251,116 @@ static func race_parts(b: Node3D, race: String, skin: int) -> void:
 		for i in 3:
 			Gfx.part(b, Gfx.cone(0.05, 0.14, 4), 0xe8c040, 0, 1.38 - i * 0.12, -0.25 - i * 0.05, {"outline": false}).rotation.x = -0.4
 
+## Coiffe et tenue de la classe (refaites à la promotion).
+func _hat() -> void:
+	look_changed()
+	Gfx.clear_children(bucket)
+	match cls:
+		"paladin":
+			# casque à nasal d'acier, bandeau et croix d'or, cimier blanc et rouge
+			Gfx.part(bucket, Gfx.hemi(0.38, 16), 0x9aa0aa, 0, 1.28, 0, {"em": 0x8aa0ff, "emi": 0.12})
+			Gfx.part(bucket, Gfx.cyl(0.39, 0.39, 0.07, 16), 0xe8b030, 0, 1.29, 0, {"em": 0xffa000, "emi": 0.3, "outline": false})
+			Gfx.part(bucket, Gfx.box(0.06, 0.26, 0.06), 0x9aa0aa, 0, 1.18, 0.36, {"outline": false})
+			Gfx.part(bucket, Gfx.box(0.05, 0.2, 0.03), 0xe8b030, 0, 1.48, 0.33, {"em": 0xffa000, "emi": 0.4, "outline": false}).rotation.x = -0.5
+			Gfx.part(bucket, Gfx.box(0.14, 0.05, 0.03), 0xe8b030, 0, 1.5, 0.32, {"em": 0xffa000, "emi": 0.4, "outline": false}).rotation.x = -0.5
+			Gfx.part(bucket, Gfx.box(0.07, 0.2, 0.52), 0xf6f2e6, 0, 1.72, -0.04)
+			Gfx.part(bucket, Gfx.box(0.075, 0.08, 0.5), 0xc8362a, 0, 1.84, -0.06, {"outline": false})
+		"arbaletrier":
+			# chapel de fer à bord rabattu, mentonnière de cuir
+			Gfx.part(bucket, Gfx.hemi(0.34, 16), 0x9aa0aa, 0, 1.34, 0, {"em": 0x8aa0ff, "emi": 0.12})
+			Gfx.part(bucket, Gfx.cyl(0.42, 0.47, 0.08, 18), 0x8a909c, 0, 1.33, 0)
+			Gfx.part(bucket, Gfx.box(0.04, 0.3, 0.04), 0x5a3a1e, 0.3, 1.14, 0.12, {"outline": false})
+			Gfx.part(bucket, Gfx.box(0.04, 0.3, 0.04), 0x5a3a1e, -0.3, 1.14, 0.12, {"outline": false})
+		"lamesort":
+			# calotte d'acier surmontée d'une pointe de mage bleu nuit, rune qui luit
+			Gfx.part(bucket, Gfx.hemi(0.37, 16), 0x9aa8d8, 0, 1.3, 0, {"em": 0x6a8aff, "emi": 0.15})
+			Gfx.part(bucket, Gfx.cyl(0.38, 0.38, 0.06, 16), 0x2a3a7a, 0, 1.31, 0, {"outline": false})
+			Gfx.part(bucket, Gfx.cone(0.22, 0.75, 12), 0x2a3a7a, 0, 1.88, -0.08, {"tex": "paint"}).rotation.x = -0.35
+			Gfx.part(bucket, Gfx.box(0.1, 0.1, 0.03), 0, 0, 1.5, 0.34, {"mat": Gfx.glow(Color(0.8, 1.6, 3.5)), "cast": false, "outline": false}).rotation.z = PI / 4
+		"druide":
+			# couronne de feuilles et bois de cerf
+			for i in 9:
+				var a := float(i) / 9 * TAU
+				var lf := Gfx.part(bucket, Gfx.box(0.16, 0.05, 0.1), [0x5ab03a, 0x3a8a2a, 0x8ac04a][i % 3], cos(a) * 0.34, 1.32, sin(a) * 0.34, {"outline": false})
+				lf.rotation = Vector3(0, -a, 0.3)
+			for sx in [-1, 1]:
+				var an := Node3D.new()
+				an.position = Vector3(sx * 0.22, 1.36, -0.02)
+				an.rotation.z = -sx * 0.45
+				bucket.add_child(an)
+				Gfx.part(an, Gfx.cyl(0.035, 0.05, 0.6, 6), 0xd8c49a, 0, 0.3, 0)
+				Gfx.part(an, Gfx.cyl(0.025, 0.035, 0.28, 5), 0xd8c49a, sx * 0.1, 0.38, 0, {"outline": false}).rotation.z = -sx * 0.9
+				Gfx.part(an, Gfx.cyl(0.025, 0.03, 0.22, 5), 0xd8c49a, -sx * 0.06, 0.56, 0, {"outline": false}).rotation.z = sx * 0.7
+		"traqueur":
+			# grand chapeau noir à calotte haute et large bord, boucle d'argent
+			Gfx.part(bucket, Gfx.cyl(0.52, 0.52, 0.05, 18), 0x2a2228, 0, 1.38, 0)
+			Gfx.part(bucket, Gfx.cyl(0.27, 0.33, 0.42, 16), 0x2a2228, 0, 1.6, 0)
+			Gfx.part(bucket, Gfx.cyl(0.335, 0.335, 0.09, 16), 0x8a2a2a, 0, 1.45, 0, {"outline": false})
+			Gfx.part(bucket, Gfx.box(0.13, 0.1, 0.03), 0xd8dce4, 0, 1.45, 0.34, {"em": 0xaabbff, "emi": 0.3, "outline": false})
+		"necro":
+			# capuche profonde violette, crâne au front, yeux verts dans l'ombre
+			Gfx.part(bucket, Gfx.hemi(0.46, 16), 0x3a2050, 0, 1.12, -0.04)
+			Gfx.part(bucket, Gfx.cone(0.3, 0.5, 12), 0x3a2050, 0, 1.72, -0.22).rotation.x = -0.9
+			Gfx.part(bucket, Gfx.sph(0.09, 8), 0xece4d0, 0, 1.4, 0.36, {"outline": false})
+			for sx in [-0.03, 0.03]:
+				Gfx.part(bucket, Gfx.sph(0.018, 4), 0x231a2a, sx, 1.41, 0.44, {"outline": false, "cast": false})
+			Gfx.part(bucket, Gfx.sph(0.05, 6), 0, 0.2, 1.62, 0.2, {"mat": Gfx.glow(Color(0.6, 3.2, 1.4)), "cast": false, "outline": false})
+		"magicien":
+			# chapeau pointu très haut, à large bord
+			Gfx.part(bucket, Gfx.cyl(0.68, 0.68, 0.05, 16), 0x8a50d8, 0, 1.33, 0, {"tex": "paint"})
+			Gfx.part(bucket, Gfx.cone(0.38, 1.25, 14), 0x8a50d8, 0, 1.95, -0.06, {"tex": "paint"}).rotation.x = -0.18
+			Gfx.part(bucket, Gfx.cyl(0.37, 0.39, 0.1, 14), 0xe8c040, 0, 1.4, 0, {"outline": false})
+			Gfx.part(bucket, Gfx.sph(0.08, 6), 0, 0.12, 1.78, 0.26, {"mat": Gfx.glow(Color(2.6, 2.2, 0.5))})
+			Gfx.part(bucket, Gfx.cone(0.2, 0.45, 10), 0xf3f0ea, 0, 0.82, 0.26).rotation.x = PI - 0.25
+		"clerc":
+			# mitre blanche à croix dorée, auréole
+			Gfx.part(bucket, Gfx.hemi(0.38, 16), 0xf0ece0, 0, 1.12 + 0.1, -0.03)
+			Gfx.part(bucket, Gfx.cyl(0.39, 0.39, 0.05, 16), 0xd9a632, 0, 1.13, -0.03, {"outline": false})
+			var mi := Node3D.new()
+			mi.position = Vector3(0, 1.5, -0.03)
+			mi.scale = Vector3(1, 1, 0.62)
+			bucket.add_child(mi)
+			Gfx.part(mi, Gfx.cyl(0.36, 0.33, 0.24, 14), 0xf6f0de, 0, 0.12, 0)
+			Gfx.part(mi, Gfx.cone(0.36, 0.5, 14), 0xf6f0de, 0, 0.49, 0)
+			Gfx.part(mi, Gfx.cyl(0.37, 0.37, 0.06, 14), 0xd9a632, 0, 0.03, 0, {"outline": false})
+			Gfx.part(bucket, Gfx.box(0.05, 0.26, 0.03), 0xffd84a, 0, 1.78, 0.17, {"em": 0xffa000, "emi": 0.6, "outline": false})
+			Gfx.part(bucket, Gfx.box(0.16, 0.05, 0.03), 0xffd84a, 0, 1.82, 0.19, {"em": 0xffa000, "emi": 0.6, "outline": false})
+			Gfx.part(bucket, Gfx.arc_mesh(0.36, 0.035, TAU), 0, 0, 2.42, -0.03, {"mat": Gfx.glow(Color(2.4, 1.9, 0.6)), "cast": false}).rotation.x = PI / 2
+			Gfx.part(bucket, Gfx.box(0.06, 0.22, 0.04), 0xffd84a, 0, 0.62, 0.32, {"em": 0xffa000, "emi": 0.6, "outline": false})
+			Gfx.part(bucket, Gfx.box(0.16, 0.06, 0.04), 0xffd84a, 0, 0.66, 0.32, {"em": 0xffa000, "emi": 0.6, "outline": false})
+		"ranger":
+			# grande capuche, cape ample, plume
+			Gfx.part(bucket, Gfx.cone(0.45, 0.66, 14), 0x4eb04e, 0, 1.42, -0.07, {"tex": "paint"}).rotation.x = -0.14
+			var cp := Gfx.part(bucket, Gfx.box(0.74, 0.84, 0.06), 0x5cc05a, 0, 0.56, -0.33, {"tex": "paint"})
+			cp.rotation.x = 0.1
+			# mantelet de cuir sur les épaules : coupe le vert, pour ne pas passer pour un sapin
+			Gfx.part(bucket, Gfx.cyl(0.3, 0.44, 0.16, 14), 0x7a4a26, 0, 0.9, -0.02, {"tex": "paint"})
+			Gfx.part(bucket, Gfx.box(0.04, 0.5, 0.13), 0xf2c230, 0.27, 1.62, -0.1, {"outline": false}).rotation.z = -0.35
+			Gfx.part(bucket, Gfx.sph(0.06, 6), 0xd9a632, 0, 0.98, 0.3, {"outline": false})
+		"guerrier":
+			# casque à grand cimier, épaulières larges
+			Gfx.part(bucket, Gfx.hemi(0.37, 16), 0x9aa0aa, 0, 1.18 + 0.1, 0, {"em": 0x8aa0ff, "emi": 0.15})
+			Gfx.part(bucket, Gfx.box(0.06, 0.22, 0.06), 0x9aa0aa, 0, 1.18, 0.35, {"outline": false})
+			var crest := Node3D.new()
+			crest.position = Vector3(0, 1.34, -0.02)
+			crest.rotation.y = -PI / 2
+			crest.scale = Vector3(1, 1.15, 0.7)
+			bucket.add_child(crest)
+			Gfx.part(crest, Gfx.arc_mesh(0.34, 0.1, PI * 0.8, 10), D.CLASS_COL.guerrier, 0, 0, 0, {"tex": "paint"}).rotation.z = PI * 0.1
+			for x in [-0.3, 0.3]:
+				Gfx.part(bucket, Gfx.cone(0.07, 0.32, 8), 0xf3ead6, x, 1.45, 0).rotation.z = -x * 2
+				Gfx.part(bucket, Gfx.sph(0.25, 10), 0x9aa0aa, x * 1.4, 0.84, 0).scale = Vector3(1, 0.62, 1)
+				Gfx.part(bucket, Gfx.cyl(0.255, 0.255, 0.05, 12), D.CLASS_COL.guerrier, x * 1.4, 0.8, 0, {"outline": false, "tex": "paint"})
+		_:
+			var pail := Gfx.part(bucket, Gfx.cyl(0.33, 0.28, 0.34, 14), 0x9aa0a8, 0, 1.47, 0)
+			Gfx.part(pail, Gfx.cyl(0.02, 0.02, 0.5, 6), 0x707070, 0, 0.05, 0.3, {"outline": false}).rotation.z = PI / 2
+	Chars.outfit(bucket, cls, tunic)
+	# pastille de classe : aucune pour les apprentis ; refaite à la promotion
+	if cls != "apprenti" and c.has("b"):
+		if badge != null and is_instance_valid(badge.anchor):
+			badge.anchor.queue_free()
+		badge = Lbl.badge(c.b, {"magicien": 2.95, "clerc": 2.8, "paladin": 2.4, "lamesort": 2.6, "druide": 2.6, "traqueur": 2.5}.get(cls, 2.15), cls)
+
 func def() -> int:
 	return D.SHIELDS[shield].def if shield != null else 0
 
@@ -271,12 +372,13 @@ func power() -> float:
 	if race == "gnome" and wep != null and wep.id == "baton": p += 2
 	if renown: p += 2
 	if cls != "apprenti": p += 1
+	if D.CLASS2.has(cls): p += 1
 	if comp: p += 1
-	if wep != null: p += D.TIERS[wep.tier].pow
+	if wep != null: p += D.TIERS[wep.tier].pow + D.WEAPONS[wep.id].get("pow", 0)
 	return p + def() * 0.5
 
 func calc_hp() -> void:
-	max_hp = 25 + 10 * level + 10 * def() + (15 if cls == "guerrier" else 0) + D.RACES[race].hp
+	max_hp = 25 + 10 * level + 10 * def() + {"guerrier": 15, "paladin": 25, "arbaletrier": 10, "lamesort": 15, "druide": 10, "traqueur": 10, "necro": 5}.get(cls, 0) + D.RACES[race].hp
 
 func dmg() -> float:
 	return (3 + 3 * power()) * (1.3 if race == "orc" else 1.0)
@@ -285,6 +387,7 @@ func cls_name() -> String:
 	return D.CLASSES[cls].n
 
 func rebuild_equip() -> void:
+	look_changed()
 	Gfx.clear_children(eq)
 	Gfx.clear_children(anim.gear_r)
 	Gfx.clear_children(anim.gear_l)
@@ -304,6 +407,8 @@ func rebuild_equip() -> void:
 		Gfx.part(qv, Gfx.cyl(0.1, 0.09, 0.55, 8), 0x8a5428, 0, 0, 0)
 		for x in [-0.04, 0.04]:
 			Gfx.part(qv, Gfx.cone(0.04, 0.12, 4), 0xf3ead6, x, 0.34, 0, {"outline": false})
+	for n in [eq, anim.gear_r, anim.gear_l]:
+		Fuse.fuse(n)
 
 func equip_text() -> String:
 	var a := []
@@ -315,13 +420,21 @@ func equip_text() -> String:
 
 ## Achats possibles. shop "boutique" : toute arme (ing : pièces de son arme en rayon, ing_s : boucliers en rayon) ;
 ## shop "" : ce qu'il achèterait si tout était en rayon.
-func shop_list(shop: String = "", ing: int = 1 << 30, ing_s: int = -1) -> Array:
+func shop_list(shop: String = "", ing: int = 1 << 30, ing_s: int = -1, promo := {}, legend := {}) -> Array:
 	if shop == "":
 		shop = "boutique"
 	if ing_s < 0:
 		ing_s = ing
 	var budget := purse - 15
 	var out := []
+	# promotion : l'objet d'une classe de niveau 2 passe avant tout le reste (promo : classe → pièces en rayon)
+	for c in promo:
+		if promo[c] > 0 and can_promote(c) and D.WEAPONS[D.CLASS2[c].wep].p <= budget:
+			return [{"k": "p", "c": c, "w": D.CLASS2[c].wep, "pr": D.WEAPONS[D.CLASS2[c].wep].p, "i": 1}]
+	# objet de légende de sa classe (legend : arme → pièces en rayon)
+	for w in legend:
+		if legend[w] > 0 and can_legend(w) and D.WEAPONS[w].p <= budget:
+			return [{"k": "l", "w": w, "pr": D.WEAPONS[w].p, "i": 1}]
 	var cur: int = wep.tier if wep != null else -1
 	if shop == "boutique" or D.WEAPONS[aff].shop == shop:
 		var ti := D.TIERS.size() - 1
@@ -342,9 +455,48 @@ func shop_list(shop: String = "", ing: int = 1 << 30, ing_s: int = -1) -> Array:
 				break
 	return out
 
-## Ce qu'il peut acheter dans cette boutique, d'après ses étals.
+## Ce qu'il peut acheter dans cette boutique, d'après ses étals (promotion comprise).
 func wants_at(b) -> Array:
-	return shop_list("boutique", b.units(aff), b.units("bouclier"))
+	var promo := {}
+	for c in D.CLASS2:
+		promo[c] = b.units(D.CLASS2[c].wep)
+	var legend := {}
+	for bid in D.LEGEND:
+		legend[D.LEGEND[bid].wep] = b.units(D.LEGEND[bid].wep)
+	return shop_list("boutique", b.units(aff), b.units("bouclier"), promo, legend)
+
+## Peut-il acheter l'objet de légende w ? Sa classe, niveau D.LEGEND_LV, pas déjà en main.
+func can_legend(w: String) -> bool:
+	return D.WEAPONS[w].get("legend", "") == cls and level >= D.LEGEND_LV and (wep == null or wep.id != w)
+
+## Objet de légende en main : la ville en parle.
+func take_legend(w: String) -> void:
+	wep = {"id": w, "tier": 0}
+	if D.WEAPONS[w].two:
+		shield = null
+	rebuild_equip()
+	mood(20, "achat")
+	G.legend_bought(self)
+
+## Peut-il devenir de la classe c (niveau 2) ? Classe parente, niveau suffisant, recherche faite.
+func can_promote(c: String) -> bool:
+	return D.CLASS2[c].from.has(cls) and level >= D.PROMO_LV and G.has_research(c)
+
+## Promotion : nouvelle classe, son arme en main, sa coiffe ; la ville en parle.
+func promote(c: String) -> void:
+	var old := cls
+	cls = c
+	aff = D.CLASS2[c].wep
+	wep = {"id": aff, "tier": 0}
+	if D.WEAPONS[aff].two:
+		shield = null
+	_hat()
+	Fuse.fuse(bucket)
+	calc_hp()
+	hp = max_hp
+	rebuild_equip()
+	no_iron = false
+	G.promoted(self, old)
 
 ## Composants de magicien (vendus à la Boutique).
 func wants_comp() -> bool:
@@ -395,6 +547,7 @@ func needs_counter(b) -> bool:
 
 ## Apparence selon l'état : caleçon si détroussé, nuage de honte si blessé ou détroussé.
 func set_shame() -> void:
+	look_changed()
 	shorts.visible = naked
 	cloud.visible = naked or injured
 	bucket.visible = not naked
@@ -464,34 +617,86 @@ func riding() -> bool:
 	return horse != null and horse.get_parent() == g
 
 func spd_now() -> float:
-	return speed * (1.6 if riding() else 1.0) * (1.5 if G.on_road(g.position) else 1.0) * (0.85 if drunk() else 1.0)
+	# sur une route ? relu seulement en changeant de case (la clé de route est un texte, coûteux à chaque pas)
+	var k := Nav.idx_of(g.position)
+	if k != road_k:
+		road_k = k
+		road_on = G.on_road(g.position)
+	return speed * (1.6 if horse != null and horse.get_parent() == g else 1.0) * (1.5 if road_on else 1.0) * (0.85 if tipsy >= D.TIPSY else 1.0)
 
 func drunk() -> bool:
 	return tipsy >= D.TIPSY
 
-## Ramassé par un garde : 20 s au poste pour dégriser, et une amende.
-func arrest() -> void:
+## Ramassé par le garde gd, qui l'escorte jusqu'à la prison p (cachot réservé).
+func arrest(gd, p) -> void:
 	step_out()
-	tipsy = 0.0
-	G.city.arrests += 1
-	var fine := mini(purse, D.FINE)
-	if fine > 0:
-		purse -= fine
-		G.add_gold(fine, g.position + Vector3(0, 2, 0), false, "amende")
-	mood(-6, "arrest")
-	gripe("arrest")
-	say(U.pick(["Lâchez-moi, je suis un héros !", "J'ai rien fait ! … Presque rien.", "Hic ! Monsieur l'agent…"]), 2.5, "sad")
-	Fx.puff(g.position, "", 0xc8e8ff, 4)
+	if tb != null and G.buildings.has(tb):
+		tb.line = tb.line.filter(func(e): return not e.ms.has(self))
 	tb = null
 	turn = false
+	G.city.arrests += 1
+	mood(-6, "arrest")
+	gripe("arrest")
+	say(U.pick(["Lâchez-moi, je suis un héros !", "J'ai rien fait ! … Presque rien.", "Hic ! Monsieur l'agent…", "Une flamme qui m'arrête ? On aura tout vu."]), 2.5, "sad")
+	Fx.puff(g.position, "", 0xc8e8ff, 4)
+	guard = gd
+	jail = p
 	action = "cell"
+	state = "escort"
+	g.set_meta("nav", {})
+
+## Sans prison libre : le garde le sermonne et le laisse filer, un peu dégrisé.
+func scold() -> void:
+	tipsy = maxf(0.0, tipsy - 1.0)
+	mood(-2, "arrest")
+	say(U.pick(["Oui, monsieur l'agent. Hic.", "Je rentre, je rentre…", "C'est le sol qui penche, pas moi !"]), 2.5, "sad")
+
+## Arrivé à la prison : au cachot pour D.PRISON_T s.
+func lock_up(p) -> void:
+	guard = null
+	jail = p
+	p.res_in = maxi(0, p.res_in - 1)
+	p.inmates.append(self)
+	p.draw_stock()
+	tipsy = 0.0
 	state = "cell"
-	wait = D.CELL
+	wait = D.PRISON_T
 	g.visible = false
+	Fx.sfx("click", p.pos)
+
+## Escorte interrompue (garde assommé, prison rasée…) : il file sans demander son reste.
+func slip_away() -> void:
+	if jail != null and G.buildings.has(jail):
+		jail.res_in = maxi(0, jail.res_in - 1)
+	guard = null
+	jail = null
+	_back_to_road()
+
+## Sortie de prison : l'amende (`pay`) puis retour à la rue par les routes des employés.
+func leave_prison(pay: bool) -> void:
+	var p = jail
+	if p != null and G.buildings.has(p):
+		p.inmates.erase(self)
+		p.draw_stock()
+		g.position = p.door()
+	jail = null
+	g.visible = true
+	if pay:
+		var fine := mini(purse, D.FINE)
+		if fine > 0:
+			purse -= fine
+			G.add_gold(fine, g.position + Vector3(0, 2, 0), false, "amende")
+		say(U.pick(["Cinq pièces pour un lit de paille ? Voleurs !", "Plus jamais. Enfin, pas avant ce soir.", "Ils servent de l'eau, en prison. De l'EAU."]), 3, "sad")
+	_back_to_road()
+
+func _back_to_road() -> void:
+	g.set_meta("nav", {})
+	target = G.nearest_road(g.position)
+	state = "released"
 
 ## Peut-on l'embarquer ? Seuls les solitaires éméchés, dehors, dans la rue.
 func arrestable() -> bool:
-	return drunk() and party == null and g.visible and entered and not exiting and brawl == null and (state == "walk" or state == "queue") and action != "leave" and action != "exit"
+	return guard == null and drunk() and party == null and g.visible and entered and not exiting and brawl == null and (state == "walk" or state == "queue") and action != "leave" and action != "exit"
 
 ## Éméché, il titube et bouscule les habitants qu'il croise (les chargements tombent).
 func _stagger(dt: float) -> void:
@@ -692,14 +897,29 @@ func update(dt: float) -> void:
 			wait -= dt
 			if wait <= 0:
 				finish_dungeon()
+		"escort":
+			# derrière son garde, par les routes des employés jusqu'à la prison
+			if guard == null or not G.vills.has(guard) or guard.prisoner != self or not guard.on_duty():
+				slip_away()
+			else:
+				var gp: Vector3 = guard.g.position
+				var back := (g.position - gp)
+				back = back.normalized() * 1.1 if back.length() > 0.01 else Vector3(0, 0, 1.1)
+				if U.fdist(g.position, gp) > 1.3:
+					moving = not Nav.move_to(g, gp + back, guard.spd() * 1.05, dt, false, true)
+				else:
+					U.face(g, gp)
 		"cell":
-			wait -= dt
-			if wait <= 0:
-				var po = G.find_b("poste")
-				g.position = po.door() if po != null else g.position
-				g.visible = true
+			if jail == null or not G.buildings.has(jail):
+				leave_prison(false)
+			else:
+				wait -= dt
+				if wait <= 0:
+					leave_prison(true)
+		"released":
+			moving = not Nav.move_to(g, target, spd_now(), dt, false, true)
+			if not moving:
 				g.set_meta("nav", {})
-				say(U.pick(["J'ai la tête qui tourne… mais je suis sobre.", "Plus jamais. Enfin, pas avant ce soir.", "Ils servent de l'eau, au poste. De l'EAU."]), 3, "sad")
 				decide()
 		"brawl":
 			if brawl != null and brawl.get("gather", false):
@@ -724,14 +944,104 @@ func update(dt: float) -> void:
 					foe.hit(dmg())
 					_swing(foe.g.position + Vector3(0, 1.0, 0))
 	# hors champ : pas d'animation (les gestes reprennent en revenant à l'écran)
-	if g.visible and not G.seen(g.position):
+	if g.visible and not on_screen:
 		return
-	Chars.walk_anim(c, t, moving)
+	# figurine ou corps articulé : la question n'est reposée qu'une image sur quatre
+	if (G.tick + lod_i) & 3 == 0:
+		_lod()
+	if statue != null:
+		# figurine : seuls le sautillement et le roulis du corps restent (deux écritures sans pièces à suivre)
+		Chars.walk_anim(c, t, moving)
+		if drunk():
+			(c.b as Node3D).rotation.z = sin(t * 2.3) * 0.14 + (sin(t * 10) * 0.07 if moving else 0.0)
+		return
+	# foule dense : gestes une image sur deux ou trois, avec le temps cumulé
+	if G.anim_dt > 0.0:
+		anim_lag += dt
+		if anim_lag < G.anim_dt * lod_k:
+			return
+		dt = anim_lag
+	anim_lag = 0.0
+	Chars.walk_anim(c, t, moving, anim)
 	if drunk() and g.visible and not riding():
-		(c.b as Node3D).rotation.z = sin(t * 2.3) * 0.14 + (sin(t * 10) * 0.07 if moving else 0.0)
+		anim.bz = sin(t * 2.3) * 0.14 + (sin(t * 10) * 0.07 if moving else 0.0)
 	anim.step(dt, t, moving)
 	if riding():
 		Chars.horse_anim(horse, t, moving)
+
+## Niveau de détail : en foule dense ou de très loin (G.statues), un héros qui marche devient une figurine
+## d'un seul bloc (Fuse.statue : même allure, bras au repos), ses pièces attendent hors de l'arbre.
+## Un seul objet à déplacer et à dessiner au lieu d'une vingtaine. Tout le reste (file, terrasse, combat,
+## cheval, héros suivi, geste en cours) garde le corps articulé. Le passage en figurine est étalé (G.lod_left, en microsecondes par image).
+func _lod() -> void:
+	var want: bool = G.statues and g.visible and (state == "walk" or state == "queue") and scene == null and G.focus != self \
+		and anim.g_name == "" and anim.force == "" and anim.feel == "" and not riding()
+	if want == (statue != null):
+		return
+	if not want:
+		lod_off()
+		return
+	if G.lod_left <= 0:
+		return
+	var t0 := Time.get_ticks_usec()
+	var b: Node3D = c.b
+	# la figurine est gardée tant que l'allure ne change pas (look_changed, ou une pièce de plus sur le corps)
+	if statue_mesh == null or statue_n != b.get_child_count():
+		# pose de repos : deux héros de même allure partagent alors la même figurine
+		(c.ra as Node3D).rotation = Vector3(0, 0, 0.04)
+		(c.la as Node3D).rotation = Vector3(0, 0, -0.04)
+		anim.hr.rotation = Vector3(0, 0, -0.04)
+		for f in [c.lf, c.rf]:
+			(f as Node3D).position = Vector3(f.position.x, anim.foot_y, 0.04)
+		statue_mesh = Fuse.statue(b)
+		statue_n = b.get_child_count()
+	G.lod_left -= Time.get_ticks_usec() - t0
+	var mesh := statue_mesh
+	if mesh == null:
+		return
+	for ch in b.get_children():
+		# la pastille de classe reste accrochée au corps
+		if badge != null and ch == badge.anchor:
+			continue
+		b.remove_child(ch)
+		limbo.append(ch)
+	statue = MeshInstance3D.new()
+	statue.mesh = mesh
+	b.add_child(statue)
+	if not g.tree_exiting.is_connected(_free_limbo):
+		g.tree_exiting.connect(_free_limbo)
+
+## L'allure change (tenue, équipement, honte, bourse…) : retour au corps articulé, figurine à refaire.
+func look_changed() -> void:
+	statue_mesh = null
+	lod_off()
+
+## Retour au corps articulé.
+func lod_off() -> void:
+	if statue == null:
+		return
+	var b: Node3D = c.b
+	b.remove_child(statue)
+	statue.queue_free()
+	statue = null
+	for ch in limbo:
+		if is_instance_valid(ch):
+			b.add_child(ch)
+	limbo.clear()
+
+## Le héros quitte l'arbre en figurine (départ, nouvelle partie, fermeture) : ses pièces mises de côté partent avec lui.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for ch in limbo:
+			if is_instance_valid(ch):
+				ch.free()
+
+func _free_limbo() -> void:
+	for ch in limbo:
+		if is_instance_valid(ch):
+			ch.free()
+	limbo.clear()
+	statue_mesh = null
 
 ## Coup porté (camp, bagarre, défense) : élan du corps et effet propre à la classe vers `to`.
 func _swing(to = null) -> void:
@@ -995,6 +1305,7 @@ func finish_service() -> void:
 		Fx.puff(g.position, "", 0xfff2a8, 6)
 	if b.id == "boutique" and wants_comp() and pay(D.B.boutique.price):
 		comp = true
+		look_changed()
 		pouch.visible = true
 		mood(4, "achat")
 		say(U.pick(["Poudre de perlimpinpin : check !", "Trois yeux de triton, s'il vous plaît.", "Ça sent la magie… et le soufre."]), 3, "win")
@@ -1006,6 +1317,16 @@ func finish_service() -> void:
 		for it in wants_at(b):
 			# enseigne de sa classe : plus cher, mais il est ravi
 			if not pay(roundi(it.pr * (D.ENSEIGNE_K if ens == cls else 1.0))):
+				break
+			if it.k == "l":
+				b.take(it.w, 1)
+				take_legend(it.w)
+				got.append("%s %s" % ["ma" if D.WEAPONS[it.w].f else "mon", D.WEAPONS[it.w].n.to_lower()])
+				break
+			if it.k == "p":
+				b.take(it.w, 1)
+				promote(it.c)
+				got.append("%s %s" % ["ma" if D.WEAPONS[it.w].f else "mon", D.WEAPONS[it.w].n.to_lower()])
 				break
 			b.take(aff if it.k == "w" else "bouclier", it.i)
 			if it.k == "w":
@@ -1114,7 +1435,8 @@ func decide(fin: bool = true) -> void:
 				G.message({"archerie": "La Boutique manque d'arcs ! Il faut une archerie, et des porteurs ou un ru jusqu'à la Boutique.",
 					"temple": "La Boutique manque de bâtons étranges ! Il faut un temple, et des porteurs ou un ru jusqu'à la Boutique.",
 					"echoppe": "La Boutique manque de baguettes ! Il faut un atelier d'enchanteur, et des porteurs ou un ru jusqu'à la Boutique.",
-					"forgeron": "La Boutique manque d'armes ! Il faut une forge, et des porteurs ou un ru jusqu'à la Boutique."}[my], 6)
+					"forgeron": "La Boutique manque d'armes ! Il faut une forge, et des porteurs ou un ru jusqu'à la Boutique."}.get(my,
+					"La Boutique manque %s ! Il faut %s, et des porteurs ou un ru jusqu'à la Boutique." % ["d'" + D.WEAPONS[aff].aff.trim_prefix("les ") if D.WEAPONS[aff].aff.begins_with("les a") else "de " + D.WEAPONS[aff].aff.trim_prefix("les "), "une " + D.B[my].name.to_lower()]), 6)
 	# fourbu : un bain d'abord, s'il y a des thermes avec de la place
 	if fatigue > D.BATH_TIRED and line_cd <= 0 and purse >= D.B.bains.price:
 		var bath = G.room_b("bains", 1, g.position)
@@ -1218,18 +1540,21 @@ func _tell_exploit(b) -> void:
 	var kind := exploit
 	exploit = ""
 	var lines := {"rare": ["Et là, d'un seul coup, j'ai tranché le slime en deux !", "Trois monstres, une flèche. Si, si.", "Vous auriez dû voir sa tête quand j'ai chargé !", "J'ai sauvé le butin ET mon pantalon."],
-		"defaite": ["Bon. Ils étaient très nombreux. Au moins douze.", "Je les ai bien eus… jusqu'à ce qu'ils m'aient.", "On ne parle pas du pantalon, d'accord ?"]}
+		"defaite": ["Bon. Ils étaient très nombreux. Au moins douze.", "Je les ai bien eus… jusqu'à ce qu'ils m'aient.", "On ne parle pas du pantalon, d'accord ?"],
+		"epic": ["Le monstre a supplié. J'ai eu pitié. Puis j'ai changé d'avis.", "Ils chanteront ça dans cent ans. Retenez bien mon nom.", "J'ai vu le fond du donjon. Il m'a regardé aussi.", "Silence, tout le monde : ceci est une épopée."]}
 	G.later(1.2, func():
 		if not G.advs.has(self) or state != "inside" or tb != b:
 			exploit = kind
 			return
 		bub.alt_only = false
-		say(U.pick(lines[kind]), 3.5, "win" if kind == "rare" else "")
+		say(U.pick(lines[kind]), 3.5, "" if kind == "defaite" else "win")
 		G.later(3.6, func():
 			if is_instance_valid(g):
 				bub.alt_only = true)
 		if kind == "rare":
 			G.add_rare(g.position, name)
+		elif kind == "epic":
+			G.add_epic(g.position, name)
 		else:
 			G.add_tale(g.position))
 
@@ -1258,6 +1583,7 @@ func after_dungeon(r: Dictionary) -> void:
 	exped += 1
 	if comp:
 		comp = false
+		look_changed()
 		pouch.visible = false
 	var ld := lead()
 	if r.empty:
@@ -1361,6 +1687,7 @@ func focus(on: bool) -> void:
 	ring.visible = on
 
 func settle() -> void:
+	look_changed()
 	if party != null:
 		party.remove(self)
 	if horse_at != null:
@@ -1368,6 +1695,7 @@ func settle() -> void:
 		G.message("%s vend %s pour s'installer." % [name, horse_name], 3)
 	G.city.left("reconverti")
 	G.advs.erase(self)
+	G.adv_set.erase(self)
 	var p := g.position
 	g.queue_free()
 	if G.focus == self:
@@ -1389,4 +1717,4 @@ func status_text() -> String:
 		return {"taverne": "Attablé en terrasse", "auberge": "Dort à l'auberge", "bains": "Se délasse aux bains", "camp": "S'entraîne au camp", "guilde": "Cherche un groupe à la guilde"}.get(tb.id if tb != null else "", "Consomme") if tb != null else "Patiente devant l'entrée"
 	if state == "queue":
 		return "Fait la queue : %s" % tb.d.name
-	return {"brawl": "Bagarre de rue !", "dazed": "Assommé", "dungeon": "Au combat, niveau %d" % (floor_i() + 1), "dungeonWait": "Au combat en groupe, niveau %d" % (floor_i() + 1), "fight": "Défend la ville !", "cell": "Dégrise au poste de garde"}.get(state, ("Attend sa compagnie" + (" à table" if hold and seat >= 0 else "")) if party != null else "Hésite")
+	return {"brawl": "Bagarre de rue !", "dazed": "Assommé", "dungeon": "Au combat, niveau %d" % (floor_i() + 1), "dungeonWait": "Au combat en groupe, niveau %d" % (floor_i() + 1), "fight": "Défend la ville !", "escort": "Mené en prison par la garde", "cell": "En prison (%d s)" % ceili(wait), "released": "Sort de prison"}.get(state, ("Attend sa compagnie" + (" à table" if hold and seat >= 0 else "")) if party != null else "Hésite")

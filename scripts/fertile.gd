@@ -224,8 +224,10 @@ static func _witch_ring(w: World, d: Dictionary, blades: Array, dots: Array, woo
 		for k in 5:
 			var b := TAU * k / 5.0 + a
 			dots.append(_it(_at(q.x + cos(b) * 0.29 * s, q.y + sin(b) * 0.29 * s, 0.9 * s), Vector3(0.8, 0.6, 0.8) * s, U.col(0xfff6e8), Vector3.ZERO, q))
+	d["spots"] = []
 	for i in int(d.r * 2):
 		var q := _disc(d, 0.6)
+		d.spots.append([Vector3(q.x, 0, q.y), 0.3])
 		for k in 5:
 			var b := TAU * k / 5.0
 			leaves.append(_it(_at(q.x + cos(b) * 0.2, q.y + sin(b) * 0.2, 0.16), Vector3(0.22, 0.07, 0.11), _vary(U.col(0x4f9a3a)), Vector3(0, -b, 0.5), q))

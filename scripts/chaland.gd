@@ -1,8 +1,7 @@
 class_name Chaland
 ## Zones de chalandise : un bâtiment qui produit une matière ne la livre qu'à moins de D.REACH (centre à centre),
 ## et le bâtiment qui la reçoit (D.CHAINS) ne se pose que dans la zone d'un de ses fournisseurs.
-## Tant que le fournisseur n'est pas débloqué et que sa matière se récolte à la main (D.HARVEST), les gisements
-## en tiennent lieu, sur un rayon réduit (D.REACH_HAND) : la mine posée ensuite du même côté du gisement couvre la fonderie
+## Quand la matière du fournisseur se récolte à la main (D.HARVEST), les gisements en tiennent lieu aussi, sur un rayon réduit (D.REACH_HAND) : la mine posée ensuite du même côté du gisement couvre la fonderie
 ## (à l'opposé, elle peut être trop loin : l'anneau doré le montre pendant la pose).
 ## Entrepôt (D.STAFF_ONLY) : sa propre zone (D.DEPOT_R). Il reçoit le surplus des producteurs de sa zone et sert de relais :
 ## un client et son fournisseur tous deux dans la zone d'un même entrepôt sont reliés, même loin l'un de l'autre
@@ -10,7 +9,9 @@ class_name Chaland
 
 ## nom avec article, pour les messages
 const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une fonderie", "bucheron": "un bûcheron", "scierie": "une scierie",
-	"mandragore": "un jardin de mandragores", "alambic": "un alambic", "rucher": "un rucher", "ciergerie": "une ciergerie"}
+	"mandragore": "un jardin de mandragores", "alambic": "un alambic", "rucher": "un rucher", "ciergerie": "une ciergerie",
+	"fourbisseur": "un fourbisseur runique", "arbaleterie": "une arbalèterie", "serre": "une serre druidique", "tonnelier": "un tonnelier de pieux",
+	"forge_benie": "une forge bénie", "funebre": "une officine funèbre"}
 
 ## clients livrés sans zone : la bière va à n'importe quelle taverne, qui se pose où l'on veut
 const FREE := ["taverne", "boutique"]
@@ -20,18 +21,30 @@ static var focus_ring: MeshInstance3D = null
 static var ghost_ring: MeshInstance3D = null
 static var _mat: StandardMaterial3D = null
 
-## Fournisseur d'un bâtiment ("" : aucun) et bâtiment qu'il livre ("" : aucun).
-static func supplier(id: String) -> String:
+## Fournisseurs d'un bâtiment et bâtiments qu'il livre (un atelier à deux entrées, D.RECIPE, en a deux ;
+## une fonderie livre la forge et les ateliers hybrides).
+static func suppliers(id: String) -> Array:
+	var out := []
 	for ch in D.CHAINS:
-		if ch[1] == id:
-			return ch[0]
-	return ""
+		if ch[1] == id and not out.has(ch[0]):
+			out.append(ch[0])
+	return out
+
+static func clients(id: String) -> Array:
+	var out := []
+	for ch in D.CHAINS:
+		if ch[0] == id and not out.has(ch[1]):
+			out.append(ch[1])
+	return out
+
+## Premier fournisseur ("" : aucun) et premier client ("" : aucun).
+static func supplier(id: String) -> String:
+	var s := suppliers(id)
+	return s[0] if s.size() else ""
 
 static func client(id: String) -> String:
-	for ch in D.CHAINS:
-		if ch[0] == id:
-			return ch[1]
-	return ""
+	var c := clients(id)
+	return c[0] if c.size() else ""
 
 ## Rayon de la zone à montrer autour du bâtiment id : livraisons, ou terrain du balai enchanté (0 : aucune zone).
 static func radius(id: String) -> float:
@@ -41,6 +54,8 @@ static func radius(id: String) -> float:
 		return D.INN_R
 	if id == "maison":
 		return D.HOUSE_R
+	if id == "poste":
+		return D.PATROL_R
 	if D.STAFF_ONLY.has(id):
 		return D.DEPOT_R
 	return D.REACH if client(id) != "" and not FREE.has(client(id)) else 0.0
@@ -77,13 +92,23 @@ static func serves(f, c) -> bool:
 ## Sorte de gisement qui remplace le fournisseur pas encore débloqué ("" : aucun).
 static func hand_kind(src: String) -> String:
 	var k: String = D.DEPOSIT.get(src, "")
-	return k if D.HARVEST.has(k) and not G.bld_known(src) else ""
+	# la recherche de classe débloque mine et fonderie ensemble : le gisement reste une source à la main
+	return k if D.HARVEST.has(k) else ""
 
-## Zones où le bâtiment id peut être livré : [[centre, rayon]].
+## Zones où le bâtiment id peut être livré : [[centre, rayon]], tous fournisseurs confondus.
 static func zones(id: String) -> Array:
-	var src := supplier(id)
-	if src == "" or FREE.has(id):
-		return []
+	var out := []
+	if id == "prison":
+		# la prison se bâtit dans le secteur de patrouille d'un poste de garde
+		return G.buildings.filter(func(b): return b.id == "poste").map(func(b): return [b.pos, D.PATROL_R])
+	if FREE.has(id):
+		return out
+	for src in suppliers(id):
+		out.append_array(zones_of(id, src))
+	return out
+
+## Zones où le fournisseur src peut livrer le bâtiment id.
+static func zones_of(id: String, src: String) -> Array:
 	var out: Array = G.buildings.filter(func(b): return b.id == src).map(func(b): return [b.pos, D.REACH])
 	# entrepôts dont la zone couvre un fournisseur : relais
 	for dp in depots():
@@ -96,41 +121,75 @@ static func zones(id: String) -> Array:
 				out.append([d.c, D.REACH_HAND])
 	return out
 
-## Le bâtiment id, posé en p, serait-il livré ? (vrai s'il n'a pas de fournisseur)
+## Le bâtiment id, posé en p, serait-il livré ? Dans la zone de chacun de ses fournisseurs (vrai s'il n'en a pas).
 static func covered(p: Vector3, id: String) -> bool:
-	return supplier(id) == "" or FREE.has(id) or zones(id).any(func(z): return U.fdist(z[0], p) <= z[1])
+	return missing(p, id) == ""
+
+## Premier fournisseur dont la zone ne couvre pas p ("" : tous le couvrent).
+static func missing(p: Vector3, id: String) -> String:
+	if id == "prison":
+		return "" if G.post_near(p) != null else "poste"
+	if FREE.has(id):
+		return ""
+	for src in suppliers(id):
+		if not zones_of(id, src).any(func(z): return U.fdist(z[0], p) <= z[1]):
+			return src
+	return ""
 
 ## Bâtiments que b livre, ou qui le livrent.
 static func clients_of(b) -> Array:
-	var c := client(b.id)
-	return G.buildings.filter(func(x): return x.id == c and (serves(b, x) or relay(b, x)))
+	var cs := clients(b.id)
+	return G.buildings.filter(func(x): return cs.has(x.id) and (serves(b, x) or relay(b, x)))
 
 static func suppliers_of(b) -> Array:
-	var s := supplier(b.id)
-	return G.buildings.filter(func(x): return x.id == s and (serves(x, b) or relay(x, b)))
+	var ss := suppliers(b.id)
+	return G.buildings.filter(func(x): return ss.has(x.id) and (serves(x, b) or relay(x, b)))
+
+## Sortes de fournisseurs (ids) qui n'ont aucun bâtiment à portée de b.
+static func lacking(b) -> Array:
+	var have: Array = suppliers_of(b).map(func(x): return x.id)
+	return suppliers(b.id).filter(func(s): return not have.has(s))
 
 ## Où bâtir id : une phrase pour la fiche et les messages (vide : n'importe où).
 static func rule(id: String) -> String:
+	if id == "prison":
+		return "Se bâtit dans le secteur d'un poste de garde, reliée par une route des employés."
 	if D.FERTILE.has(id):
 		return "Se bâtit sur une terre fertile."
 	if D.DEPOSIT.has(id):
 		return "Se bâtit à côté d'%s." % D.DEPOSIT_N[D.DEPOSIT[id]]
-	var s := supplier(id)
-	if s == "" or FREE.has(id):
+	var ss := suppliers(id)
+	if ss.is_empty() or FREE.has(id):
 		return ""
+	if ss.size() > 1:
+		return "Se bâtit dans la zone de chalandise %s à la fois, ou d'entrepôts qui les couvrent." % " et ".join(ss.map(func(x): return "d'" + NOMS[x]))
+	var s: String = ss[0]
 	var k := hand_kind(s)
 	return "Se bâtit près d'%s." % D.DEPOSIT_N[k] if k != "" else "Se bâtit dans la zone de chalandise d'%s, ou d'un entrepôt qui la couvre aussi." % NOMS[s]
 
-## Pourquoi l'emplacement p est refusé, côté chalandise.
-static func why(id: String) -> String:
-	var s := supplier(id)
-	if s == "" or FREE.has(id):
+## Pourquoi l'emplacement p est refusé, côté chalandise (sans p : le premier fournisseur qui manque).
+static func why(id: String, p = null) -> String:
+	if id == "prison":
+		if not G.buildings.any(func(b): return b.id == "poste"):
+			return "Prison : il faut d'abord un poste de garde. Les gardes n'y mènent leurs prisonniers que dans leur secteur."
+		return "Prison : hors du secteur des gardes. À bâtir à %d cases au plus d'un poste de garde (cerclé de vert)." % roundi(D.PATROL_R / 2)
+	if suppliers(id).is_empty() or FREE.has(id):
 		return ""
+	var s: String = missing(p, id) if p != null else ""
+	if s == "":
+		s = supplier(id)
+		for x in suppliers(id):
+			if zones_of(id, x).is_empty():
+				s = x
+				break
+	var two := suppliers(id).size() > 1
 	var k := hand_kind(s)
 	if k != "":
 		return "%s : trop loin. À bâtir près d'%s (zone cerclée de vert) : c'est là que viendra s'installer %s." % [D.B[id].name, D.DEPOSIT_N[k], NOMS[s]]
-	if zones(id).is_empty():
+	if zones_of(id, s).is_empty():
 		return "%s : il faut d'abord bâtir %s. On ne livre que dans sa zone de chalandise." % [D.B[id].name, NOMS[s]]
+	if two:
+		return "%s : hors de la zone de chalandise d'%s. Il faut être à portée de ses deux fournisseurs à la fois (cercles verts), ou d'entrepôts qui les couvrent." % [D.B[id].name, NOMS[s]]
 	return "%s : hors de la zone de chalandise (cerclée de vert) d'%s, ou d'un entrepôt qui la couvre. Personne ne livrera jusqu'ici." % [D.B[id].name, NOMS[s]]
 
 ## ----------------------------------------------------------- anneaux au sol

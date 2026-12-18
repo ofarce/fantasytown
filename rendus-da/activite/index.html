@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bâtiments en activité — la Grotte Rentable</title>
+<meta name="claude:search" content="Planche de lisibilité pour un jeu de gestion en 3D : chaque bâtiment producteur montré deux fois, en activité (pièce géante animée, fenêtres et foyers allumés, fumée, texte de production) et à l arrêt (tout éteint et immobile, vignette de papier qui dit pourquoi).">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* même habillage que les autres planches du jeu ; par piste : vue d'ensemble et gros plan côte à côte */
+:root{color-scheme:dark;--bg:#17131d;--card:#2b2436;--ink:#f3ead8;--mute:#bfb3a2;--line:#3c3349;--gold:#ffc531;--display:Alegreya,Georgia,serif;--body:"Alegreya Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+h1,h2{font-family:var(--display);line-height:1.1;margin:0;text-wrap:balance}h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,36px)}
+p{max-width:66ch;margin:.5em 0}.lead,figcaption{color:var(--mute)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 20px}header{padding:36px 0 20px}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}nav .wrap{display:flex;gap:4px 20px;overflow-x:auto;padding-block:12px}
+nav a{flex:none;color:var(--ink);text-underline-offset:4px}a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+section{padding:40px 0;border-top:1px solid var(--line)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}figure{margin:0}img{display:block;width:100%;height:auto;border-radius:6px}figcaption{font-size:15px;margin-top:6px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;margin:0}dt{font-weight:700;color:var(--gold)}dd{margin:2px 0 0}
+@media(max-width:820px){.pair,dl{grid-template-columns:1fr}dl{gap:14px}}
+</style></head><body>
+<body>
+<header><div class="wrap"><h1>Voir d'un coup d'œil qu'un bâtiment travaille</h1>
+<p>Chaque bâtiment producteur est montré deux fois. À gauche il travaille, à droite il est à l'arrêt. Captures dans le moteur du jeu, à la distance de jeu (style 14).</p>
+<p><strong>La règle proposée :</strong> ce qui bouge travaille. Un bâtiment en activité anime sa pièce géante (marteau, scie, roue, abeille…), garde fenêtres et foyers allumés, fume, et affiche « +1 épée » à chaque objet. À l'arrêt, tout s'éteint et s'immobilise, et une vignette de papier dit pourquoi. Elle est à l'encre quand le bâtiment attend (plus de matière, stock plein) et en rouge quand il est bloqué (sans employé, grève, pas de route), comme le veut la charte du registre.</p></div></header>
+<nav><div class="wrap"><a href="#p1">Page 1 : récolte, Guerrier, Ranger</a><a href="#p2">Page 2 : Magicien, Prêtre, accueil</a><a href="#suite">À décider</a></div></nav>
+<section id="p1"><div class="wrap"><h2>Page 1 : champ, brasserie, ferme, mine, fonderie, forge, bûcheron, scierie, archerie</h2>
+<figure><img src="page1.webp" alt="Page 1 animée : neuf bâtiments en activité à gauche, à l'arrêt à droite"><figcaption>En mouvement : le marteau frappe l'enclume, la roue de la mine et la lame de la scierie tournent, la cognée fend en jetant des copeaux, la flèche se plante dans la cible, le foudre déborde de mousse.</figcaption></figure>
+<figure><img src="page1.jpg" alt="Page 1, image fixe en pleine définition"><figcaption>Image fixe : même sans mouvement, la fonderie et la forge éteintes se distinguent tout de suite.</figcaption></figure></div></section>
+<section id="p2"><div class="wrap"><h2>Page 2 : mandragores, alambic, atelier d'enchanteur, rucher, ciergerie, temple, carrière, taverne, auberge</h2>
+<figure><img src="page2.webp" alt="Page 2 animée : neuf bâtiments en activité à gauche, à l'arrêt à droite"><figcaption>En mouvement : la mandragore hurle, la fiole bouillonne, les étoiles du chapeau tournent, l'abeille fait des huit, les cierges vacillent, l'auréole flotte, la grue pivote.</figcaption></figure>
+<figure><img src="page2.jpg" alt="Page 2, image fixe en pleine définition"><figcaption>Image fixe : fiole, auréole, cierges et lune de l'auberge éteints à l'arrêt.</figcaption></figure></div></section>
+<section id="suite"><div class="wrap"><h2>À décider</h2>
+<dl><div><dt>Ce qui marche déjà</dt><dd>L'extinction (foyers, fenêtres, lampes) se voit même en image fixe. Le mouvement de la pièce géante se repère de loin, sans passer la souris.</dd></div>
+<div><dt>Points faibles</dt><dd>Les fenêtres de la taverne restent claires à l'arrêt : leur teinte n'est pas celle des autres vitres. La girouette de la ferme et la gerbe du champ bougent peu : on pourrait leur préférer un geste plus franc (épouvantail qui salue, faux). La vignette du rang du fond recouvre parfois le nom du rang de devant (planche seulement).</dd></div>
+<div><dt>En jeu</dt><dd>Implémenté (<code>scripts/activite.gd</code>) : l.animation suit l.état réel du bâtiment, les pièces animées restent hors de la fusion de <code>Bake</code> (+2 % d.appels de dessin), la vignette passe par <code>Lbl</code>, visible sans Alt, après 3 s d.arrêt. Hors champ, rien n.est animé.</dd></div></dl></div></section>
+</body></html>

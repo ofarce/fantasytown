@@ -279,7 +279,7 @@ static func _client_at(p: Vector3, k: String):
 	if b == null or b.build_k < 1.0:
 		return null
 	if D.STAFF_ONLY.has(b.id):
-		return b if b.depot_room() > 0 else null
+		return b if b.depot_room(k) > 0 else null
 	for ch in D.CHAINS:
 		if ch[2] == k and ch[1] == b.id:
 			return b if b.room_in(k) > 0 else null
@@ -294,7 +294,7 @@ static func _deliver(b, k: String) -> void:
 static func update(dt: float) -> void:
 	if G.CANALS.is_empty():
 		return
-	var step := D.CANAL_SPD * dt
+	var step := D.CANAL_SPD * G.canal_fast() * dt
 	for k in G.CANALS:
 		var cc: Dictionary = G.CANALS[k]
 		if cc.turn and is_instance_valid(cc.spin):
@@ -323,7 +323,7 @@ static func update(dt: float) -> void:
 			_place_item(G.CANALS[k], it)
 	_feed_t -= dt
 	if _feed_t <= 0:
-		_feed_t = D.CANAL_FEED
+		_feed_t = D.CANAL_FEED / G.canal_fast()
 		_feed()
 
 ## Le chargement en bout de case passe à la suivante ou chez le client ; vrai s'il a quitté la case.

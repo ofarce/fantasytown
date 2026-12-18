@@ -161,6 +161,11 @@ static func make(id: String) -> Node3D:
 		BLook.dress(n, id)
 		Style.bid = ""
 		return n
+	if DistLook.IDEA.has(id):
+		# modèles propres (scripts/distlook.gd) : ateliers de légende et hybrides, maison, entrepôt, buvette
+		DistLook.build(n, id)
+		Style.bid = ""
+		return n
 	var P := Gfx.part
 	var box := Gfx.box
 	var cyl := Gfx.cyl
@@ -337,6 +342,55 @@ static func make(id: String) -> Node3D:
 				P.call(n, cyl.call(0.03, 0.03, 1.6, 6), 0x7a5030, -1.9, 0.8, 0.6 + i * 0.3).rotation.z = 0.15
 				P.call(n, cone.call(0.06, 0.2, 6), 0xdfe6f0, -1.78, 1.65, 0.6 + i * 0.3, {"outline": false})
 			Gfx.sign_board(n, "Poste de garde", 1.8, 0.42, 0, 2.55, 1.7, 0, "#3d5a3a")
+		"prison":
+			# geôle de pierre : corps trapu à fenêtres grillagées, tour ronde au coin, porte cloutée, préau grillagé
+			var stone := 0x8a8780
+			P.call(n, box.call(5.6, 0.3, 5.4), 0x9a948a, 0, 0.15, 0)
+			P.call(n, box.call(4.2, 2.5, 3.2), stone, 0.2, 1.55, -0.7)
+			Gfx.roof(n, 4.8, 1.2, 3.8, 0x4a4a5a, 0.2, 2.8, -0.7)
+			# soubassement et chaînages d'angle plus sombres
+			P.call(n, box.call(4.35, 0.35, 3.35), 0x6e6b66, 0.2, 0.47, -0.7)
+			for q in [[-1.9, 0.9], [2.3, 0.9], [2.3, -2.3]]:
+				P.call(n, box.call(0.3, 2.5, 0.3), 0x6e6b66, q[0], 1.55, q[1])
+			# fenêtres à barreaux : en façade, de part et d'autre de la porte, et sur les côtés
+			for q in [[-1.1, 0.92, 0.0], [1.5, 0.92, 0.0], [2.32, -0.7, PI / 2], [-1.92, -0.7, -PI / 2]]:
+				var wn := Node3D.new()
+				wn.position = Vector3(q[0], 1.85, q[1])
+				wn.rotation.y = q[2]
+				n.add_child(wn)
+				P.call(wn, box.call(0.7, 0.6, 0.08), 0x5a5650, 0, 0, 0)
+				P.call(wn, box.call(0.55, 0.46, 0.1), 0x1c1614, 0, 0, 0.01, {"outline": false})
+				for i in 4:
+					P.call(wn, cyl.call(0.025, 0.025, 0.5, 5), 0x3a3a40, -0.2 + i * 0.133, 0, 0.07, {"outline": false})
+			# porte cloutée sous un linteau de pierre
+			P.call(n, box.call(1.15, 0.22, 0.2), 0x6e6b66, 0.2, 1.95, 0.95)
+			P.call(n, box.call(0.95, 1.55, 0.1), 0x4a3020, 0.2, 1.08, 0.92)
+			for i in 3:
+				for j in 3:
+					P.call(n, sph.call(0.04, 5), 0x2a2a30, -0.1 + i * 0.3, 0.6 + j * 0.45, 0.98, {"outline": false})
+			P.call(n, box.call(0.95, 0.07, 0.04), 0x2a2a30, 0.2, 1.45, 0.99, {"outline": false})
+			P.call(n, box.call(0.95, 0.07, 0.04), 0x2a2a30, 0.2, 0.75, 0.99, {"outline": false})
+			# tour ronde du guet, au coin arrière gauche, coiffée d'ardoise
+			P.call(n, cyl.call(0.95, 1.05, 3.6, 14), stone, -1.75, 2.1, -1.95)
+			P.call(n, cyl.call(1.1, 1.1, 0.3, 14), 0x6e6b66, -1.75, 3.95, -1.95)
+			P.call(n, cone.call(1.2, 1.5, 14), 0x4a4a5a, -1.75, 4.85, -1.95)
+			P.call(n, box.call(0.22, 0.5, 0.08), 0x1c1614, -1.75, 3.1, -0.93, {"outline": false})
+			win.call(-2.55, 2.9, -1.95, 0.25, 0.4)
+			# préau des détenus devant, à droite : grille de fer, banc, boulet et chaîne
+			for i in 6:
+				P.call(n, cyl.call(0.03, 0.03, 1.2, 5), 0x3a3a40, 1.0 + i * 0.32, 0.9, 2.5, {"outline": false})
+			for i in 4:
+				P.call(n, cyl.call(0.03, 0.03, 1.2, 5), 0x3a3a40, 2.6, 0.9, 1.1 + i * 0.35, {"outline": false})
+			P.call(n, box.call(1.7, 0.06, 0.06), 0x3a3a40, 1.8, 1.48, 2.5)
+			P.call(n, box.call(0.06, 0.06, 1.45), 0x3a3a40, 2.6, 1.48, 1.78)
+			P.call(n, box.call(1.1, 0.12, 0.35), 0x7a5030, 1.75, 0.55, 1.35)
+			P.call(n, sph.call(0.2, 10), 0x2a2a30, 1.2, 0.5, 2.05)
+			for i in 4:
+				P.call(n, Gfx.arc_mesh(0.06, 0.02, TAU, 8, 4), 0x4a4a52, 1.35 + i * 0.1, 0.32, 1.95 - i * 0.08, {"outline": false}).rotation.x = PI / 2 * (i % 2)
+			# lanterne de faction près de la porte
+			P.call(n, cyl.call(0.03, 0.03, 0.5, 6), 0x3a2a1a, 0.95, 2.05, 1.05)
+			P.call(n, box.call(0.2, 0.26, 0.2), 0xffd37a, 0.95, 1.75, 1.08, {"em": 0xffa53a, "emi": 1.4})
+			Gfx.sign_board(n, "Prison", 1.3, 0.38, 0.2, 2.35, 1.07, 0, "#3a3a4a")
 		"carriere":
 			rk.call(1.7, -0.5, 0.5, -1.0, 1.2, 0.95, 0.8, 0x9a968c)
 			rk.call(1.1, 1.3, 0.4, -1.1, 1, 1.1, 0.9, 0x8a867c)
@@ -436,53 +490,6 @@ static func make(id: String) -> Node3D:
 			P.call(n, cyl.call(0.42, 0.42, 0.04, 14), 0, -1.6, 0.66, 1.7, {"mat": Gfx.glow(Color(0.6, 2.6, 0.8)), "cast": false})
 			Gfx.sign_board(n, "Composants magiques", 2.0, 0.42, 0, 2.45, 0.98, 0, "#3a1a5a")
 			fx.append({"sparks": Vector3(-1.6, 0.8, 1.7), "magic": true})
-		"maison":
-			# logis des feux follets : chaumière ronde, fenêtres à la lueur bleutée, lanterne-follet sur la cheminée
-			P.call(n, box.call(3.3, 0.25, 3.1), 0x9a948a, 0, 0.12, 0)
-			P.call(n, box.call(2.5, 1.7, 2.2), 0xe6dcc4, 0, 1.1, -0.2)
-			beams.call(2.5, 1.7, 2.2, 0.25)
-			Gfx.roof(n, 3.1, 1.5, 2.8, 0x4a7ab0, 0, 1.95, -0.2)
-			door.call(0.92, 0.25)
-			for x in [-0.8, 0.8]:
-				P.call(n, box.call(0.62, 0.56, 0.08), beam, x, 1.25, 0.9)
-				P.call(n, box.call(0.48, 0.42, 0.1), 0, x, 1.25, 0.91, {"mat": Gfx.glow(Color(0.7, 1.4, 2.4)), "outline": false})
-			P.call(n, box.call(0.36, 0.9, 0.36), 0x8a7a6a, 0.75, 2.8, -0.7)
-			P.call(n, sph.call(0.22, 10), 0, 0.75, 3.42, -0.7, {"mat": Gfx.glow(Color(0.9, 1.7, 2.8)), "cast": false})
-			# boîte aux lettres et pot de fleurs
-			P.call(n, cyl.call(0.05, 0.05, 0.8, 6), beam, 1.35, 0.65, 1.25)
-			P.call(n, box.call(0.3, 0.22, 0.36), 0x3d6fae, 1.35, 1.12, 1.25)
-			P.call(n, cyl.call(0.18, 0.14, 0.26, 10), 0xb0603a, -1.3, 0.38, 1.2)
-			for q in [[-1.36, 0xff8ac8], [-1.22, 0xffd84a]]:
-				P.call(n, sph.call(0.1, 6), q[1], q[0], 0.6, 1.2)
-			Gfx.sign_board(n, "Logis", 1.1, 0.34, 0, 2.3, 0.95, 0, "#2a3f6a")
-		"entrepot":
-			# hangar des feux follets : grande halle à colombages, double porte charretière, quai de caisses et de tonneaux, palan
-			P.call(n, box.call(5.6, 0.3, 5.4), 0x9a948a, 0, 0.15, 0)
-			P.call(n, box.call(4.6, 2.3, 3.6), 0xd2b88c, 0, 1.45, -0.6)
-			beams.call(4.6, 2.3, 3.6, 0.3)
-			Gfx.roof(n, 5.3, 1.7, 4.3, 0x8a6a3a, 0, 2.6, -0.6)
-			# double porte charretière, battants ouverts sur la pénombre
-			P.call(n, box.call(1.9, 1.75, 0.08), beam, 0, 1.18, 1.21)
-			P.call(n, box.call(1.7, 1.6, 0.1), 0x2a2018, 0, 1.12, 1.22, {"outline": false})
-			for sx in [-1, 1]:
-				var lf: Node3D = P.call(n, box.call(0.85, 1.55, 0.08), 0x7a4a26, sx * 1.25, 1.1, 1.55)
-				lf.rotation.y = sx * 0.9
-				P.call(n, box.call(0.78, 0.08, 0.1), 0x4a2a14, sx * 1.25, 1.5, 1.56, {"outline": false}).rotation.y = sx * 0.9
-			# lucarne et palan avec sa caisse suspendue
-			win.call(0, 2.25, 1.22, 0.6, 0.4)
-			P.call(n, box.call(0.16, 0.16, 1.4), beam, 0, 2.95, 1.5)
-			P.call(n, cyl.call(0.02, 0.02, 1.2, 4), 0x3a2a1a, 0, 2.3, 2.15, {"outline": false})
-			P.call(n, box.call(0.5, 0.45, 0.5), 0xb08048, 0, 1.55, 2.15)
-			# quai de chargement : caisses empilées, tonneaux, sacs
-			for q in [[-2.1, 0.55, 2.0, 0.7], [-1.5, 0.55, 2.2, 0.6], [-2.0, 1.15, 2.05, 0.55], [2.2, 0.55, -1.8, 0.7], [2.2, 1.2, -1.9, 0.55]]:
-				P.call(n, box.call(q[3], q[3], q[3]), 0xb08048, q[0], q[1] - 0.15 + q[3] / 2 - 0.05, q[2])
-				P.call(n, box.call(q[3] + 0.02, 0.07, q[3] + 0.02), 0x6a4424, q[0], q[1] - 0.15 + q[3] / 2 - 0.05, q[2], {"outline": false})
-			for q in [[2.1, 1.9], [2.3, 1.2], [1.6, 2.2]]:
-				P.call(n, cyl.call(0.3, 0.3, 0.7, 12), 0x8a5428, q[0], 0.65, q[1])
-				P.call(n, cyl.call(0.31, 0.31, 0.06, 12), 0x3a2a1a, q[0], 0.82, q[1], {"outline": false})
-			for q in [[-2.3, -1.4], [-2.35, -0.8]]:
-				P.call(n, sph.call(0.32, 8), 0xd8c8a0, q[0], 0.5, q[1]).scale = Vector3(1, 0.75, 1.15)
-			Gfx.sign_board(n, "Entrepôt", 1.6, 0.42, 0, 3.15, 1.3, 0, "#4a3418")
 		"bains":
 			# thermes : maison de bains au fond, bassin fumant devant, colonnes, serviettes et seaux
 			P.call(n, box.call(5.9, 0.22, 5.9), 0xb8b0a2, 0, 0.11, 0)
@@ -515,39 +522,6 @@ static func make(id: String) -> Node3D:
 			Gfx.sign_board(n, "Bains", 1.4, 0.42, 0, 2.45, -0.4, 0, "#1f5a64")
 			fx.append({"smoke": Vector3(-0.8, 0.8, 1.3)})
 			fx.append({"smoke": Vector3(0.9, 0.8, 1.5)})
-		"buvette":
-			# petite cabane du personnel : auvent, banc, tonneau en perce, tabliers pendus, panneau « Personnel »
-			P.call(n, box.call(3.3, 0.25, 3.1), 0x9a948a, 0, 0.12, 0)
-			P.call(n, box.call(2.6, 1.7, 2.0), 0xd8c49a, 0, 1.1, -0.45)
-			beams.call(2.6, 1.7, 2.0, 0.25)
-			Gfx.roof(n, 3.2, 1.2, 2.6, 0x5a7a3a, 0, 1.95, -0.45)
-			door.call(0.57, 0.25)
-			win.call(-0.85, 1.25, 0.57)
-			# auvent sur deux poteaux
-			for x in [-1.4, 1.4]:
-				P.call(n, cyl.call(0.07, 0.08, 1.8, 8), beam, x, 1.15, 1.35)
-			P.call(n, box.call(3.1, 0.08, 1.0), 0x6a8a3a, 0, 2.05, 1.0).rotation.x = 0.22
-			# banc et table
-			P.call(n, box.call(1.5, 0.08, 0.36), 0x8a5a2a, 0.55, 0.5, 1.45)
-			for x in [-0.1, 1.2]:
-				P.call(n, box.call(0.08, 0.35, 0.3), 0x6b4424, x, 0.33, 1.45)
-			P.call(n, box.call(1.2, 0.08, 0.6), 0x9a6434, 0.55, 0.82, 0.85)
-			P.call(n, box.call(0.1, 0.55, 0.1), 0x6b4424, 0.55, 0.53, 0.85)
-			# chopes sur la table
-			for x in [0.2, 0.8]:
-				P.call(n, cyl.call(0.08, 0.08, 0.18, 8), 0xe0a040, x, 0.95, 0.85)
-				P.call(n, cyl.call(0.085, 0.085, 0.05, 8), 0xfff6e0, x, 1.06, 0.85, {"outline": false})
-			# tonneau en perce
-			P.call(n, cyl.call(0.36, 0.36, 0.7, 12), 0x8a5a2a, -1.2, 0.62, 1.15).rotation.x = PI / 2
-			for zz in [0.88, 1.42]:
-				P.call(n, cyl.call(0.37, 0.37, 0.05, 12), 0x55545e, -1.2, 0.62, zz, {"outline": false}).rotation.x = PI / 2
-			P.call(n, cyl.call(0.04, 0.04, 0.2, 6), 0xd4a838, -1.2, 0.5, 1.55, {"outline": false}).rotation.x = PI / 2
-			# tabliers pendus à la façade
-			for q in [[0.35, 0xf3ead6], [0.75, 0xc8442f]]:
-				P.call(n, box.call(0.3, 0.5, 0.04), q[1], q[0], 1.3, 0.57)
-			Gfx.sign_board(n, "Personnel", 1.5, 0.36, 0, 2.35, 0.6, 0, "#2f4a1f")
-			P.call(n, box.call(0.32, 0.8, 0.32), 0x8a7a6a, 0.8, 2.6, -0.9)
-			fx.append({"smoke": Vector3(0.8, 3.1, -0.9)})
 		"boutique":
 			# halle du marché : quatre tréteaux en arc devant la halle, garnis selon les étals (Building._draw_shelves)
 			n.set_meta("etals", BoutLook.halle(n))
@@ -845,16 +819,19 @@ static func make(id: String) -> Node3D:
 			P.call(n, box.call(0.42, 0.45, 0.2), 0x3f7fd6, 0.3, 1.0, 0.5)
 			Gfx.sign_board(n, "Ferme", 1.0, 0.32, 0.0, 0.62, 1.9, 0, "#6a3020")
 		"champ":
-			P.call(n, box.call(3.8, 0.1, 3.8), 0x7a5430, 0, 0.05, 0, {"cast": false})
-			for i in 5:
-				P.call(n, box.call(0.12, 0.05, 3.5), 0x5a3a20, -1.5 + i * 0.75, 0.11, 0, {"outline": false, "cast": false})
-				for j in 6:
-					var tuft := P.call(n, cone.call(0.16, 0.75, 6), U.pick([0xe8c040, 0xf0cc50, 0xdcb43a]), -1.5 + i * 0.75 + U.rnd(-0.08, 0.08), 0.45, -1.55 + j * 0.62, {"outline": false})
+			# 3×3 : grand carré d'orge, sillons, clôture sur les côtés
+			var S := 5.7
+			P.call(n, box.call(S, 0.1, S), 0x7a5430, 0, 0.05, 0, {"cast": false})
+			for i in 7:
+				var x := -2.4 + i * 0.8
+				P.call(n, box.call(0.12, 0.05, S - 0.3), 0x5a3a20, x, 0.11, 0, {"outline": false, "cast": false})
+				for j in 9:
+					var tuft := P.call(n, cone.call(0.16, 0.75, 6), U.pick([0xe8c040, 0xf0cc50, 0xdcb43a]), x + U.rnd(-0.08, 0.08), 0.45, -2.4 + j * 0.6, {"outline": false})
 					tuft.rotation.z = U.rnd(-0.15, 0.15)
-			for x in [-1.95, 1.95]:
-				P.call(n, box.call(0.08, 0.5, 3.9), 0xe8d8b8, x, 0.25, 0, {"outline": false})
-			_pile(n, Vector3(1.6, 0.1, 2.3))
-			Gfx.sign_board(n, "Orge", 0.9, 0.32, -1.5, 0.75, 2.05, 0, "#8a6a20")
+			for x in [-S / 2, S / 2]:
+				P.call(n, box.call(0.08, 0.5, S + 0.1), 0xe8d8b8, x, 0.25, 0, {"outline": false})
+			_pile(n, Vector3(2.4, 0.1, 3.3))
+			Gfx.sign_board(n, "Orge", 0.9, 0.32, -2.3, 0.75, 3.05, 0, "#8a6a20")
 		"brasserie":
 			P.call(n, box.call(3.6, 0.3, 3.4), 0x9a948a, 0, 0.15, -0.2)
 			P.call(n, box.call(3.2, 2.2, 2.6), 0xd8b890, 0, 1.4, -0.5)
@@ -1060,8 +1037,24 @@ static func make(id: String) -> Node3D:
 	if Style.detail():
 		BDetail.walls(n, id)
 	BLook.dress(n, id)
+	if ENLARGE.has(id):
+		_enlarge(n, 1.5)
 	Style.bid = ""
 	return n
+
+## Modèles dessinés pour 2×2, posés en 3×3 : agrandis pièce par pièce (les métas qui sont des nœuds suivent),
+## points de fumée et d'étincelles compris.
+const ENLARGE := ["ferme", "bucheron", "mine", "mandragore", "rucher", "carriere"]
+
+static func _enlarge(n: Node3D, k: float) -> void:
+	var t := Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO)
+	for c in n.get_children():
+		if c is Node3D:
+			c.transform = t * c.transform
+	for f in n.get_meta("fx", []):
+		for key in ["smoke", "sparks"]:
+			if f.has(key):
+				f[key] = f[key] * k
 
 ## Change un personnage en pierre : toutes ses pièces prennent la même teinte.
 static func _petrify(n: Node) -> void:
@@ -1098,6 +1091,13 @@ static func icon_svg(id: String) -> String:
 		"kiosque": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M6 16 L27 2 L48 16z" fill="#9a4ad8" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M11 16 V34 M43 16 V34" stroke="#5a3720" stroke-width="3"/><rect x="5" y="33" width="44" height="7" fill="#9a6434" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M23 29 V19 L33 17 V27" fill="none" stroke="#3a2314" stroke-width="2.500"/><circle cx="21" cy="29" r="3" fill="#3a2314"/><circle cx="31" cy="27" r="3" fill="#3a2314"/></svg>'
 		"recherche": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M6 8 C14 4 22 5 27 9 C32 5 40 4 48 8 V36 C40 32 32 33 27 37 C22 33 14 32 6 36z" fill="#f6ebcd" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M27 9 V37" stroke="#3a2314" stroke-width="2"/><path d="M11 14 h11 M11 20 h11 M11 26 h8" stroke="#8a6a3a" stroke-width="2"/><path d="M37 29 V20 M37 22 L32 17 M37 20 L42 14" stroke="#5c9e3c" stroke-width="2.500" fill="none"/><circle cx="32" cy="16" r="2.500" fill="#d4432c"/><circle cx="42" cy="13" r="2.500" fill="#f5b82e"/><circle cx="37" cy="30" r="2.500" fill="#3f6fb5"/></svg>'
 		"archerie": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="26" height="22" fill="#d2b07a" stroke="#3a2314" stroke-width="2"/><path d="M3 20 L19 6 L35 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><circle cx="43" cy="27" r="9" fill="#f3ead6" stroke="#3a2314" stroke-width="2"/><circle cx="43" cy="27" r="6" fill="#d4432c"/><circle cx="43" cy="27" r="2.5" fill="#f3ead6"/></svg>' % r
+		"arbaleterie": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="26" height="22" fill="#c0a070" stroke="#3a2314" stroke-width="2"/><path d="M3 20 L19 6 L35 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M44 40 V14" stroke="#6b4424" stroke-width="5" stroke-linecap="round"/><path d="M34 20 Q44 10 54 20" fill="none" stroke="#9aa0aa" stroke-width="3.5"/><path d="M34 20 L44 26 L54 20" fill="none" stroke="#f3ead6" stroke-width="1.2"/><path d="M44 8 V22" stroke="#c8a060" stroke-width="2"/><path d="M41 9 L44 3 L47 9z" fill="#d8dce6" stroke="#3a2314" stroke-width="1"/></svg>' % r
+		"fourbisseur": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="26" height="22" fill="#a8b0c4" stroke="#3a2314" stroke-width="2"/><path d="M3 20 L19 6 L35 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M44 6 L48 10 L48 32 L40 32 L40 10z" fill="#b8c4e8" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M36 33 H52" stroke="#3a2314" stroke-width="3"/><path d="M44 34 V41" stroke="#3a2a4a" stroke-width="3"/><path d="M42 14 l4 4 M46 20 l-4 4" stroke="#4a7aff" stroke-width="2"/></svg>' % r
+		"serre": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="20" width="30" height="20" fill="#c8f0e0" stroke="#3a2314" stroke-width="2"/><path d="M16 20 V40 M26 20 V40" stroke="#4a6a3a" stroke-width="1.5"/><path d="M3 22 L21 8 L39 22z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M45 41 Q42 30 46 22 Q49 15 45 9" fill="none" stroke="#5a3a1e" stroke-width="3"/><circle cx="45" cy="8" r="4" fill="#d84a6a" stroke="#3a2314" stroke-width="1.5"/><path d="M46 20 l5 -3 M44 28 l-5 -2" stroke="#5ab03a" stroke-width="3" stroke-linecap="round"/></svg>' % r
+		"tonnelier": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="26" height="22" fill="#6a4a3a" stroke="#3a2314" stroke-width="2"/><path d="M3 20 L19 6 L35 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M40 41 V16 M46 41 V12 M52 41 V16" stroke="#c89a5a" stroke-width="4"/><path d="M38 17 L40 10 L42 17z M44 13 L46 5 L48 13z M50 17 L52 10 L54 17z" fill="#e0c08a" stroke="#3a2314" stroke-width="1"/><path d="M37 30 H54" stroke="#e8e0c8" stroke-width="2"/></svg>' % r
+		"funebre": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="26" height="22" fill="#6a6474" stroke="#3a2314" stroke-width="2"/><path d="M3 20 L19 4 L35 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M15 40 V30 a4 4 0 0 1 8 0 V40" fill="#2a1a3a"/><path d="M44 41 V8 M44 9 H50" stroke="#2a2030" stroke-width="2.5"/><rect x="45" y="12" width="8" height="10" fill="#7ae0a0" stroke="#2a2030" stroke-width="2"/></svg>' % r
+		"lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="10" y="16" width="20" height="24" fill="#d8d0c0" stroke="#3a2314" stroke-width="2"/><path d="M6 18 L20 2 L34 18z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M16 40 V30 a4 4 0 0 1 8 0 V40" fill="#5a3720"/><ellipse cx="44" cy="38" rx="9" ry="3" fill="#b8b0a0" stroke="#3a2314" stroke-width="1.5"/><path d="M44 6 L47 18 L44 32 L41 18z" fill="#fff4c0" stroke="#3a2314" stroke-width="1.5"/><circle cx="44" cy="18" r="9" fill="none" stroke="#ffd24a" stroke-width="2"/></svg>' % r
+		"forge_benie": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="8" y="20" width="30" height="20" fill="#f0e8d4" stroke="#3a2314" stroke-width="2"/><path d="M4 22 L23 7 L42 22z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M23 1 V8 M20 3.5 H26" stroke="#e8b030" stroke-width="2.5"/><path d="M44 40 V24" stroke="#f0ece0" stroke-width="3.5" stroke-linecap="round"/><circle cx="44" cy="20" r="7" fill="#f2c640" stroke="#3a2314" stroke-width="2"/><path d="M44 14 V26 M39 20 H49" stroke="#fff4c0" stroke-width="2"/></svg>' % r
 		"ecurie": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M3 18 L27 5 L51 18z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M7 18 V40 M20 18 V40 M34 18 V40 M47 18 V40" stroke="#5a3720" stroke-width="2.5"/><path d="M4 40 H50" stroke="#3a2314" stroke-width="2"/><path d="M10 40 V31 a3 3 0 0 1 6 0 V40 M18 40 V31 a3 3 0 0 1 6 0 V40 M26 40 V31 a3 3 0 0 1 6 0 V40 M34 40 V31 a3 3 0 0 1 6 0 V40" fill="none" stroke="#3d9a56" stroke-width="2"/><rect x="38" y="21" width="10" height="10" rx="1.5" fill="#2a5aa8" stroke="#fff" stroke-width="1.2"/><path d="M41 29.5 V22.5 h3 a2 2 0 0 1 0 4.2 h-3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>' % r
 		"echoppe": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="10" y="18" width="30" height="22" fill="#7a5aa0" stroke="#3a2314" stroke-width="2"/><path d="M6 20 L26 3 L44 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M26 3 l-3 -2 l6 0z" fill="#b48cff"/><circle cx="18" cy="31" r="4" fill="#5aff9a" stroke="#3a2314" stroke-width="1.5"/><circle cx="30" cy="31" r="4" fill="#ff6ad8" stroke="#3a2314" stroke-width="1.5"/><circle cx="46" cy="36" r="5" fill="#2a2a30" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
 		"boutique": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M10 16 L27 5 L44 16z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M14 16v14M40 16v14" stroke="#5a3720" stroke-width="3"/><rect x="2" y="30" width="15" height="5" fill="#f0602a" stroke="#3a2314" stroke-width="1.5"/><rect x="20" y="31" width="14" height="5" fill="#5cc05a" stroke="#3a2314" stroke-width="1.5"/><rect x="37" y="30" width="15" height="5" fill="#a66cf0" stroke="#3a2314" stroke-width="1.5"/><path d="M5 32 h9 M23 33 h8 M40 32 h9" stroke="#e8eef8" stroke-width="1.5"/><path d="M5 36v5M14 36v5M23 37v4M31 37v4M40 36v5M49 36v5" stroke="#5a3720" stroke-width="2"/><circle cx="27" cy="22" r="4" fill="#ffd447" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
@@ -1125,6 +1125,7 @@ static func icon_svg(id: String) -> String:
 		"arene": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><ellipse cx="27" cy="27" rx="24" ry="12" fill="#e0c890" stroke="#3a2314" stroke-width="2"/><ellipse cx="27" cy="27" rx="12" ry="6" fill="none" stroke="#b08a50" stroke-width="2"/><path d="M8 24v-8 M46 24v-8" stroke="#5a3720" stroke-width="2.5"/><path d="M8 16 l7 2 l-7 2z M46 16 l7 2 l-7 2z" fill="#e8463a"/><path d="M22 18 l10 12 M32 18 l-10 12" stroke="#9aa0a8" stroke-width="3" stroke-linecap="round"/></svg>'
 		"camp": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M3 36 L27 26 L51 36 L27 41z" fill="#c8a878" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><path d="M27 34 V8" stroke="#6a4426" stroke-width="3"/><path d="M17 14 H37" stroke="#6a4426" stroke-width="3" stroke-linecap="round"/><rect x="20" y="16" width="14" height="14" rx="4" fill="#e0c060" stroke="#3a2314" stroke-width="2"/><circle cx="27" cy="9" r="5" fill="#d8b458" stroke="#3a2314" stroke-width="2"/><rect x="24" y="20" width="6" height="5" fill="#c83a2a"/><path d="M6 6 L18 22 M18 6 L6 22" stroke="#c4c9d2" stroke-width="3" stroke-linecap="round"/><path d="M4 8 l4 -4 M20 8 l-4 -4" stroke="#3a2314" stroke-width="2"/></svg>'
 		"maison": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="12" y="20" width="30" height="20" fill="#e6dcc4" stroke="#3a2314" stroke-width="2"/><path d="M6 22 L27 7 L48 22z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="34" y="6" width="5" height="10" fill="#8a7a6a" stroke="#3a2314" stroke-width="1.5"/><circle cx="36.5" cy="4.5" r="3.5" fill="#9fdcff" stroke="#3a2314" stroke-width="1.2"/><rect x="23" y="28" width="8" height="12" fill="#6b3f20" stroke="#3a2314" stroke-width="1.5"/><rect x="15" y="26" width="6" height="6" fill="#9fdcff" stroke="#3a2314" stroke-width="1.5"/><rect x="33" y="26" width="6" height="6" fill="#9fdcff" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
+		"prison": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="12" y="18" width="34" height="22" fill="#9a968e" stroke="#3a2314" stroke-width="2"/><path d="M8 20 L29 8 L50 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="10" width="11" height="30" fill="#8a8780" stroke="#3a2314" stroke-width="2"/><path d="M1 12 L8.5 2 L16 12z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="23" width="16" height="11" fill="#1c1614" stroke="#3a2314" stroke-width="1.5"/><path d="M25 23 V34 M29 23 V34 M33 23 V34" stroke="#b8bcc4" stroke-width="2"/><circle cx="44" cy="37" r="4" fill="#2a2a30" stroke="#3a2314" stroke-width="1.5"/></svg>' % [r, r]
 		"entrepot": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><rect x="6" y="18" width="42" height="22" fill="#d2b88c" stroke="#3a2314" stroke-width="2"/><path d="M2 20 L27 5 L52 20z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="19" y="24" width="16" height="16" fill="#2a2018" stroke="#3a2314" stroke-width="1.5"/><path d="M27 24 V40" stroke="#7a4a26" stroke-width="1.5"/><rect x="8" y="30" width="9" height="9" fill="#b08048" stroke="#3a2314" stroke-width="1.5"/><path d="M8 30 L17 39 M17 30 L8 39" stroke="#6a4424" stroke-width="1"/><rect x="38" y="28" width="8" height="11" rx="2" fill="#8a5428" stroke="#3a2314" stroke-width="1.5"/></svg>' % r
 		"bains": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M6 14 L27 3 L48 14z" fill="%s" stroke="#3a2314" stroke-width="2" stroke-linejoin="round"/><rect x="9" y="14" width="36" height="12" fill="#efe4c8" stroke="#3a2314" stroke-width="2"/><rect x="4" y="27" width="46" height="12" rx="3" fill="#a8a294" stroke="#3a2314" stroke-width="2"/><rect x="8" y="29" width="38" height="6" rx="2" fill="#5ac0d8"/><path d="M17 24 c-3 -4 3 -6 0 -10 M27 24 c-3 -4 3 -6 0 -10 M37 24 c-3 -4 3 -6 0 -10" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="33" cy="31" r="2.5" fill="#f5c82e" stroke="#3a2314" stroke-width="1"/></svg>' % r
 		"canal": return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 42"><path d="M2 12 H52 V32 H2z" fill="#d6b48a" stroke="#3a2314" stroke-width="2"/><path d="M2 17 H52 V27 H2z" fill="#2f9a8e" stroke="#3a2314" stroke-width="1.5"/><ellipse cx="16" cy="22" rx="6" ry="3.2" fill="#4f8a3a" stroke="#3a2314" stroke-width="1.5"/><rect x="13" y="17" width="6" height="4" fill="#d98a3a" stroke="#3a2314" stroke-width="1"/><path d="M33 19 L38 22 L33 25 M41 19 L46 22 L41 25" fill="none" stroke="#fff6e0" stroke-width="2"/></svg>'

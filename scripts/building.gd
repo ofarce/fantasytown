@@ -12,10 +12,18 @@ var t := 0.0
 var g: Node3D
 var bar: Lbl
 var stk: Lbl
-var guards_hired := 0
+## prison : héros enfermés (les escortes en route réservent leur cachot dans res_in)
+var inmates: Array = []
 var inp := 0
 var out := 0
 var res_in := 0
+## atelier à deux entrées (D.RECIPE) : stock d'entrée par sorte ; inp en est le total
+var mix := {}
+## consignes de livraison (recherche « consignes ») : client → poids 0 (jamais) à 4, 2 par défaut ; envois comptés dans sent
+var orders := {}
+var sent := {}
+## entrepôt spécialisé (recherche « entrepot_spe ») : sortes acceptées, vide = toutes ; une seule sorte : place doublée
+var accept := {}
 ## Boutique : étals [{"w": arme (id de D.WEAPONS ou « bouclier », "" : libre), "n": pièces, "lock": arme réservée}]
 var etals: Array = []
 var _shelf_seen := ""
@@ -24,6 +32,8 @@ var tap := 0
 var res_out := 0
 var prod := 0.0
 var working := false
+## animation d'activité, extinction et vignette d'arrêt (Activite)
+var act := {}
 var needs := false
 var worker = null
 ## balais enchantés en plus du premier (cabane du balayeur, un par niveau au-delà du premier)
@@ -134,7 +144,7 @@ func _init(bid: String, x: float, z: float) -> void:
 			cells.append(Nav.idx_of(Vector3(x + ox, 0, z + oz)))
 	for k in cells:
 		Nav.set_occ(k, self)
-	door_pos = G.depot_door_of(g.position, half) if D.STAFF_ONLY.has(id) else G.road_door(g.position, half)
+	door_pos = G.depot_door_of(g.position, half) if D.STAFF_SOLE.has(id) else G.road_door(g.position, half)
 	face_a = g.rotation.y
 	face_road(false)
 	place_entry()
@@ -155,7 +165,7 @@ func _init(bid: String, x: float, z: float) -> void:
 	Site.build(self)
 
 func unlinked_text() -> String:
-	if D.STAFF_ONLY.has(id):
+	if D.STAFF_SOLE.has(id):
 		return "Non relié à une route des employés"
 	return "Non relié (route ou route des employés)" if D.STAFF_LINK.has(id) else "Non relié à la route"
 
@@ -236,6 +246,8 @@ func up_cost() -> int:
 		return int(d.cost) * lv if lv < D.BROOM_MAX_LV else 0
 	if id == "maison":
 		return int(d.cost) * lv if lv < D.HOUSE_MAX_LV else 0
+	if id == "champ" or id == "poste":
+		return int(d.cost) * lv if lv < D.PUBLIC_MAX_LV else 0
 	if not D.PUBLIC.has(id) or lv >= D.PUBLIC_MAX_LV:
 		return 0
 	return int(d.cost) * lv
@@ -250,6 +262,10 @@ func cap_text() -> String:
 		return "%d balai%s enchanté%s" % [lv, "s" if lv > 1 else "", "s" if lv > 1 else ""]
 	if id == "maison":
 		return "%d lits" % house_cap()
+	if id == "poste":
+		return "%d gardes" % (staff_need() + 1)
+	if id == "champ":
+		return "%s bottes d'orge par minute, stock de %d" % [String.num(60.0 / D.GATHER.champ[0] * D.RES_SPEED * field_k(), 1).replace(".", ","), cap("out")]
 	return "%d places" % room()
 
 ## Maison des follets : D.HOUSE_CAP lits par niveau.
@@ -261,6 +277,8 @@ func max_lv() -> int:
 		return D.BROOM_MAX_LV
 	if id == "maison":
 		return D.HOUSE_MAX_LV
+	if id == "champ" or id == "poste":
+		return D.PUBLIC_MAX_LV
 	return D.FARM_MAX_LV if id == "ferme" else (D.PUBLIC_MAX_LV if D.PUBLIC.has(id) else 1)
 
 func has_room(n: int = 1) -> bool:
@@ -288,11 +306,21 @@ func status_text() -> String:
 	return "%s : %s" % [worker.first, worker.status_text().to_lower()]
 
 func is_open() -> bool:
+	if id == "poste":
+		# les gardes sont dehors, de ronde : il suffit qu'il y en ait un en service
+		return build_k >= 1.0 and connected and entry_linked() and not G.strike and guards().any(func(v): return v.on_duty())
 	return build_k >= 1.0 and connected and not Meteo.shut(self) and (not needs or (worker != null and worker.job == self and (worker.state == "work" or worker.state == "sweep") and (not G.strike or worker.magic) and staff_ok()))
 
-## Employés d'appoint demandés par le niveau (la cabane du balayeur a ses balais à la place).
+## Employés d'appoint demandés par le niveau (la cabane du balayeur a ses balais à la place ;
+## le poste de garde : D.GUARD_PER_LV gardes par niveau, l'employé principal compris).
 func staff_need() -> int:
+	if id == "poste":
+		return D.GUARD_PER_LV * lv - 1
 	return lv - 1 if needs and id != "balayeur" else 0
+
+## Gardes du poste : son employé et ses employés d'appoint, vivants.
+func guards() -> Array:
+	return ([worker] + helpers).filter(func(v): return v != null and G.vills.has(v) and not v.gone)
 
 ## Employés d'appoint présents et au travail.
 func helpers_in() -> int:
@@ -307,6 +335,10 @@ func absence() -> String:
 		return "chantier en cours"
 	if not connected:
 		return "bâtiment non relié"
+	if id == "poste" and not entry_linked():
+		return "entrée des employés non reliée : les gardes ne prennent pas leur service"
+	if id == "prison" and G.post_near(pos) == null:
+		return "aucun poste de garde à portée"
 	if Meteo.shut(self):
 		return "fermé à cause du temps"
 	if worker == null:
@@ -319,6 +351,7 @@ func absence() -> String:
 			"exit", "pick", "drop": return "l'employé est parti livrer"
 			"toBreak", "break": return "l'employé est en pause aux bains" if worker.brk != null and worker.brk.id == "bains" else "l'employé est en pause à la buvette"
 			"fronde": return "l'employé manifeste devant la taverne"
+			"ko": return "%s est assommé" % worker.first
 			"gone": return "l'employé a démissionné"
 		return "l'employé est absent (%s)" % worker.status_text().to_lower()
 	if not staff_ok():
@@ -334,18 +367,27 @@ func pace() -> float:
 	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self)
 
 func cap(k: String) -> int:
-	return D.STOCK[id].get(k, 0) if D.STOCK.has(id) else 0
+	var n: int = D.STOCK[id].get(k, 0) if D.STOCK.has(id) else 0
+	return roundi(n * field_k()) if id == "champ" else n
+
+## Champ d'orge : +50 % de récolte (et de stock) par niveau.
+func field_k() -> float:
+	return 1.0 + D.PUBLIC_LV_CAP * (lv - 1) if id == "champ" else 1.0
 
 ## Stock détaillé pour la fiche : [libellé, quantité, capacité (0 = réserve globale), rôle].
 const STOCK_NAMES := {
-	"inp": {"taverne": "Tonneaux", "brasserie": "Orge", "fonderie": "Minerai", "forgeron": "Lingots", "archerie": "Planches", "temple": "Cierges", "scierie": "Bûches", "alambic": "Mandragores", "echoppe": "Essence", "ciergerie": "Cire"},
+	"inp": {"taverne": "Tonneaux", "brasserie": "Orge", "fonderie": "Minerai", "forgeron": "Lingots", "archerie": "Planches", "temple": "Cierges", "scierie": "Bûches", "alambic": "Mandragores", "echoppe": "Essence", "ciergerie": "Cire",
+		"lg_lame": "Lames runiques", "lg_arba": "Arbalètes", "lg_druide": "Bâtons de ronces", "lg_traqueur": "Pieux bénits", "lg_paladin": "Masses bénites", "lg_necro": "Lanternes d'âmes"},
 	"out": {"brasserie": "Tonneaux", "champ": "Orge", "mine": "Minerai", "fonderie": "Lingots", "bucheron": "Bûches", "carriere": "Pierres",
 		"scierie": "Planches", "mandragore": "Mandragores", "alambic": "Essence", "rucher": "Cire", "ciergerie": "Cierges",
-		"forgeron": "Armes", "archerie": "Arcs", "echoppe": "Baguettes", "temple": "Bâtons étranges"},
+		"forgeron": "Armes", "archerie": "Arcs", "echoppe": "Baguettes", "temple": "Bâtons étranges", "arbaleterie": "Arbalètes", "forge_benie": "Masses bénites",
+		"fourbisseur": "Lames runiques", "serre": "Bâtons de ronces", "tonnelier": "Pieux bénits", "funebre": "Lanternes d'âmes",
+		"lg_lame": "Lames de mithril", "lg_arba": "Arbalètes à répétition", "lg_druide": "Bâtons de corail", "lg_traqueur": "Pieux spectraux", "lg_paladin": "Masses du Jugement", "lg_necro": "Lanternes astrales"},
 }
 
 const STOCK_RES := {"Orge": "orge", "Minerai": "ore", "Lingots": "ing", "Bûches": "wood", "Planches": "plank", "Pierres": "stone",
-	"Mandragores": "mandra", "Essence": "ess", "Cire": "wax", "Cierges": "candle", "Tonneaux": "beer"}
+	"Mandragores": "mandra", "Essence": "ess", "Cire": "wax", "Cierges": "candle", "Tonneaux": "beer",
+	"Lames runiques": "rune", "Arbalètes": "arba", "Bâtons de ronces": "ronce", "Pieux bénits": "pieu", "Masses bénites": "beni", "Lanternes d'âmes": "lant"}
 
 func stock_lines() -> Array:
 	var out_l := []
@@ -353,9 +395,15 @@ func stock_lines() -> Array:
 		for k in store:
 			if store[k] > 0:
 				out_l.append([D.KIND[k][1].capitalize(), store[k], 0, "en dépôt"])
-		out_l.append(["Place libre", depot_room(), D.DEPOT_CAP, "sur %d" % D.DEPOT_CAP])
+		out_l.append(["Place libre", depot_room(), depot_cap(), "sur %d" % depot_cap()])
 	if STOCK_NAMES.inp.has(id):
 		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "en cave, %d chopes de %d" % [beer_left(), D.KEG] if id == "taverne" else "à transformer"])
+	if D.RECIPE.has(id):
+		for k in D.RECIPE[id]:
+			out_l.append([D.KIND[k][1].capitalize(), mix.get(k, 0), cap_of(k), "%d par objet" % D.RECIPE[id][k]])
+	if D.LEGEND.has(id):
+		var mt: String = D.LEGEND[id].mat
+		out_l.append([D.MATERIALS[mt].n, G.mats.get(mt, 0), 0, "en réserve, 1 par objet (rapporté du donjon)"])
 	if STOCK_NAMES.out.has(id):
 		out_l.append([STOCK_NAMES.out[id], out, cap("out"), "à livrer à la Boutique" if D.SHOPS.has(id) else "prêt à livrer"])
 	if id == "ferme":
@@ -388,13 +436,20 @@ func draw_stock() -> void:
 	if floor_i > 0: rows.append(["Niveau %d · %d/%d héros" % [floor_i + 1, guests.size(), room()], "away" if guests.size() >= room() else "ok"])
 	if id == "guilde" and queue.size(): rows.append(["Cherchent un groupe : %d" % queue.size(), "ok"])
 	if id == "arene" and fights: rows.append(["Bagarres : %d" % fights, "ok"])
-	if id == "poste" and guards_hired: rows.append(["Gardes %d/4" % guards_hired, "ok"])
+	if id == "poste" and worker != null: rows.append(["Gardes %d/%d" % [guards().size(), staff_need() + 1], "ok" if guards().size() > staff_need() else "away"])
+	if id == "prison": rows.append(["Détenus %d/%d" % [inmates.size(), D.PRISON_CAP], "away" if inmates.size() >= D.PRISON_CAP else "ok"])
 	if D.STAFF_ONLY.has(id):
-		rows.append(["Stock %d/%d" % [depot_total(), D.DEPOT_CAP], "away" if depot_room() <= 0 else "ok"])
+		rows.append(["Stock %d/%d" % [depot_total(), depot_cap()], "away" if depot_room() <= 0 else "ok"])
 		for k in store:
 			if store[k] > 0:
 				rows.append(["%s %d" % [D.KIND[k][1].capitalize(), store[k]], "", k])
-	if STOCK_NAMES.inp.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.inp[id], inp, cap("inp")], "", STOCK_RES[STOCK_NAMES.inp[id]]])
+	if STOCK_NAMES.inp.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.inp[id], inp, cap("inp")], "", STOCK_RES.get(STOCK_NAMES.inp[id], "")])
+	if D.LEGEND.has(id):
+		var mt: String = D.LEGEND[id].mat
+		rows.append(["%s %d" % [D.MATERIALS[mt].n, G.mats.get(mt, 0)], "no" if G.mats.get(mt, 0) <= 0 else "", ""])
+	if D.RECIPE.has(id):
+		for k in D.RECIPE[id]:
+			rows.append(["%s %d/%d" % [D.KIND[k][1].capitalize(), mix.get(k, 0), cap_of(k)], "no" if mix.get(k, 0) < D.RECIPE[id][k] else "", k])
 	if STOCK_NAMES.out.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.out[id], out, cap("out")], "", STOCK_RES.get(STOCK_NAMES.out[id], "")])
 	if id == "boutique":
 		if enseigne_name() != "": rows.append([enseigne_name(), "ok"])
@@ -641,6 +696,8 @@ func shelve(k: String, n: int) -> int:
 		etals[best].n += 1
 		put += 1
 		G.item_crafted(D.SHOPS[etal_shop(etals[best].w)], pos)
+		if D.WEAPONS.get(etals[best].w, {}).has("legend"):
+			G.legend_crafted(etals[best].w)
 	draw_stock()
 	return put
 
@@ -654,7 +711,7 @@ func _pick_weapon(ws: Array) -> String:
 				on += 1
 		var want := 0
 		for a in G.advs:
-			if a.aff == w or (w == "bouclier" and a.cls == "guerrier"):
+			if a.aff == w or (w == "bouclier" and a.cls == "guerrier") or (D.WEAPONS.get(w, {}).has("cls2") and a.can_promote(D.WEAPONS[w].cls2)) or (D.WEAPONS.get(w, {}).has("legend") and a.can_legend(w)):
 				want += 1
 		var sc := on * 100.0 - want
 		if sc < bs:
@@ -755,11 +812,27 @@ func room_in(k: String) -> int:
 	if id == "boutique":
 		return shelf_room(k) - res_in
 	if D.STAFF_ONLY.has(id):
-		return depot_room()
+		return depot_room(k)
+	if D.RECIPE.has(id):
+		return cap_of(k) - mix.get(k, 0) - pending(k) if D.RECIPE[id].has(k) else 0
 	return cap("inp") - inp - res_in
 
-## Stock d'entrée (pour juger d'une destination « à sec »).
-func in_total() -> int:
+## Atelier à deux entrées : place de la sorte k (RECIPE_CAP objets d'avance).
+func cap_of(k: String) -> int:
+	return D.RECIPE[id].get(k, 0) * D.RECIPE_CAP
+
+## Pièces de la sorte k promises par un porteur en route.
+func pending(k: String) -> int:
+	var n := 0
+	for v in G.vills:
+		if v.pjob != null and v.pjob.to == self and v.pjob.kind == k:
+			n += v.pjob.n
+	return n
+
+## Stock d'entrée (pour juger d'une destination « à sec ») ; k : celui de cette sorte (atelier à deux entrées).
+func in_total(k: String = "") -> int:
+	if D.RECIPE.has(id) and k != "":
+		return mix.get(k, 0)
 	return shelf_total() if id == "boutique" else inp
 
 ## Reçoit n pièces de la sorte k (porteur ou ru).
@@ -770,14 +843,77 @@ func receive(k: String, n: int) -> void:
 		return
 	if D.STAFF_ONLY.has(id):
 		store[k] = store.get(k, 0) + n
+	elif D.RECIPE.has(id):
+		mix[k] = mini(cap_of(k), mix.get(k, 0) + n)
+		inp = _mix_total()
+		G.delivered[k] = G.delivered.get(k, 0) + n
 	else:
 		inp = mini(cap("inp"), inp + n)
 		G.delivered[k] = G.delivered.get(k, 0) + n
 	draw_stock()
 
 ## Place encore libre, livraisons en route comprises.
-func depot_room() -> int:
-	return D.DEPOT_CAP - depot_total() - res_in
+func depot_room(k: String = "") -> int:
+	if k != "" and not depot_takes(k):
+		return 0
+	return depot_cap() - depot_total() - res_in
+
+## Place totale de l'entrepôt : doublée s'il n'accepte qu'une seule matière.
+func depot_cap() -> int:
+	return D.DEPOT_CAP * (2 if accept.size() == 1 else 1)
+
+func depot_takes(k: String) -> bool:
+	return accept.is_empty() or accept.has(k)
+
+## Coche ou décoche une matière de l'entrepôt spécialisé.
+func toggle_accept(k: String) -> void:
+	if accept.has(k):
+		accept.erase(k)
+	else:
+		accept[k] = true
+
+## Matières qu'un entrepôt peut recevoir : produits des chaînes (hors bière), dans l'ordre des chaînes.
+static func depot_kinds() -> Array:
+	var out := []
+	for ch in D.CHAINS:
+		if ch[2] != "beer" and not out.has(ch[2]):
+			out.append(ch[2])
+	return out
+
+## Consignes de livraison : actives pour un fournisseur de plusieurs sortes de clients, une fois la recherche faite.
+func orders_on() -> bool:
+	return G.research.has("consignes") and Chaland.clients(id).size() >= 2
+
+func order_w(c: String) -> int:
+	return orders.get(c, 2)
+
+func cycle_order(c: String) -> void:
+	orders[c] = (order_w(c) + 1) % 5
+
+## Part visée pour ce client (poids / somme des poids).
+func order_share(c: String) -> float:
+	var tot := 0
+	for x in Chaland.clients(id):
+		tot += order_w(x)
+	return order_w(c) / float(tot) if tot > 0 else 0.0
+
+## Bonus de choix d'une livraison : en retard sur sa part visée, le client passe devant.
+func order_bonus(c: String) -> float:
+	var tot := 0
+	for x in sent:
+		tot += sent[x]
+	var got: float = sent.get(c, 0) / float(tot) if tot > 0 else 0.0
+	return 80.0 * (order_share(c) - got)
+
+func note_sent(c: String, n: int) -> void:
+	sent[c] = sent.get(c, 0) + n
+	var tot := 0
+	for x in sent:
+		tot += sent[x]
+	# mémoire courte : les vieux envois s'effacent
+	if tot > 40:
+		for x in sent:
+			sent[x] = sent[x] / 2
 
 ## Quantité de la sorte k qu'un porteur peut encore venir prendre.
 func depot_avail(k: String) -> int:
@@ -905,7 +1041,7 @@ func _line_ok(e: Dictionary) -> bool:
 	if e.party != null:
 		return G.parties.has(e.party) and e.party.act == "queue" and e.party.b == self
 	var a = e.ms[0]
-	return G.advs.has(a) and a.tb == self and _in_line(a)
+	return G.is_adv(a) and a.tb == self and _in_line(a)
 
 func _in_line(a) -> bool:
 	return a.action == "queue" and a.brawl == null and (a.state == "walk" or a.state == "queue")
@@ -996,7 +1132,7 @@ func _serve() -> void:
 			return
 
 func _produce(dt: float, every: float, text: String, cls: String, nsparks: int, spread: float, dz: float) -> void:
-	prod += dt * pace() * D.RES_SPEED
+	prod += dt * pace() * D.RES_SPEED * field_k()
 	if prod >= every:
 		prod = 0
 		out += 1
@@ -1005,17 +1141,40 @@ func _produce(dt: float, every: float, text: String, cls: String, nsparks: int, 
 		for i in nsparks:
 			Fx.spark(pos + Vector3(U.rnd(-spread, spread), 0.8, dz))
 
+func _mix_total() -> int:
+	var n := 0
+	for k in mix:
+		n += mix[k]
+	return n
+
+## L'atelier à deux entrées a-t-il de quoi faire un objet ?
+func mix_ready() -> bool:
+	for k in D.RECIPE[id]:
+		if mix.get(k, 0) < D.RECIPE[id][k]:
+			return false
+	return true
+
 ## Ateliers et transformateurs : consomme l'entrée, produit l'objet suivant.
 func _transform(dt: float) -> void:
 	var tr: Array = D.TRANSFORM[id]
-	working = is_open() and inp >= tr[0] and out < cap("out")
+	var rec: bool = D.RECIPE.has(id)
+	# atelier de légende : il lui faut aussi un matériau du donjon en réserve
+	var mat: String = D.LEGEND[id].mat if D.LEGEND.has(id) else ""
+	working = is_open() and (mix_ready() if rec else inp >= tr[0]) and out < cap("out") and (mat == "" or G.mats.get(mat, 0) > 0)
 	if not working:
 		return
 	prod += dt * pace() * (1.0 if D.SHOPS.has(id) else D.RES_SPEED)
 	if prod < tr[2]:
 		return
 	prod = 0
-	inp -= tr[0]
+	if rec:
+		for k in D.RECIPE[id]:
+			mix[k] -= D.RECIPE[id][k]
+		inp = _mix_total()
+	else:
+		inp -= tr[0]
+	if mat != "":
+		G.mats[mat] -= 1
 	out += tr[1]
 	draw_stock()
 	Lbl.float_text(pos + Vector3(0, 3.2, 1), tr[3], "g")
@@ -1057,9 +1216,9 @@ func update(dt: float) -> void:
 				out += 1
 				draw_stock()
 				Lbl.float_text(pos + Vector3(0, 3.4, 0.6), "+1 tonneau", "g")
-	if D.ROOM.has(id):
+	if D.ROOM.has(id) and not guests.is_empty():
 		var n := guests.size()
-		guests = guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "inside" or a.state == "dungeon" or a.state == "dungeonWait" or (a.state == "walk" and a.action == "service")))
+		guests = guests.filter(func(a): return G.is_adv(a) and a.tb == self and (a.state == "inside" or a.state == "dungeon" or a.state == "dungeonWait" or (a.state == "walk" and a.action == "service")))
 		if n != guests.size():
 			draw_stock()
 	if id == "guilde":
@@ -1082,7 +1241,11 @@ func update(dt: float) -> void:
 		var gl: MeshInstance3D = g.get_meta("glow")
 		(gl.material_override as StandardMaterial3D).emission_energy_multiplier = 3 * f
 		(g.get_meta("light") as OmniLight3D).light_energy = 2 * f
+	var act_on: bool = act.get("on", true) or not Activite.has(id)
+	if Activite.has(id):
+		Activite.step(self, dt)
 	for f in g.get_meta("fx"):
+		if not act_on: continue
 		if f.get("work") and not working: continue
 		if f.get("rare") and (not is_open() or out >= cap("out") or randf() > 0.15): continue
 		if needs and f.has("smoke") and not is_open(): continue
@@ -1156,6 +1319,11 @@ func remove() -> void:
 	if pad != null:
 		var pd := pad
 		G.anim(1.2, func(k: float): pd.set_instance_shader_parameter("grow", 1.0 - k), pd.queue_free, pd)
+	if id == "prison":
+		# prison rasée : les détenus s'en vont, sans payer l'amende
+		for a in inmates.duplicate():
+			a.leave_prison(false)
+		inmates.clear()
 	if worker != null:
 		G.remove_villager(worker)  # l'employé part avec son bâtiment
 		worker = null
@@ -1170,7 +1338,7 @@ func remove() -> void:
 	if floor_i > 0:
 		_evict()
 	for a in guests + queue.map(func(q): return q[0]):
-		if G.advs.has(a) and a.tb == self and a.state == "inside":
+		if G.is_adv(a) and a.tb == self and a.state == "inside":
 			a.step_out()
 			a.decide()
 	guests = []
@@ -1194,7 +1362,7 @@ func remove() -> void:
 
 ## Accès détruit : tout le monde remonte, les monstres restent en bas.
 func _evict() -> void:
-	var inside := guests.filter(func(a): return G.advs.has(a) and a.tb == self and (a.state == "dungeon" or a.state == "dungeonWait"))
+	var inside := guests.filter(func(a): return G.is_adv(a) and a.tb == self and (a.state == "dungeon" or a.state == "dungeonWait"))
 	guests = []
 	for a in inside:
 		a.g.visible = true
@@ -1207,14 +1375,14 @@ func _evict() -> void:
 			p.act = "debrief"
 			p.next()
 	for a in inside:
-		if a.party == null and a.state == "idle" and G.advs.has(a):
+		if a.party == null and a.state == "idle" and G.is_adv(a):
 			a.say("Hé ! Je n'avais pas fini !", 3, "sad")
 			a.decide()
 
 ## Guilde : regroupe les inscrits en compagnies.
 func _match(dt: float) -> void:
 	var n := queue.size()
-	queue = queue.filter(func(q): return G.advs.has(q[0]) and q[0].tb == self and q[0].state == "inside" and q[0].party == null)
+	queue = queue.filter(func(q): return G.is_adv(q[0]) and q[0].tb == self and q[0].state == "inside" and q[0].party == null)
 	for q in queue:
 		q[1] += dt
 	if queue.size() >= 2 and (queue.size() >= 4 or queue[0][1] > 8):

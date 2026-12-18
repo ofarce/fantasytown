@@ -18,6 +18,8 @@ var pjob = null
 var carry := 0
 var kind := ""
 var t := 0.0
+## temps de logique en attente (hors champ : tous les G.LAZY_DT)
+var lag := 0.0
 var speed := 3.3
 var scene = null
 var wait := 0.5
@@ -72,6 +74,20 @@ var after_exit := "pick"
 ## Fronde des Tabliers : place devant la taverne, pancarte
 var fronde_p := Vector3.ZERO
 var placard: Node3D = null
+## garde (employé du poste de garde) : PV, assommé, ivrogne visé, prisonnier escorté, mission en cours
+## (duty : « patrol » ronde, « brawl » bagarre à séparer), point visé, halte, ennemi, coup suivant
+var hp := D.GUARD_HP
+var ko := 0.0
+var catch = null
+var prisoner = null
+var duty := "patrol"
+var beat = null
+var duty_t := 0.0
+var foe = null
+var hit_cd := 0.0
+var spot_t := 0.0
+var off_road := false
+var hpbar: Lbl = null
 
 const WORKS_OUTSIDE := ["mine", "bucheron", "carriere", "ferme", "champ", "mandragore", "rucher", "balayeur", "camp"]
 
@@ -116,7 +132,7 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb
 		say(intro, 4)
 
 func spd() -> float:
-	var k := G.haul_fast() if job == null and not magic else 1.0
+	var k := G.haul_fast() if job == null and not magic else (1.3 if guard() else 1.0)
 	return speed * k * (1.0 if G.on_road(g.position) else 0.67) * work_k()
 
 ## Variation du moral, consignée avec sa cause (clé de D.STAFF_MOODS). Le balai enchanté ne se plaint jamais.
@@ -242,7 +258,9 @@ func focus(on: bool) -> void:
 	ring.visible = on
 
 ## arme dessinée pour chaque sorte livrée à la Boutique
-const ITEM_OF := {"arme": "epee", "arcs": "arc", "bagu": "baton", "noue": "noueux"}
+const ITEM_OF := {"arme": "epee", "arcs": "arc", "bagu": "baton", "noue": "noueux", "arba": "arbalete", "beni": "benie",
+	"rune": "runique", "ronce": "ronces", "pieu": "pieux", "lant": "lanterne",
+	"l_rune": "w_mithril", "l_arba": "w_repet", "l_ronce": "w_corail", "l_pieu": "w_spectre", "l_beni": "w_jugement", "l_lant": "w_astral"}
 
 func show_load() -> void:
 	Gfx.clear_children(pack)
@@ -320,12 +338,19 @@ func find_job(only = null, patient := false, dest = null):
 				var r: int = tb.room_in(ch[2])
 				if r <= 0:
 					continue
+				var ord: bool = f.orders_on()
+				# consigne « jamais » : ce client n'est pas livré par ce fournisseur
+				if ord and f.order_w(tb.id) == 0:
+					continue
 				room = true
 				var n := mini(3, mini(a, r))
 				# transporteur : on attend un chargement complet (3), sauf stock plein ou destination à sec
-				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.in_total() + tb.res_in > 0:
+				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.in_total(ch[2]) + tb.res_in > 0:
 					continue
-				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.in_total() < (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4) else 0)
+				var dry: int = D.RECIPE[tb.id][ch[2]] if D.RECIPE.has(tb.id) else (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4)
+				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.in_total(ch[2]) < dry else 0)
+				if ord:
+					sc += f.order_bonus(tb.id)
 				if sc > bs:
 					bs = sc
 					bj = {"from": f, "to": tb, "n": n, "kind": ch[2]}
@@ -335,7 +360,7 @@ func find_job(only = null, patient := false, dest = null):
 			for dp in deps:
 				if not Chaland.in_depot(dp, f.pos):
 					continue
-				var n := mini(3, mini(a, dp.depot_room()))
+				var n := mini(3, mini(a, dp.depot_room(ch[2])))
 				if n <= 0 or (n < 3 and f.out < f.cap("out")):
 					continue
 				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, dp.pos) * 0.2 - 20
@@ -356,7 +381,7 @@ func find_job(only = null, patient := false, dest = null):
 				var n := mini(3, mini(a, r))
 				if n <= 0:
 					continue
-				var sc := n * 10 - U.fdist(g.position, dp.pos) * 0.3 - U.fdist(dp.pos, tb.pos) * 0.2 + (25 if tb.in_total() < D.DEPOT_FETCH else 0)
+				var sc := n * 10 - U.fdist(g.position, dp.pos) * 0.3 - U.fdist(dp.pos, tb.pos) * 0.2 + (25 if tb.in_total(ch[2]) < D.DEPOT_FETCH else 0)
 				if sc > bs:
 					bs = sc
 					bj = {"from": dp, "to": tb, "n": n, "kind": ch[2]}
@@ -366,12 +391,16 @@ func find_job(only = null, patient := false, dest = null):
 		bj.from.res_store[bj.kind] = bj.from.res_store.get(bj.kind, 0) + bj.n
 	else:
 		bj.from.res_out += bj.n
+		if bj.from.orders_on() and not D.STAFF_ONLY.has(bj.to.id):
+			bj.from.note_sent(bj.to.id, bj.n)
 	bj.to.res_in += bj.n
 	return bj
 
 func role() -> String:
 	if gone:
 		return "ancien employé, en partance"
+	if guard():
+		return "garde : %s" % job.d.name
 	if magic:
 		return "balai enchanté : %s" % job.d.name if job != null else "balai enchanté au chômage"
 	if job != null:
@@ -386,7 +415,18 @@ func cls_name() -> String:
 	return D.CLASSES[prof.cls].n
 
 func status_text() -> String:
+	if guard() and state == "work":
+		if foe != null or G.enemies.size():
+			return "Défend la ville avec la garde"
+		if prisoner != null:
+			return "Mène %s en prison" % prisoner.name
+		if catch != null:
+			return "Court après %s" % catch.name
+		if duty == "brawl":
+			return "Sépare des bagarreurs"
+		return "Fait sa ronde"
 	match state:
+		"ko": return "Assommé (%d s)" % ceili(ko)
 		"work":
 			if w != null:
 				return w.status()
@@ -585,7 +625,12 @@ func _self_haul() -> void:
 
 ## L'employé d'un atelier à court de matière va la chercher à l'entrepôt (relais), si aucun de ses transporteurs n'est libre.
 func _fetch() -> void:
-	if job.inp + job.res_in >= D.DEPOT_FETCH or Chaland.depots().is_empty():
+	var low: bool = job.inp + job.res_in < D.DEPOT_FETCH
+	if D.RECIPE.has(job.id):
+		# atelier à deux entrées : il lui manque l'une des deux matières (de quoi faire deux objets)
+		var rec: Dictionary = D.RECIPE[job.id]
+		low = rec.keys().any(func(k): return job.mix.get(k, 0) + job.pending(k) < rec[k] * 2)
+	if not low or Chaland.depots().is_empty():
 		return
 	if not D.CHAINS.any(func(ch): return ch[1] == job.id and not Chaland.FREE.has(ch[1])):
 		return
@@ -619,7 +664,7 @@ func update(dt: float) -> void:
 	var jid: String = job.id if job != null else ""
 	if not magic and not gone and jid != look:
 		look = jid
-		Follet.dress(c, look, keep)
+		Follet.dress(c, look, "" if jid == "poste" else keep)
 	if not magic and not gone:
 		feel_t -= dt
 		if feel_t <= 0:
@@ -687,8 +732,12 @@ func update(dt: float) -> void:
 				moving = not Nav.move_to(g, job.door(), spd(), dt, false, true)
 				if not moving:
 					state = "work"
-					# le balai enchanté attend dans sa cabane, pas sur la route
-					if helper or magic:
+					# le balai enchanté attend dans sa cabane, pas sur la route ; le garde part aussitôt en ronde
+					if guard():
+						duty = "patrol"
+						beat = null
+						duty_t = U.rnd(0.5, 2.0)
+					elif helper or magic:
 						g.visible = false
 					elif Work.POSTS.has(job.id):
 						w = Work.new(self, job)
@@ -701,6 +750,8 @@ func update(dt: float) -> void:
 			if job == null:
 				g.visible = true
 				state = "idle"
+			elif guard():
+				moving = _guard_step(dt)
 			else:
 				if w != null:
 					moving = w.step(dt)
@@ -764,6 +815,19 @@ func update(dt: float) -> void:
 					U.face(g, tv.pos)
 				if bt <= 0 and randf() < dt * 0.15:
 					say(U.pick(["Des pauses ! Des pauses !", "À bas les ivrognes !", "Nos tabliers valent de l'or !", "On bosse, ils boivent !", "Patron, on veut vous parler !"]), 2.5)
+		"ko":
+			ko -= dt
+			if ko <= 0:
+				hp = D.GUARD_HP
+				if hpbar != null:
+					hpbar.show = false
+				g.position = job.door() if job != null else g.position
+				g.set_meta("nav", {})
+				g.visible = true
+				state = "work" if job != null else "idle"
+				duty = "patrol"
+				beat = null
+				say(U.pick(["Pansement posé, je reprends !", "Une flamme, ça se rallume.", "Où est passé ce gobelin ?"]), 2.5)
 		"gone":
 			moving = not Nav.move_to(g, U.SPAWN, spd() * 1.1, dt, false, true)
 			if not moving:
@@ -829,6 +893,187 @@ func update(dt: float) -> void:
 	Follet.anim(c, t, dt, moving, 0.0 if gone else morale, w != null, carry > 0)
 	if w != null:
 		w.apply(dt)
+
+## ----------------------------------------------------------- garde
+func guard() -> bool:
+	return job != null and job.id == "poste" and not magic and not gone
+
+## En service : ni assommé, ni en pause, ni en route vers le poste.
+func on_duty() -> bool:
+	return guard() and state == "work"
+
+## Disponible pour une nouvelle mission (délation, bagarre).
+func free_guard() -> bool:
+	return on_duty() and catch == null and prisoner == null and duty == "patrol" and G.enemies.is_empty() and job.is_open()
+
+## Bagarre de rue signalée en p : il accourt et sépare les bagarreurs.
+func intervene(p: Vector3) -> void:
+	duty = "brawl"
+	beat = p
+	duty_t = 8.0
+	say(U.pick(["Holà ! On se calme !", "Garde ! Séparez-vous !", "Pas de ça dans ma rue !"]), 2.5)
+
+## Coup reçu (ennemis d'une vague) : à zéro, assommé D.GUARD_KO s, puis il reprend au poste.
+func hit(d: float) -> void:
+	if not on_duty():
+		return
+	hp -= d
+	if hpbar == null:
+		hpbar = Lbl.hp_bar(g, 2.3)
+	hpbar.show = true
+	hpbar.set_hp(maxf(0.0, hp) / D.GUARD_HP)
+	if hp <= 0:
+		Fx.puff(g.position, "Garde K.O. !")
+		catch = null
+		prisoner = null
+		foe = null
+		hpbar.show = false
+		state = "ko"
+		ko = D.GUARD_KO
+		g.visible = false
+
+## Une étape de service : défense en groupe, escorte, ivrogne, bagarre, sinon ronde. Rend vrai s'il marche.
+func _guard_step(dt: float) -> bool:
+	hit_cd -= dt
+	var open: bool = job.is_open()
+	if G.enemies.size() and open:
+		g.visible = true
+		catch = null
+		prisoner = null
+		off_road = true
+		return _defend(dt)
+	foe = null
+	# retour de bataille : hors des routes, il rejoint son poste à travers champs, puis reprend la ronde
+	if off_road:
+		if not Nav.staff_walkable(Nav.idx_of(g.position)):
+			g.visible = true
+			return not Nav.move_to(g, job.door(), spd(), dt, true)
+		off_road = false
+		beat = null
+		g.set_meta("nav", {})
+	if not open and prisoner == null:
+		# poste fermé (grève, entrée des employés non reliée) : il rentre et attend dedans
+		catch = null
+		var mv := not Nav.move_to(g, job.door(), spd(), dt, false, true)
+		if not mv:
+			g.visible = false
+		return mv
+	g.visible = true
+	if prisoner != null:
+		return _escort(dt)
+	if catch != null and not (G.advs.has(catch) and catch.arrestable()):
+		catch = null
+	spot_t -= dt
+	if catch == null and duty == "patrol" and spot_t <= 0 and G.has_research("couvre"):
+		# couvre-feu : environ une fois par seconde, il cherche un ivrogne en vue
+		spot_t = 1.0
+		catch = _spot_drunk()
+	if catch != null:
+		return _collar(dt)
+	if duty == "brawl":
+		duty_t -= dt
+		if duty_t <= 0 or beat == null:
+			duty = "patrol"
+			beat = null
+			return false
+		if U.fdist(beat, g.position) > 1.6:
+			return not Nav.move_to(g, beat, spd() * 1.2, dt, false, true)
+		return false
+	return _patrol(dt)
+
+## Couvre-feu : ivrogne arrêtable en vue, que personne d'autre ne vise.
+func _spot_drunk():
+	var best = null
+	var bd := D.SIGHT
+	for a in G.advs:
+		var l := U.fdist(a.g.position, g.position)
+		if l < bd and a.arrestable() and not G.guard_list().any(func(o): return o.catch == a):
+			bd = l
+			best = a
+	return best
+
+## Rejoint l'ivrogne ; au contact, l'arrête (prison libre) ou le sermonne.
+func _collar(dt: float) -> bool:
+	if U.fdist(catch.g.position, g.position) > 1.3:
+		Nav.move_to(g, catch.g.position, spd() * 1.1, dt, false, true)
+		return true
+	var pr = G.prison_for(g.position)
+	if pr != null:
+		pr.res_in += 1
+		catch.arrest(self, pr)
+		prisoner = catch
+		say(U.pick(["Allez, au trou !", "Direction le cachot, mon gaillard.", "On va dégriser au frais."]), 2.5)
+	else:
+		catch.scold()
+		say(U.pick(["Circulez ! Et sans tituber.", "Pas de prison ? Estimez-vous heureux.", "Que je ne vous y reprenne pas !"]), 2.5)
+	catch = null
+	return false
+
+## Mène son prisonnier à la prison (porte sur la route des employés).
+func _escort(dt: float) -> bool:
+	var pr = prisoner.jail if G.advs.has(prisoner) and prisoner.guard == self else null
+	if not G.prison_ok(pr):
+		prisoner = null
+		return false
+	var mv := not Nav.move_to(g, pr.door(), spd() * 0.75, dt, false, true)
+	if not mv and U.fdist(prisoner.g.position, g.position) < 2.6:
+		prisoner.lock_up(pr)
+		Lbl.float_text(pr.pos + Vector3(0, 3.4, 0), "Au cachot !", "w")
+		prisoner = null
+		duty_t = U.rnd(1.0, 2.5)
+	return mv
+
+## Ronde : d'un point de route à l'autre, dans le secteur du poste, avec de courtes haltes.
+func _patrol(dt: float) -> bool:
+	if duty_t > 0:
+		duty_t -= dt
+		if bt <= 0 and randf() < dt * 0.04:
+			say(U.pick(["Rien à signaler.", "Circulez.", "L'œil ouvert, la flamme droite.", "Pas d'ivrogne en vue… pour l'instant."]), 2.5)
+		if duty_t <= 0 and randf() < 0.3 and _try_break():
+			return false
+		return false
+	if beat == null:
+		beat = _beat_spot()
+	var mv := not Nav.move_to(g, beat, spd() * 0.7, dt, false, true)
+	if not mv:
+		beat = null
+		duty_t = U.rnd(1.5, 4.0)
+	return mv
+
+## Case de route des héros au hasard dans le secteur du poste (sa porte à défaut).
+func _beat_spot() -> Vector3:
+	for i in 24:
+		var a := randf() * TAU
+		var q := G.cell_of(job.pos + Vector3(cos(a), 0, sin(a)) * U.rnd(4.0, D.PATROL_R))
+		if G.NET.has(G.rkey(q)) and not G.BRIDGES.has(G.rkey(q)):
+			return q
+	return job.door()
+
+## Vague : toute la garde vise le même ennemi (G.guard_target) et avance en rang, chacun à sa place autour de lui.
+func _defend(dt: float) -> bool:
+	var tg = G.guard_target()
+	foe = tg
+	if tg == null:
+		return false
+	var tp: Vector3 = tg.g.position
+	var d := U.fdist(tp, g.position)
+	if d > 1.5:
+		# en groupe : celui qui a trop d'avance attend que les autres le rattrapent
+		if d > 4.0 and d < G.guard_gap - 4.0:
+			U.face(g, tp)
+			return false
+		var gs := G.guard_list(true)
+		var a := TAU * maxi(0, gs.find(self)) / maxf(1, gs.size())
+		Nav.move_to(g, tp + Vector3(cos(a), 0, sin(a)) * 1.1, spd() * 1.15, dt, true)
+		return true
+	U.face(g, tp)
+	if hit_cd <= 0:
+		hit_cd = 0.9
+		tg.hit(D.GUARD_DMG)
+		Fx.sfx("swing", g.position)
+		var ra: Node3D = c.ra
+		ra.rotation.x = -1.4
+	return false
 
 func _end_work() -> void:
 	w.finish()

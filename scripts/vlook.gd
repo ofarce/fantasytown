@@ -28,10 +28,12 @@ static func planche(spec: String) -> void:
 		var ids := Follet.JOBS.keys() + ["puits"]
 		for i in ids.size():
 			_place(follet(ids[i]), AT + right * (i % 8 - 3.5) * 1.35 + near * (i / 8 - 1.5) * 1.9, PI / 4)
+		# rangée suivante, après le dernier métier
+		var row := near * (ceili(ids.size() / 8.0) - 1.5) * 1.9
 		for i in 3:
-			_place(follet("auberge", [80.0, 35.0, 10.0][i]), AT + right * (i - 2.5 + 0.0) * 1.35 + near * 2.85, PI / 4)
+			_place(follet("auberge", [80.0, 35.0, 10.0][i]), AT + right * (i - 2.5 + 0.0) * 1.35 + row, PI / 4)
 		for i in 4:
-			_place(follet("", 80.0, ["seau", "cornes", "plume", "calotte"][i]), AT + right * (i + 0.5) * 1.35 + near * 2.85, PI / 4)
+			_place(follet("", 80.0, ["seau", "cornes", "plume", "calotte"][i]), AT + right * (i + 0.5) * 1.35 + row, PI / 4)
 	elif spec == "charge":
 		# habitants du jeu : chaque chargement porté, puis deux frondeurs et leur pancarte
 		var kinds := ["ore", "orge", "wood", "plank", "mandra", "ess", "wax", "candle", "ing", "", ""]

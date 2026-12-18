@@ -563,6 +563,8 @@ func _deposits(trunks: Array, crowns: Array, pines: Array, rocks: Array, blocks:
 		var cx: float = d.c.x
 		var cz: float = d.c.z
 		var r: float = d.r
+		# points de récolte des employés (Work) : [pied de l'arbre ou de la roche, rayon de l'obstacle]
+		d["spots"] = []
 		var at := func(k: float) -> Vector3:
 			var a := rng.randf_range(0, TAU)
 			var q := sqrt(rng.randf()) * r * k
@@ -596,6 +598,7 @@ func _deposits(trunks: Array, crowns: Array, pines: Array, rocks: Array, blocks:
 						pines.append({"p": p, "s": Vector3(s, s * rng.randf_range(1.0, 1.35), s), "r": Vector3(0, rng.randf_range(0, TAU), 0), "c": Style.flora(U.hsl(rng.randf_range(0.3, 0.36), 0.45, rng.randf_range(0.24, 0.3)), "pine")})
 						continue
 					trunks.append({"p": p + Vector3(0, 0.9 * s, 0), "s": Vector3(s, s, s), "c": U.col(0x7a5030)})
+					d.spots.append([p, 0.35 * s])
 					crowns.append({"p": p + Vector3(0, 2.5 * s, 0), "s": Vector3(s, s * 0.95, s), "r": Vector3(0, rng.randf_range(0, TAU), 0), "c": fc.darkened(rng.randf_range(-0.05, 0.15))})
 				for i in 3:
 					var a := TAU * i / 3.0 + rng.randf_range(-0.5, 0.5)
@@ -615,6 +618,7 @@ func _deposits(trunks: Array, crowns: Array, pines: Array, rocks: Array, blocks:
 					var rs := rng.randf_range(0.55, 1.15) * (1.35 if i < 2 else 1.0)
 					var sc := Vector3(rs * rng.randf_range(0.9, 1.3), rs * rng.randf_range(0.9, 1.5), rs)
 					var rusty := rng.randf() < 0.35
+					d.spots.append([p, maxf(sc.x, sc.z) * 0.55])
 					rocks.append({"p": p + Vector3(0, sc.y * 0.3, 0), "s": sc, "r": Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0, TAU), rng.randf_range(-0.35, 0.35)), "c": U.hsl(0.04, 0.4, 0.3) if rusty else U.hsl(rng.randf_range(0.6, 0.7), 0.08, rng.randf_range(0.24, 0.32))})
 					for q in rng.randi_range(2, 3):
 						var a := rng.randf_range(0, TAU)

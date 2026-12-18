@@ -10,6 +10,18 @@ const B := {
 	"fonderie": {"name": "Fonderie", "cost": 110, "hp": 180, "price": 0, "roof": "#a0523a", "desc": "Fond 2 minerais en 1 lingot toutes les 6 s."},
 	"ecurie": {"name": "Écurie", "cost": 165, "hp": 180, "price": 10, "roof": "#8a3a22", "desc": "Les héros arrivant à cheval (niveau 5 et plus) y laissent leur monture contre de l'or (10 + 2 par niveau). Garées côte à côte comme des vélos : 20 places sur 3×3 cases."},
 	"forgeron": {"name": "Forge", "cost": 100, "hp": 160, "price": 0, "roof": "#55545e", "desc": "Forge des armes en métal avec des lingots (1 toutes les 8 s), livrées à la Boutique. La première en rayon attire les guerriers."},
+	"arbaleterie": {"name": "Arbalèterie", "cost": 140, "hp": 160, "price": 0, "roof": "#5d6b3a", "desc": "Assemble une arbalète avec 1 lingot et 2 planches (1 toutes les 12 s), livrée à la Boutique. Deux fournisseurs : à bâtir à portée d'une fonderie et d'une scierie (ou d'un entrepôt qui les couvre)."},
+	"fourbisseur": {"name": "Fourbisseur runique", "cost": 160, "hp": 170, "price": 0, "roof": "#3a5a9a", "desc": "Grave une lame runique avec 1 lingot et 1 fiole (1 toutes les 12 s), livrée à la Boutique. Deux fournisseurs : à bâtir à portée d'une fonderie et d'un alambic (ou d'un entrepôt qui les couvre)."},
+	"serre": {"name": "Serre druidique", "cost": 150, "hp": 150, "price": 0, "roof": "#4f8a5a", "desc": "Fait pousser un bâton de ronces avec 1 planche et 1 fiole (1 toutes les 12 s), livré à la Boutique. Deux fournisseurs : à bâtir à portée d'une scierie et d'un alambic (ou d'un entrepôt qui les couvre)."},
+	"tonnelier": {"name": "Tonnelier de pieux", "cost": 140, "hp": 160, "price": 0, "roof": "#7a4a3a", "desc": "Taille un faisceau de pieux bénits avec 2 planches et 1 cierge (1 toutes les 12 s), livré à la Boutique. Deux fournisseurs : à bâtir à portée d'une scierie et d'une ciergerie (ou d'un entrepôt qui les couvre)."},
+	"funebre": {"name": "Officine funèbre", "cost": 170, "hp": 160, "price": 0, "roof": "#4a3a5e", "desc": "Allume une lanterne d'âmes avec 1 fiole et 2 cierges (1 toutes les 12 s), livrée à la Boutique. Deux fournisseurs : à bâtir à portée d'un alambic et d'une ciergerie (ou d'un entrepôt qui les couvre)."},
+	"lg_lame": {"name": "Forge-étoile", "cost": 260, "hp": 180, "price": 0, "roof": "#2a3a8a", "desc": "Fait d'un objet hybride un objet de légende : 1 lame runique et 1 mithril (rapporté du donjon par la Galerie étayée) donnent lame de mithril (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"lg_arba": {"name": "Horlogerie balistique", "cost": 240, "hp": 180, "price": 0, "roof": "#4a5a2a", "desc": "Fait d'un objet hybride un objet de légende : 1 arbalète et 1 engrenages (rapporté du donjon par le Wagonnet express) donnent arbalète à répétition (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"lg_druide": {"name": "Bosquet des abysses", "cost": 250, "hp": 180, "price": 0, "roof": "#2a7a7a", "desc": "Fait d'un objet hybride un objet de légende : 1 bâton de ronces et 1 corail des abysses (rapporté du donjon par la Cloche de plongée) donnent bâton de corail vivant (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"lg_traqueur": {"name": "Loge des spectres", "cost": 240, "hp": 180, "price": 0, "roof": "#5a4a6a", "desc": "Fait d'un objet hybride un objet de légende : 1 faisceau de pieux et 1 ectoplasme (rapporté du donjon par la Tombe fraîche) donnent pieux spectraux (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"lg_paladin": {"name": "Chapelle du Jugement", "cost": 270, "hp": 180, "price": 0, "roof": "#e8c050", "desc": "Fait d'un objet hybride un objet de légende : 1 masse bénite et 1 encens funéraire (rapporté du donjon par le Mausolée) donnent masse du jugement (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"lg_necro": {"name": "Observatoire astral", "cost": 260, "hp": 180, "price": 0, "roof": "#2a1a5a", "desc": "Fait d'un objet hybride un objet de légende : 1 lanterne d'âmes et 1 encre astrale (rapporté du donjon par le Portail de runes) donnent lanterne astrale (1 toutes les 20 s), livré à la Boutique. À bâtir à portée de l'atelier qui le fournit."},
+	"forge_benie": {"name": "Forge bénie", "cost": 150, "hp": 170, "price": 0, "roof": "#d8b040", "desc": "Forge une masse bénite avec 1 lingot et 1 cierge (1 toutes les 12 s), livrée à la Boutique. Deux fournisseurs : à bâtir à portée d'une fonderie et d'une ciergerie (ou d'un entrepôt qui les couvre)."},
 	"bucheron": {"name": "Bûcheron", "cost": 70, "hp": 150, "price": 0, "roof": "#5f8a34", "desc": "Coupe 1 bûche toutes les 6 s (stock max 10). Se bâtit à côté d'un bosquet."},
 	"scierie": {"name": "Scierie", "cost": 90, "hp": 160, "price": 0, "roof": "#b07a3a", "desc": "Scie 1 bûche en 1 planche toutes les 5 s, pour l'archerie."},
 	"mandragore": {"name": "Jardin de mandragores", "cost": 90, "hp": 110, "price": 0, "roof": "#7a4a8a", "desc": "Récolte 1 mandragore toutes les 6 s (stock max 10). Elles crient. Le jardinier est sourd, c'était dans l'annonce."},
@@ -25,9 +37,10 @@ const B := {
 	"tour": {"name": "Tour de garde", "cost": 180, "stone": 4, "hp": 220, "price": 0, "roof": "#b83a2a", "desc": "Tire sur les ennemis."},
 	"muraille": {"name": "Muraille", "cost": 4, "stone": 1, "hp": 300, "price": 0, "roof": "#a09a8e", "desc": "Un bloc de mur par case. Glissez pour tracer. Bloque tout le monde ; les ennemis doivent le casser."},
 	"porte": {"name": "Porte", "cost": 15, "stone": 2, "hp": 260, "price": 0, "roof": "#a09a8e", "desc": "Porte de muraille : laisse passer habitants et héros, bloque les ennemis. Peut se poser sur une route."},
-	"poste": {"name": "Poste de garde", "cost": 150, "hp": 200, "price": 0, "roof": "#3d7a46", "desc": "Permet de recruter des gardes."},
+	"poste": {"name": "Poste de garde", "cost": 150, "hp": 200, "price": 0, "roof": "#3d7a46", "desc": "Abrite 2 gardes par niveau, des feux follets en tenue qui patrouillent seuls dans leur secteur : ils séparent les bagarres, ramassent les ivrognes signalés et défendent la ville en groupe. Façade sur une route des héros, entrée des employés reliée par une route des employés."},
+	"prison": {"name": "Prison", "cost": 120, "hp": 260, "price": 0, "roof": "#4a4a5a", "desc": "Les gardes y enferment les héros ramassés : 5 minutes au cachot, 5 or d'amende à la sortie. Reliée uniquement par une route des employés, dans le secteur d'un poste de garde. Un geôlier."},
 	"ferme": {"name": "Ferme", "cost": 30, "hp": 150, "price": 0, "roof": "#b8562e", "desc": "Produit 50 nourriture par cycle de 30 s, +50 par niveau (agrandissable). Chaque aventurier en ville mange 1 nourriture par cycle."},
-	"champ": {"name": "Champ d'orge", "cost": 60, "hp": 100, "price": 0, "roof": "#e0b84a", "desc": "Récolte 1 botte d'orge toutes les 6 s (stock max 10). Le fermier la porte lui-même à la brasserie (ou les transporteurs, après la recherche)."},
+	"champ": {"name": "Champ d'orge", "cost": 60, "hp": 100, "price": 0, "roof": "#e0b84a", "desc": "Récolte 1 botte d'orge toutes les 6 s (stock max 10), +50 % par niveau (recherche Étages). Le fermier la porte lui-même à la brasserie (ou les transporteurs, après la recherche)."},
 	"brasserie": {"name": "Brasserie", "cost": 120, "hp": 170, "price": 0, "roof": "#7a4a2a", "desc": "Brasse 1 orge en 6 bières locales toutes les 6 s. Les tavernes servent cette bière."},
 	"guilde": {"name": "Guilde des aventuriers", "cost": 150, "hp": 180, "price": 8, "roof": "#2a5a9a", "desc": "Les aventuriers solitaires paient l'inscription (8 or) pour trouver un groupe."},
 	"rats": {"name": "Trappe de la fromagerie", "cost": 90, "hp": 160, "price": 0, "roof": "#e0a030", "desc": "Accès au niveau 2, le Royaume des rats. Une échoppe de fromager fermée, et sa trappe de cave. L'odeur attire un rat gratuit toutes les 5 min. À bâtir loin des tavernes."},
@@ -92,7 +105,7 @@ const GRIPES := {
 	"bouscule": ["s'est fait bousculer par un ivrogne", "se sont fait bousculer par des ivrognes", "Les héros éméchés bousculent le personnel : une buvette du personnel le remet d'aplomb."],
 	"ardoise": ["a vu un client filer sans payer", "ont vu des clients filer sans payer", "Les héros ivres ou mécontents partent sans payer : soignez leur satisfaction."],
 	"querelle": ["s'est fait engueuler au comptoir", "se sont fait engueuler au comptoir", "Agrandissez ce bâtiment, doublez-le, ou installez une estrade de barde à côté."],
-	"arrest": ["s'est fait ramasser par la garde", "se sont fait ramasser par la garde", "Le couvre-feu calme les ivrognes… mais ils détestent ça."],
+	"arrest": ["s'est fait mettre en prison", "se sont fait mettre en prison", "Les gardes enferment les ivrognes : le personnel respire, les héros détestent ça."],
 	"demission": ["a rendu son tablier", "ont rendu leur tablier", "Moral à zéro : bâtissez une buvette du personnel, du décor près des ateliers."],
 }
 ## doléances du personnel (le registre dit « employé » au lieu de « héros »)
@@ -136,7 +149,7 @@ const MOODS := {
 	"service": ["Mal servi", "Le personnel est à bout : bâtissez une buvette du personnel."],
 	"accueil": ["Accueil chaleureux (remise)", ""],
 	"surtaxe": ["Surtaxé par un employé à bout", "Le personnel se venge sur les prix : remontez-lui le moral."],
-	"arrest": ["Ramassé par la garde", "Le couvre-feu calme les ivrognes, mais ils n'aiment pas ça."],
+	"arrest": ["Mis en prison", "Les gardes enferment les ivrognes : le personnel respire, les héros détestent ça."],
 	"sec": ["Bière réservée au personnel", "Une revendication de la Fronde des Tabliers : ça passera."],
 }
 ## Raisons de départ des héros (City.left)
@@ -148,7 +161,7 @@ const LEAVES := {
 	"entree": "partis devant le prix d'entrée",
 	"reconverti": "installés en ville",
 }
-const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "bains", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "boutique", "tour", "muraille", "porte", "poste", "maison", "entrepot", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
+const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "bains", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "boutique", "tour", "muraille", "porte", "poste", "prison", "maison", "entrepot", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
 ## demi-taille en unités (une case = 2 unités) ; par défaut 2 (bâtiment de 2×2 cases)
 ## Places de chevaux par écurie.
 const STABLE_SLOTS := 20
@@ -164,9 +177,11 @@ const REACH_HAND := 15.0
 const DEPOT_R := 22.5
 const DEPOT_CAP := 60
 const STAFF_ONLY := ["entrepot"]
+## reliés seulement par une route des employés (une route des héros ne compte pas) : l'entrepôt et la prison
+const STAFF_SOLE := ["entrepot", "prison"]
 ## un atelier va chercher sa matière à l'entrepôt quand sa réserve (et ce qui arrive) tombe sous ce seuil
 const DEPOT_FETCH := 3
-const HALF := {"boutique": 3, "tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "bains": 3, "entrepot": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
+const HALF := {"ferme": 3, "champ": 3, "bucheron": 3, "mine": 3, "mandragore": 3, "rucher": 3, "carriere": 3, "boutique": 3, "tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "bains": 3, "entrepot": 3, "prison": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
 ## places simultanées
 const ROOM := {"taverne": 20, "auberge": 10, "camp": 6, "bains": 6,
 	"rats": 5, "clocher": 5, "puits": 5, "plongeoir": 5, "crypte": 8, "corbillard": 8, "tombe": 8, "ogres": 8, "monteplats": 8, "marmite": 8, "faille": 10, "ascenseur": 10, "toboggan": 10, "embarcadere": 10, "cloche": 10, "plongeon": 10, "galerie": 12, "wagonnet": 12, "tyrolienne": 12, "bibliotheque": 12, "portail": 12, "trappe": 12, "escalier": 14, "wyverne": 14, "gueule": 14}
@@ -197,6 +212,8 @@ const CANAL_COST := 2
 const TOURNIQUET_COST := 20
 const CANAL_SPD := 0.8
 const CANAL_FEED := 1.0
+## recherche « Courant des rus » : +25 % de débit (vitesse et versement) par rang
+const CANAL_FAST := 0.25
 ## zone de chalandise de l'auberge : 15 cases (30 unités)
 const INN_R := 30.0
 ## file d'attente : longueur maximale, seuil d'agacement et patience (secondes)
@@ -217,7 +234,12 @@ const FARM_LV_FOOD := 50
 const FARM_MAX_LV := 5
 const FARM_LV_COST := 40
 
-const GUARD_COST := 40
+## Gardes : feux follets du poste de garde, GUARD_PER_LV par niveau du poste (pas de recrutement à la main)
+const GUARD_PER_LV := 2
+const GUARD_HP := 75.0
+const GUARD_DMG := 9.0
+## garde assommé : secondes avant de reprendre son service au poste
+const GUARD_KO := 15.0
 ## Paie, versée toutes les PAY_CYCLE s dès le premier héros entré en ville : or par employé, garde et transporteur ;
 ## un monstre touche « monstre » × son niveau. Caisse insuffisante : grève (G.strike) jusqu'à ce que la paie passe.
 const PAY_CYCLE := 30.0
@@ -271,10 +293,14 @@ const PRICE_SOUR_K := 1.25
 ## prime de pénibilité (recherche « prime ») : or de plus par employé et transporteur à chaque paie, moral en plus
 const PRIME_PAY := 1
 const PRIME_GAIN := 4.0
-## couvre-feu et délation : les gardes ramassent les ivrognes (seuls, pas les compagnies), cellule, amende
-const CELL := 20.0
+## Gardes et prison : un habitant bousculé signale l'ivrogne (délation) ; au couvre-feu, la ronde les repère aussi
+## (SIGHT autour du garde). Seuls les solitaires sont ramassés, escortés à la prison (dans le secteur PATROL_R d'un
+## poste), enfermés PRISON_T s, et paient FINE or en sortant. Sans prison libre : simple rappel à l'ordre.
+const PRISON_T := 300.0
+const PRISON_CAP := 6
 const FINE := 5
 const PATROL_R := 22.0
+const SIGHT := 9.0
 ## Fronde des Tabliers : moral moyen sous BELOW pendant HOLD s (au moins MIN habitants), puis répit de CD s.
 ## Payer : PAY or par frondeur, +GAIN de moral ; céder : +CEDE et une revendication ; gardes : moral à CRUSH ;
 ## sans réponse au bout de TIMEOUT s, ils rentrent bredouilles (−10).
@@ -312,16 +338,18 @@ const WAVE_GOLD_MAX := 300
 ## Comptoir commercial : lots vendus aux marchands [marchandise, quantité, or reçu]
 const SELL_LOTS := [["beer", 10, 3], ["beer", 100, 30], ["food", 10, 5], ["food", 50, 25]]
 const GOODS := {"beer": ["bière", "bières"], "food": ["vivre", "vivres"]}
-const NEEDS_WORKER := ["boutique", "ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
+const NEEDS_WORKER := ["boutique", "ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "prison", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
 	"puits", "corbillard", "monteplats", "cloche", "wagonnet", "wyverne", "portail"]
 const WALLISH := ["muraille", "porte"]
 const PAINT := ["route", "route_emp", "pont", "canal", "tourniquet", "muraille", "demolir"]
 ## bâtiments à entrée des employés (une case derrière, flèche au sol) : la matière première n'entre que par là,
 ## les héros achètent par la façade
-const STAFF_IN := ["boutique", "taverne", "brasserie", "fonderie", "forgeron", "scierie", "archerie", "alambic", "echoppe", "ciergerie", "temple"]
+const STAFF_IN := ["poste", "boutique", "taverne", "brasserie", "fonderie", "forgeron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "alambic", "echoppe", "ciergerie", "temple"]
 const KIND := {"ore": ["minerai", "minerais"], "ing": ["lingot", "lingots"], "wood": ["bûche", "bûches"], "orge": ["botte d'orge", "bottes d'orge"],
 	"plank": ["planche", "planches"], "mandra": ["mandragore", "mandragores"], "ess": ["fiole", "fioles"], "wax": ["pain de cire", "pains de cire"], "candle": ["cierge", "cierges"],
-	"beer": ["tonneau de bière", "tonneaux de bière"], "arme": ["arme", "armes"], "arcs": ["arc", "arcs"], "bagu": ["baguette", "baguettes"], "noue": ["bâton étrange", "bâtons étranges"]}
+	"beer": ["tonneau de bière", "tonneaux de bière"], "arme": ["arme", "armes"], "arcs": ["arc", "arcs"], "bagu": ["baguette", "baguettes"], "noue": ["bâton étrange", "bâtons étranges"],
+	"arba": ["arbalète", "arbalètes"], "beni": ["masse bénite", "masses bénites"],
+	"rune": ["lame runique", "lames runiques"], "ronce": ["bâton de ronces", "bâtons de ronces"], "pieu": ["faisceau de pieux bénits", "faisceaux de pieux bénits"], "lant": ["lanterne d'âmes", "lanternes d'âmes"], "l_rune": ["lame de mithril", "lames de mithril"], "l_arba": ["arbalète à répétition", "arbalètes à répétition"], "l_ronce": ["bâton de corail vivant", "bâtons de corail vivant"], "l_pieu": ["pieux spectraux", "faisceaux de pieux spectraux"], "l_beni": ["masse du jugement", "masses du Jugement"], "l_lant": ["lanterne astrale", "lanternes astrales"]}
 
 const WEAPONS := {
 	"epee": {"n": "Épée", "f": 1, "p": 12, "two": 0, "want": "une épée qui brille", "aff": "les épées", "shop": "forgeron"},
@@ -331,12 +359,26 @@ const WEAPONS := {
 	"noueux": {"n": "Bâton étrange", "f": 0, "p": 10, "two": 1, "want": "un bâton étrange (il fait de la lumière)", "aff": "les bâtons étranges", "shop": "temple", "only0": 1},
 	"arc": {"n": "Arc", "f": 0, "p": 16, "two": 1, "want": "un arc, comme dans les légendes", "aff": "les arcs", "shop": "archerie"},
 	"baton": {"n": "Baguette magique", "f": 1, "p": 18, "two": 1, "want": "une baguette magique (pas trop cuite)", "aff": "les baguettes magiques", "shop": "echoppe"},
+	# classes de niveau 2 : objets hybrides (cls2 : classe à laquelle ils promeuvent), une seule qualité
+	"arbalete": {"n": "Arbalète", "f": 1, "p": 34, "two": 1, "want": "une arbalète (ça, c'est une arme)", "aff": "les arbalètes", "shop": "arbaleterie", "only0": 1, "cls2": "arbaletrier"},
+	"benie": {"n": "Masse bénite", "f": 1, "p": 32, "two": 0, "want": "une masse bénite (elle fait bonk, mais avec respect)", "aff": "les masses bénites", "shop": "forge_benie", "only0": 1, "cls2": "paladin"},
+	"runique": {"n": "Lame runique", "f": 1, "p": 36, "two": 0, "want": "une lame runique (elle brille quand on ment)", "aff": "les lames runiques", "shop": "fourbisseur", "only0": 1, "cls2": "lamesort"},
+	"ronces": {"n": "Bâton de ronces", "f": 0, "p": 34, "two": 1, "want": "un bâton de ronces (il pique, c'est normal)", "aff": "les bâtons de ronces", "shop": "serre", "only0": 1, "cls2": "druide"},
+	"pieux": {"n": "Pieux bénits", "f": 0, "p": 30, "two": 0, "want": "des pieux bénits (pour les vampires et les fâcheux)", "aff": "les pieux bénits", "shop": "tonnelier", "only0": 1, "cls2": "traqueur"},
+	"lanterne": {"n": "Lanterne d'âmes", "f": 0, "p": 40, "two": 0, "want": "une lanterne d'âmes (les âmes sont fournies)", "aff": "les lanternes d'âmes", "shop": "funebre", "only0": 1, "cls2": "necro"},
+	# objets de légende (legend : classe qui les achète, pow : puissance en plus), faits d'un objet hybride et d'un matériau du donjon
+	"w_mithril": {"n": "Lame de mithril", "f": 0, "p": 140, "two": 0, "want": "une lame de mithril (légère comme une plume, tranchante comme une rumeur)", "aff": "les objets de légende", "shop": "lg_lame", "only0": 1, "legend": "lamesort", "pow": 3},
+	"w_repet": {"n": "Arbalète à répétition", "f": 0, "p": 130, "two": 1, "want": "une arbalète à répétition (clic, clic, clic, clic)", "aff": "les objets de légende", "shop": "lg_arba", "only0": 1, "legend": "arbaletrier", "pow": 3},
+	"w_corail": {"n": "Bâton de corail vivant", "f": 0, "p": 135, "two": 1, "want": "un bâton de corail vivant (il respire, ne le mouillez pas trop)", "aff": "les objets de légende", "shop": "lg_druide", "only0": 1, "legend": "druide", "pow": 3},
+	"w_spectre": {"n": "Pieux spectraux", "f": 0, "p": 125, "two": 0, "want": "des pieux spectraux (ils traversent les murs, et les vampires)", "aff": "les objets de légende", "shop": "lg_traqueur", "only0": 1, "legend": "traqueur", "pow": 3},
+	"w_jugement": {"n": "Masse du Jugement", "f": 0, "p": 145, "two": 0, "want": "la masse du Jugement (elle a toujours le dernier mot)", "aff": "les objets de légende", "shop": "lg_paladin", "only0": 1, "legend": "paladin", "pow": 3},
+	"w_astral": {"n": "Lanterne astrale", "f": 0, "p": 150, "two": 0, "want": "une lanterne astrale (les étoiles y font la queue)", "aff": "les objets de légende", "shop": "lg_necro", "only0": 1, "legend": "necro", "pow": 3},
 }
 const TIERS := [{"m": 1, "pow": 1}, {"m": 3, "pow": 2}]
 const SHIELDS := {"bois": {"n": "bouclier en bois", "p": 8, "def": 1}, "fer": {"n": "bouclier en fer", "p": 22, "def": 2}}
 const ING_W := [1, 2]
 const ING_S := {"bois": 1, "fer": 2}
-const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "champ": {"out": 10}, "brasserie": {"inp": 10, "out": 10}, "taverne": {"inp": 2000}}
+const STOCK := {"carriere": {"out": 15}, "mine": {"out": 10}, "fonderie": {"inp": 10, "out": 10}, "forgeron": {"inp": 12, "out": 6}, "bucheron": {"out": 10}, "scierie": {"inp": 10, "out": 10}, "archerie": {"inp": 12, "out": 6}, "mandragore": {"out": 10}, "alambic": {"inp": 10, "out": 10}, "echoppe": {"inp": 8, "out": 6}, "rucher": {"out": 10}, "ciergerie": {"inp": 10, "out": 10}, "temple": {"inp": 8, "out": 6}, "arbaleterie": {"inp": 18, "out": 6}, "forge_benie": {"inp": 12, "out": 6}, "fourbisseur": {"inp": 12, "out": 6}, "serre": {"inp": 12, "out": 6}, "tonnelier": {"inp": 18, "out": 6}, "funebre": {"inp": 18, "out": 6}, "lg_lame": {"inp": 6, "out": 3}, "lg_arba": {"inp": 6, "out": 3}, "lg_druide": {"inp": 6, "out": 3}, "lg_traqueur": {"inp": 6, "out": 3}, "lg_paladin": {"inp": 6, "out": 3}, "lg_necro": {"inp": 6, "out": 3}, "champ": {"out": 10}, "brasserie": {"inp": 10, "out": 10}, "taverne": {"inp": 2000}}
 ## chopes par tonneau : la brasserie remplit un tonneau par botte d'orge, livré à la cave d'une taverne
 const KEG := 6
 ## niveaux de ville : [nom, héros en ville pour l'atteindre] ; un niveau atteint est acquis
@@ -354,15 +396,24 @@ const HOUSE_CAP := 5
 const HOUSE_MAX_LV := 5
 ## paliers de la recherche « Transporteurs » (prix doublé à chaque palier) et bâtiments producteurs qui reçoivent les leurs
 const HAUL_IDS := ["transport", "transport_2", "transport_3", "transport_4", "transport_5"]
-const PRODUCERS := ["champ", "mine", "bucheron", "mandragore", "rucher", "fonderie", "scierie", "alambic", "ciergerie", "brasserie", "forgeron", "archerie", "echoppe", "temple"]
+const PRODUCERS := ["champ", "mine", "bucheron", "mandragore", "rucher", "fonderie", "scierie", "alambic", "ciergerie", "brasserie", "forgeron", "archerie", "echoppe", "temple", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro"]
 const HOUSE_R := 20.0
 ## bâtiments sans clients (rien qu'un héros achète) qu'une route des employés suffit à relier (une route des héros aussi) ;
 ## ce qui vend aux héros, accueille les héros ou les gardes demande une route des héros
 const STAFF_LINK := ["maison", "ferme", "champ", "brasserie", "mine", "bucheron", "carriere", "mandragore", "rucher",
-	"fonderie", "scierie", "alambic", "ciergerie", "balayeur", "buvette", "forgeron", "archerie", "echoppe", "temple"]
+	"fonderie", "scierie", "alambic", "ciergerie", "balayeur", "buvette", "forgeron", "archerie", "echoppe", "temple", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro"]
 const CHAINS := [["champ", "brasserie", "orge"], ["fonderie", "forgeron", "ing"], ["scierie", "archerie", "plank"], ["alambic", "echoppe", "ess"], ["ciergerie", "temple", "candle"],
 	["mine", "fonderie", "ore"], ["bucheron", "scierie", "wood"], ["mandragore", "alambic", "mandra"], ["rucher", "ciergerie", "wax"],
-	["brasserie", "taverne", "beer"], ["forgeron", "boutique", "arme"], ["archerie", "boutique", "arcs"], ["echoppe", "boutique", "bagu"], ["temple", "boutique", "noue"]]
+	["brasserie", "taverne", "beer"], ["forgeron", "boutique", "arme"], ["archerie", "boutique", "arcs"], ["echoppe", "boutique", "bagu"], ["temple", "boutique", "noue"],
+	["fonderie", "arbaleterie", "ing"], ["scierie", "arbaleterie", "plank"], ["fonderie", "forge_benie", "ing"], ["ciergerie", "forge_benie", "candle"],
+	["arbaleterie", "boutique", "arba"], ["forge_benie", "boutique", "beni"],
+	["fonderie", "fourbisseur", "ing"], ["alambic", "fourbisseur", "ess"], ["scierie", "serre", "plank"], ["alambic", "serre", "ess"],
+	["scierie", "tonnelier", "plank"], ["ciergerie", "tonnelier", "candle"], ["alambic", "funebre", "ess"], ["ciergerie", "funebre", "candle"],
+	["fourbisseur", "boutique", "rune"], ["serre", "boutique", "ronce"], ["tonnelier", "boutique", "pieu"], ["funebre", "boutique", "lant"], ["fourbisseur", "lg_lame", "rune"], ["lg_lame", "boutique", "l_rune"], ["arbaleterie", "lg_arba", "arba"], ["lg_arba", "boutique", "l_arba"], ["serre", "lg_druide", "ronce"], ["lg_druide", "boutique", "l_ronce"], ["tonnelier", "lg_traqueur", "pieu"], ["lg_traqueur", "boutique", "l_pieu"], ["forge_benie", "lg_paladin", "beni"], ["lg_paladin", "boutique", "l_beni"], ["funebre", "lg_necro", "lant"], ["lg_necro", "boutique", "l_lant"]]
+## ateliers à deux entrées (classes de niveau 2) : sorte → quantité par objet ; chaque sorte a sa place, RECIPE_CAP objets d'avance
+const RECIPE := {"arbaleterie": {"ing": 1, "plank": 2}, "forge_benie": {"ing": 1, "candle": 1}, "fourbisseur": {"ing": 1, "ess": 1},
+	"serre": {"plank": 1, "ess": 1}, "tonnelier": {"plank": 2, "candle": 1}, "funebre": {"ess": 1, "candle": 2}}
+const RECIPE_CAP := 6
 ## matières brutes : livrées après les produits finis quand il faut choisir
 const RAW := ["ore", "wood", "mandra", "wax"]
 ## récolte : [secondes, texte flottant, étincelles, dispersion, décalage z]
@@ -370,18 +421,22 @@ const GATHER := {"mine": [7, "+1 minerai", 6, 0.4, 1], "carriere": [7, "+1 pierr
 	"mandragore": [6, "+1 mandragore", 0, 0, 0], "rucher": [6, "+1 cire", 0, 0, 0]}
 ## transformation : [consommé, produit, secondes, texte flottant]
 const TRANSFORM := {"fonderie": [2, 1, 6, "+1 lingot"], "scierie": [1, 1, 5, "+1 planche"], "alambic": [2, 1, 6, "+1 fiole"], "ciergerie": [2, 1, 6, "+1 cierge"],
-	"forgeron": [1, 1, 8, "+1 arme"], "archerie": [1, 1, 8, "+1 arc"], "echoppe": [1, 1, 8, "+1 baguette"], "temple": [1, 1, 8, "+1 bâton étrange"]}
+	"forgeron": [1, 1, 8, "+1 arme"], "archerie": [1, 1, 8, "+1 arc"], "echoppe": [1, 1, 8, "+1 baguette"], "temple": [1, 1, 8, "+1 bâton étrange"],
+	"arbaleterie": [3, 1, 12, "+1 arbalète"], "forge_benie": [2, 1, 12, "+1 masse bénite"],
+	"fourbisseur": [2, 1, 12, "+1 lame runique"], "serre": [2, 1, 12, "+1 bâton de ronces"], "tonnelier": [3, 1, 12, "+1 faisceau de pieux"], "funebre": [3, 1, 12, "+1 lanterne d'âmes"], "lg_lame": [1, 1, 20, "+1 lame de mithril"], "lg_arba": [1, 1, 20, "+1 arbalète à répétition"], "lg_druide": [1, 1, 20, "+1 bâton de corail vivant"], "lg_traqueur": [1, 1, 20, "+1 pieux spectraux"], "lg_paladin": [1, 1, 20, "+1 masse du jugement"], "lg_necro": [1, 1, 20, "+1 lanterne astrale"]}
 ## ateliers qui vendent un objet fabriqué ; le tout premier objet attire la classe correspondante
-const SHOPS := {"forgeron": "guerrier", "archerie": "ranger", "echoppe": "magicien", "temple": "clerc"}
+const SHOPS := {"forgeron": "guerrier", "archerie": "ranger", "echoppe": "magicien", "temple": "clerc", "arbaleterie": "arbaletrier", "forge_benie": "paladin",
+	"fourbisseur": "lamesort", "serre": "druide", "tonnelier": "traqueur", "funebre": "necro", "lg_lame": "lamesort", "lg_arba": "arbaletrier", "lg_druide": "druide", "lg_traqueur": "traqueur", "lg_paladin": "paladin", "lg_necro": "necro"}
 ## ce que chaque atelier livre à la Boutique (sorte de D.KIND)
-const SHOP_KIND := {"forgeron": "arme", "archerie": "arcs", "echoppe": "bagu", "temple": "noue"}
+const SHOP_KIND := {"forgeron": "arme", "archerie": "arcs", "echoppe": "bagu", "temple": "noue", "arbaleterie": "arba", "forge_benie": "beni", "fourbisseur": "rune", "serre": "ronce", "tonnelier": "pieu", "funebre": "lant", "lg_lame": "l_rune", "lg_arba": "l_arba", "lg_druide": "l_ronce", "lg_traqueur": "l_pieu", "lg_paladin": "l_beni", "lg_necro": "l_lant"}
 ## Boutique : étals (un par arme, « bouclier » pour les boucliers), +1 par niveau, pièces par étal
 const ETAL_N := 4
 const ETAL_MAX := 8
 const ETAL_CAP := 6
 ## enseigne : trois étals d'une même classe (ou davantage) ; mélangée : Bazar
 const ENSEIGNE_N := 3
-const ENSEIGNE := {"guerrier": "Armurerie", "ranger": "Comptoir du chasseur", "magicien": "Officine", "clerc": "Bondieuserie"}
+const ENSEIGNE := {"guerrier": "Armurerie", "ranger": "Comptoir du chasseur", "magicien": "Officine", "clerc": "Bondieuserie", "arbaletrier": "Carreaux et Cie", "paladin": "Reliquaire",
+	"lamesort": "Runes et Lames", "druide": "Herboristerie", "traqueur": "Chasse aux monstres", "necro": "Pompes funèbres"}
 ## héros de la classe de l'enseigne : satisfaction en plus, prix majorés
 const ENSEIGNE_SAT := 3
 const ENSEIGNE_K := 1.1
@@ -409,8 +464,39 @@ const RESEARCH_RARE_SEC := 3.0
 const RESEARCH_MIN := 3.0
 ## chaînes de classes : ouvertes par le premier débutant entré en ville
 const HERO_CHAINS := ["guerrier", "ranger", "magicien", "clerc"]
-## récit rapporté du donjon par une classe après une victoire ("rare" : peu commun ; les classes de niveau 2 viendront plus tard)
-const CLASS_TALE := {"guerrier": "rare", "ranger": "rare"}
+## récit rapporté du donjon par une classe après une victoire ("rare" : peu commun ; "epic" : épique, classes de niveau 2)
+const CLASS_TALE := {"guerrier": "rare", "ranger": "rare", "arbaletrier": "epic", "paladin": "epic", "lamesort": "epic", "druide": "epic", "traqueur": "epic", "necro": "epic"}
+## classes de niveau 2 : hybrides de deux classes. Pas d'arrivée directe : un héros d'une classe parente (from),
+## niveau PROMO_LV ou plus, qui achète l'objet hybride (wep, fabriqué par shop) à la Boutique devient de cette classe.
+const CLASS2 := {"arbaletrier": {"from": ["guerrier", "ranger"], "wep": "arbalete", "shop": "arbaleterie"},
+	"paladin": {"from": ["guerrier", "clerc"], "wep": "benie", "shop": "forge_benie"},
+	"lamesort": {"from": ["guerrier", "magicien"], "wep": "runique", "shop": "fourbisseur"},
+	"druide": {"from": ["ranger", "magicien"], "wep": "ronces", "shop": "serre"},
+	"traqueur": {"from": ["ranger", "clerc"], "wep": "pieux", "shop": "tonnelier"},
+	"necro": {"from": ["magicien", "clerc"], "wep": "lanterne", "shop": "funebre"}}
+const PROMO_LV := 5
+## matériaux du donjon : rapportés d'un accès (from) après une victoire, stock commun G.mats ; col : couleur
+const MATERIALS := {
+	"mithril": {"n": "Mithril", "pl": "mithril", "from": "galerie", "col": 0xc8d8f0},
+	"engrenages": {"n": "Engrenages", "pl": "engrenages", "from": "wagonnet", "col": 0xb08a40},
+	"corail": {"n": "Corail des abysses", "pl": "coraux des abysses", "from": "cloche", "col": 0xf07a8a},
+	"ectoplasme": {"n": "Ectoplasme", "pl": "ectoplasmes", "from": "tombe", "col": 0x9af0c0},
+	"encens": {"n": "Encens funéraire", "pl": "encens funéraires", "from": "crypte", "col": 0xe8d8a0},
+	"encre": {"n": "Encre astrale", "pl": "encres astrales", "from": "portail", "col": 0x5a6af0},
+}
+## chance qu'une victoire par l'accès rapporte son matériau (casse-cou : double)
+const MAT_DROP := 0.1
+## ateliers de légende : matériau consommé par objet, arme fabriquée, classe qui l'achète
+const LEGEND := {
+	"lg_lame": {"mat": "mithril", "wep": "w_mithril", "cls": "lamesort"},
+	"lg_arba": {"mat": "engrenages", "wep": "w_repet", "cls": "arbaletrier"},
+	"lg_druide": {"mat": "corail", "wep": "w_corail", "cls": "druide"},
+	"lg_traqueur": {"mat": "ectoplasme", "wep": "w_spectre", "cls": "traqueur"},
+	"lg_paladin": {"mat": "encens", "wep": "w_jugement", "cls": "paladin"},
+	"lg_necro": {"mat": "encre", "wep": "w_astral", "cls": "necro"},
+}
+## niveau minimal pour acheter un objet de légende
+const LEGEND_LV := 8
 ## récolte à la main (clic gauche maintenu sur un gisement) : secondes par unité, bâtiment qui la reçoit, texte
 const HARVEST := {"fer": {"sec": 1.0, "to": "fonderie", "txt": "+1 minerai", "sfx": "hit"}, "bois": {"sec": 1.0, "to": "scierie", "txt": "+1 bûche", "sfx": "tap"}}
 ## réputation par classe (0 à 100) : objet fabriqué, client servi, rayon vide ; poids d'arrivée = réputation / CREP_W
@@ -419,11 +505,18 @@ const CREP_CRAFT := 2.0
 const CREP_EMPTY := -4.0
 const CREP_W := 20.0
 const RESEARCH := {
-	"base": {"branch": "heros", "n": "Première tournée", "cost": 1, "ids": [], "chain": ["taverne", "champ", "brasserie", "maison"], "req": [], "desc": "Attire les héros débutants (niveau 0) et ouvre les premières recherches de la ville."},
-	"guerrier": {"branch": "heros", "n": "Guerrier", "cost": 10, "ids": [], "chain": ["fonderie", "forgeron", "mine"], "req": ["base"], "wep": "epee", "item": "Épée en métal", "harvest": "fer", "desc": "Une épée, un casque, aucune stratégie. Ouvre la recherche de la fonderie, puis de la forge. Le minerai se ramasse à la main sur un affleurement de fer, en attendant la mine."},
-	"ranger": {"branch": "heros", "n": "Ranger", "cost": 10, "ids": [], "chain": ["scierie", "archerie", "bucheron"], "req": ["base"], "wep": "arc", "item": "Arc", "harvest": "bois", "desc": "Frappe de loin. Ouvre la recherche de la scierie, puis de l'archerie. Les bûches se ramassent à la main dans un bosquet, en attendant le bûcheron."},
-	"magicien": {"branch": "heros", "n": "Magicien", "cost": 10, "rare": 5, "ids": [], "chain": ["mandragore", "alambic", "echoppe"], "req": ["guerrier", "ranger"], "wep": "baton", "item": "Baguette magique", "desc": "Maîtrise le feu. Les rideaux, moins."},
-	"clerc": {"branch": "heros", "n": "Prêtre", "cost": 10, "rare": 5, "ids": [], "chain": ["rucher", "ciergerie", "temple"], "req": ["guerrier", "ranger"], "wep": "noueux", "item": "Bâton étrange", "desc": "Le temple soigne aussi les blessés, contre une offrande."},
+	"base": {"branch": "heros", "n": "Première tournée", "cost": 1, "ids": ["taverne", "champ", "brasserie", "maison"], "chain": ["taverne", "champ", "brasserie", "maison"], "req": [], "desc": "Attire les héros débutants (niveau 0) et ouvre les premières recherches de la ville."},
+	"guerrier": {"branch": "heros", "n": "Guerrier", "cost": 10, "ids": ["fonderie", "forgeron", "mine"], "chain": ["fonderie", "forgeron", "mine"], "req": ["base"], "wep": "epee", "item": "Épée en métal", "harvest": "fer", "desc": "Une épée, un casque, aucune stratégie. Débloque toute sa chaîne : mine, fonderie et forge. En attendant la mine, le minerai se ramasse à la main sur un affleurement de fer."},
+	"ranger": {"branch": "heros", "n": "Ranger", "cost": 10, "ids": ["scierie", "archerie", "bucheron"], "chain": ["scierie", "archerie", "bucheron"], "req": ["base"], "wep": "arc", "item": "Arc", "harvest": "bois", "desc": "Frappe de loin. Débloque toute sa chaîne : bûcheron, scierie et archerie. En attendant le bûcheron, les bûches se ramassent à la main dans un bosquet."},
+	"magicien": {"branch": "heros", "n": "Magicien", "cost": 10, "rare": 5, "ids": ["mandragore", "alambic", "echoppe"], "chain": ["mandragore", "alambic", "echoppe"], "req": ["guerrier", "ranger"], "wep": "baton", "item": "Baguette magique", "desc": "Maîtrise le feu. Les rideaux, moins. Débloque toute sa chaîne : jardin de mandragores, alambic et atelier d'enchanteur."},
+	"clerc": {"branch": "heros", "n": "Prêtre", "cost": 10, "rare": 5, "ids": ["rucher", "ciergerie", "temple"], "chain": ["rucher", "ciergerie", "temple"], "req": ["guerrier", "ranger"], "wep": "noueux", "item": "Bâton étrange", "desc": "Débloque toute sa chaîne : rucher, ciergerie et temple. Le temple soigne aussi les blessés, contre une offrande."},
+	# classes de niveau 2 : promotion des héros de niveau 5 et plus de leurs deux classes parentes (D.CLASS2)
+	"arbaletrier": {"branch": "heros", "n": "Arbalétrier", "cost": 20, "rare": 6, "ids": ["arbaleterie"], "chain": ["arbaleterie"], "req": ["guerrier", "ranger"], "wep": "arbalete", "item": "Arbalète", "desc": "Le guerrier qui a découvert qu'on pouvait frapper de loin. Débloque l'arbalèterie : 1 lingot et 2 planches par arbalète. Les guerriers et rangers de niveau 5 qui en achètent une deviennent arbalétriers."},
+	"paladin": {"branch": "heros", "n": "Paladin", "cost": 20, "rare": 8, "ids": ["forge_benie"], "chain": ["forge_benie"], "req": ["guerrier", "clerc"], "wep": "benie", "item": "Masse bénite", "desc": "Un guerrier qui prie avant de cogner. Débloque la forge bénie : 1 lingot et 1 cierge par masse. Les guerriers et prêtres de niveau 5 qui en achètent une deviennent paladins."},
+	"lamesort": {"branch": "heros", "n": "Lame-sort", "cost": 25, "rare": 8, "epic": 2, "ids": ["fourbisseur"], "chain": ["fourbisseur"], "req": ["guerrier", "magicien"], "wep": "runique", "item": "Lame runique", "desc": "Un guerrier qui a lu un livre. Débloque le fourbisseur runique : 1 lingot et 1 fiole par lame. Les guerriers et magiciens de niveau 5 qui en achètent une deviennent lames-sorts."},
+	"druide": {"branch": "heros", "n": "Druide", "cost": 25, "rare": 8, "epic": 2, "ids": ["serre"], "chain": ["serre"], "req": ["ranger", "magicien"], "wep": "ronces", "item": "Bâton de ronces", "desc": "Parle aux arbres, et parfois ils répondent. Débloque la serre druidique : 1 planche et 1 fiole par bâton. Les rangers et magiciens de niveau 5 qui en achètent un deviennent druides."},
+	"traqueur": {"branch": "heros", "n": "Traqueur", "cost": 25, "rare": 8, "epic": 2, "ids": ["tonnelier"], "chain": ["tonnelier"], "req": ["ranger", "clerc"], "wep": "pieux", "item": "Pieux bénits", "desc": "Chasse ce qui ne devrait plus marcher. Débloque le tonnelier de pieux : 2 planches et 1 cierge par faisceau. Les rangers et prêtres de niveau 5 qui en achètent un deviennent traqueurs."},
+	"necro": {"branch": "heros", "n": "Nécromancien", "cost": 25, "rare": 8, "epic": 3, "ids": ["funebre"], "chain": ["funebre"], "req": ["magicien", "clerc"], "wep": "lanterne", "item": "Lanterne d'âmes", "desc": "Le prêtre qui a mal tourné, ou le mage qui a trop bien tourné. Débloque l'officine funèbre : 1 fiole et 2 cierges par lanterne. Les magiciens et prêtres de niveau 5 qui en achètent une deviennent nécromanciens."},
 	"taverne": {"branch": "ville", "n": "Taverne", "cost": 1, "ids": ["taverne"], "req": ["base"], "pos": [0, 1], "desc": "Le cœur de la ville : de la bière, des tables, des histoires."},
 	"champ": {"branch": "ville", "n": "Champ d'orge", "cost": 1, "ids": ["champ"], "req": ["base"], "pos": [0, 3], "desc": "De l'orge pour la brasserie."},
 	"maison": {"branch": "ville", "n": "Maison des follets", "cost": 1, "ids": ["maison"], "req": ["base"], "pos": [0, 5], "desc": "Un toit pour les feux follets : sans lit à portée, pas d'employé."},
@@ -438,12 +531,13 @@ const RESEARCH := {
 	"guilde": {"branch": "ville", "n": "Guilde des aventuriers", "cost": 10, "ids": ["guilde"], "req": ["auberge"], "pos": [3, 1], "desc": "Former des groupes avec les solitaires."},
 	"arene": {"branch": "ville", "n": "Place des Bagarres", "cost": 12, "rare": 1, "ids": ["arene"], "req": ["guilde"], "pos": [4, 1], "desc": "Les groupes rivaux se tapent dessus, avec un billet d'entrée."},
 	"camp": {"branch": "ville", "n": "Camp d'entraînement", "cost": 15, "rare": 2, "ids": ["camp"], "req": ["arene"], "pos": [5, 1], "desc": "Des mannequins de paille, un maître d'armes qui crie : les débutants y gagnent des niveaux avant de descendre."},
-	"poste": {"branch": "ville", "n": "Poste de garde", "cost": 5, "ids": ["poste", "garde"], "req": ["ferme"], "pos": [2, 2], "desc": "Recruter des gardes contre les jaloux."},
+	"poste": {"branch": "ville", "n": "Poste de garde", "cost": 5, "ids": ["poste"], "req": ["ferme"], "pos": [2, 2], "desc": "Deux gardes par niveau, feux follets qui patrouillent seuls : bagarres séparées, ivrognes signalés ramassés, défense en groupe."},
 	"carriere": {"branch": "ville", "n": "Carrière", "cost": 6, "ids": ["carriere"], "req": ["poste"], "pos": [3, 2], "desc": "La pierre nécessaire aux fortifications."},
 	"tour": {"branch": "ville", "n": "Tour de garde", "cost": 10, "rare": 1, "ids": ["tour"], "req": ["carriere"], "pos": [4, 2], "desc": "Une tour qui tire toute seule."},
 	"muraille": {"branch": "ville", "n": "Muraille", "cost": 10, "rare": 1, "ids": ["muraille"], "req": ["tour"], "pos": [5, 2], "desc": "Des murs, bloc par bloc."},
 	"porte": {"branch": "ville", "n": "Porte", "cost": 5, "rare": 1, "ids": ["porte"], "req": ["muraille"], "pos": [6, 2], "desc": "Une porte dans la muraille : héros et habitants passent, les ennemis non."},
-	"couvre": {"branch": "ville", "n": "Couvre-feu", "cost": 8, "rare": 1, "ids": [], "icons": ["poste", "taverne"], "req": ["tour"], "pos": [5, 3], "desc": "Les gardes ramassent les ivrognes (20 s au poste, 5 or d'amende) et la taverne ne ressert plus les héros éméchés. Le personnel respire ; la caisse un peu moins."},
+	"prison": {"branch": "ville", "n": "Prison", "cost": 6, "ids": ["prison"], "req": ["poste"], "pos": [5, 3], "desc": "Les gardes y enferment les ivrognes ramassés : 5 minutes au cachot, 5 or d'amende à la sortie. Reliée par une route des employés, dans le secteur d'un poste de garde."},
+	"couvre": {"branch": "ville", "n": "Couvre-feu", "cost": 8, "rare": 1, "ids": [], "icons": ["poste", "taverne"], "req": ["tour", "prison"], "pos": [6, 3], "desc": "Pendant leur ronde, les gardes repèrent eux-mêmes les ivrognes et les mènent en prison, et la taverne ne ressert plus les héros éméchés. Le personnel respire ; la caisse un peu moins."},
 	"pause": {"branch": "ville", "n": "Buvette du personnel", "cost": 4, "ids": ["buvette"], "req": ["ferme"], "pos": [2, 3], "desc": "Les héros boivent, bousculent et partent sans payer : le personnel craque. Une buvette rien qu'à lui, pour souffler et repartir requinqué."},
 	"entrepot": {"branch": "ville", "n": "Entrepôt", "cost": 8, "ids": ["entrepot"], "req": ["ferme"], "pos": [2, 4], "desc": "Un hangar relié par les routes des employés : le surplus des producteurs y attend preneur, et un atelier peut se bâtir loin de son fournisseur si l'entrepôt les couvre tous les deux."},
 	"proprete": {"branch": "ville", "n": "Cabane du balayeur", "cost": 4, "ids": ["balayeur"], "req": ["ferme"], "pos": [2, 5], "desc": "Pas de balayeur : un balai enchanté qui balaie tout seul. Et beaucoup de crottin."},
@@ -457,24 +551,15 @@ const RESEARCH := {
 	"transport_3": {"branch": "ville", "n": "Transporteurs III", "cost": 24, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_2"], "pos": [4, 6], "desc": "Un troisième transporteur pour chaque bâtiment producteur."},
 	"transport_4": {"branch": "ville", "n": "Transporteurs IV", "cost": 48, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_3"], "pos": [5, 6], "desc": "Un quatrième transporteur pour chaque bâtiment producteur."},
 	"transport_5": {"branch": "ville", "n": "Transporteurs V", "cost": 96, "ids": [], "icons": ["champ", "brasserie"], "req": ["transport_4"], "pos": [6, 6], "desc": "Un cinquième transporteur pour chaque bâtiment producteur."},
-	"etages": {"branch": "ville", "n": "Étages", "cost": 4, "ids": [], "icons": ["taverne", "maison", "ferme"], "repeat": true, "max": 4, "step": true, "req": ["maison"], "pos": [1, 5], "desc": "Permet d'agrandir les bâtiments d'un niveau de plus (bouton « Agrandir » de leur fiche) : rang 1, niveau 2 ; … rang 4, niveau 5. Le prix augmente à chaque rang."},
+	"etages": {"branch": "ville", "n": "Étages", "cost": 4, "ids": [], "icons": ["taverne", "maison", "ferme"], "repeat": true, "max": 4, "step": true, "req": ["maison"], "pos": [1, 5], "desc": "Permet d'agrandir les bâtiments (et les champs d'orge) d'un niveau de plus (bouton « Agrandir » de leur fiche) : rang 1, niveau 2 ; … rang 4, niveau 5. Le prix augmente à chaque rang."},
 	"vitesse": {"branch": "ville", "n": "Transporteurs rapides", "cost": 4, "ids": [], "icons": ["champ", "fonderie"], "repeat": true, "max": 10, "step": true, "req": ["transport"], "pos": [3, 3], "desc": "+10 % de vitesse pour les transporteurs, à chaque rang. 10 rangs : le prix augmente à chaque rang."},
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [3, 4], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},
 	"canaux": {"branch": "ville", "n": "Rus enchantés", "cost": 8, "ids": [], "icons": ["fonderie", "forgeron"], "req": ["transport"], "pos": [4, 3], "desc": "Des canaux de grès creusés dans le sol : le courant emporte la production sur des feuilles de nénuphar jusqu'à la porte de service du client, aussi loin qu'il le faut. Outils Canal (le sens du tracé donne celui du courant) et Tourniquet (partage les chargements entre ses sorties). Une route tracée par-dessus couvre le canal."},
+	"debit_ru": {"branch": "ville", "n": "Courant des rus", "cost": 6, "ids": [], "icons": ["canal", "tourniquet"], "repeat": true, "max": 5, "step": true, "req": ["canaux"], "pos": [5, 4], "desc": "+25 % de débit pour les rus enchantés à chaque rang : le courant va plus vite et les producteurs y versent plus souvent. 5 rangs : le prix augmente à chaque rang."},
 	"ponts": {"branch": "ville", "n": "Ponts", "cost": 8, "ids": [], "icons": ["route", "route_emp"], "req": ["transport"], "pos": [4, 4], "desc": "Un pont fait passer une route au-dessus d'une autre, sans carrefour : les follets passent dessous sans croiser les héros (et leurs ivrognes). Outil Pont, à poser sur une route droite."},
-	"fonderie": {"branch": "ville", "n": "Fonderie", "cost": 10, "ids": ["fonderie"], "req": ["guerrier"], "pos": [0, 7], "desc": "Fond le minerai de fer en lingots."},
-	"forgeron": {"branch": "ville", "n": "Forge", "cost": 10, "ids": ["forgeron"], "req": ["fonderie"], "pos": [1, 7], "desc": "Forge des épées avec les lingots, livrées à la Boutique. La première en rayon attire les guerriers."},
-	"mine": {"branch": "ville", "n": "Mine de fer", "cost": 15, "rare": 2, "ids": ["mine"], "req": ["forgeron"], "pos": [2, 7], "desc": "Fini de miner à la main : la mine extrait le minerai toute seule."},
-	"arsenal": {"branch": "ville", "n": "Arsenal varié", "cost": 10, "rare": 2, "ids": [], "icons": ["forgeron"], "req": ["forgeron"], "pos": [2, 8], "desc": "La forge vend aussi haches, masses, lances et boucliers."},
-	"scierie": {"branch": "ville", "n": "Scierie", "cost": 10, "ids": ["scierie"], "req": ["ranger"], "pos": [0, 9], "desc": "Débite les bûches en planches."},
-	"archerie": {"branch": "ville", "n": "Archerie", "cost": 10, "ids": ["archerie"], "req": ["scierie"], "pos": [1, 9], "desc": "Fabrique des arcs avec les planches, livrés à la Boutique. Le premier en rayon attire les rangers."},
-	"bucheron": {"branch": "ville", "n": "Bûcheron", "cost": 15, "rare": 2, "ids": ["bucheron"], "req": ["archerie"], "pos": [2, 9], "desc": "Fini de couper à la main : le bûcheron abat les arbres tout seul."},
-	"mandragore": {"branch": "ville", "n": "Jardin de mandragores", "cost": 10, "ids": ["mandragore"], "req": ["magicien"], "pos": [0, 10], "desc": "Des mandragores qui hurlent quand on les cueille."},
-	"alambic": {"branch": "ville", "n": "Alambic arcanique", "cost": 10, "ids": ["alambic"], "req": ["mandragore"], "pos": [1, 10], "desc": "Distille les mandragores en essence magique."},
-	"echoppe": {"branch": "ville", "n": "Atelier d'enchanteur", "cost": 10, "ids": ["echoppe"], "req": ["alambic"], "pos": [2, 10], "desc": "Fabrique des baguettes magiques, livrées à la Boutique. La première en rayon attire les magiciens."},
-	"rucher": {"branch": "ville", "n": "Rucher béni", "cost": 10, "ids": ["rucher"], "req": ["clerc"], "pos": [0, 11], "desc": "Des abeilles bénies, et leur cire."},
-	"ciergerie": {"branch": "ville", "n": "Ciergerie", "cost": 10, "ids": ["ciergerie"], "req": ["rucher"], "pos": [1, 11], "desc": "Coule la cire en cierges."},
-	"temple": {"branch": "ville", "n": "Temple", "cost": 10, "ids": ["temple"], "req": ["ciergerie"], "pos": [2, 11], "desc": "Soigne les blessés et fabrique des bâtons étranges, livrés à la Boutique. Le premier en rayon attire les prêtres."},
+	"consignes": {"branch": "ville", "n": "Consignes de livraison", "cost": 12, "rare": 2, "ids": [], "icons": ["fonderie", "entrepot"], "req": ["transport_2", "entrepot"], "pos": [6, 4], "desc": "Dans la fiche d'un fournisseur qui livre plusieurs ateliers (fonderie, scierie, alambic, ciergerie), choisissez la part de sa production envoyée à chacun : jamais, un peu, autant, beaucoup… Les porteurs s'y tiennent (les rus, eux, coulent où on les trace)."},
+	"entrepot_spe": {"branch": "ville", "n": "Entrepôt spécialisé", "cost": 10, "epic": 1, "ids": [], "icons": ["entrepot"], "req": ["consignes"], "pos": [7, 4], "desc": "Dans la fiche d'un entrepôt, cochez les matières qu'il accepte : il refuse les autres. Réservé à une seule matière, il en tient deux fois plus."},
+	"arsenal": {"branch": "ville", "n": "Arsenal varié", "cost": 10, "rare": 2, "ids": [], "icons": ["forgeron"], "req": ["guerrier"], "pos": [0, 7], "desc": "La forge vend aussi haches, masses, lances et boucliers."},
 	"rats": {"branch": "donjon", "n": "Trappe de la fromagerie", "cost": 0, "rare": 10, "ids": ["rats"], "req": ["base"], "pos": [0, 5], "desc": "Une trappe chez le fromager, et une odeur de fromage."},
 	"agrandir": {"branch": "donjon", "n": "Agrandir les niveaux", "cost": 10, "rare": 3, "ids": [], "icons": ["rats", "puits", "crypte"], "repeat": true, "req": ["rats"], "pos": [1, 8], "desc": "Double les places de héros de chaque accès au donjon (niveaux 2 à 10). Recherchable à l'infini : le prix double à chaque rang."},
 	"clocher": {"branch": "donjon", "n": "Clocher enterré", "cost": 10, "rare": 5, "ids": ["clocher"], "req": ["rats"], "pos": [1, 5], "desc": "Trois façons de descendre : l'escalier (prudent), la machine (express) ou le saut (casse-cou)."},
@@ -501,6 +586,12 @@ const RESEARCH := {
 	"escalier": {"branch": "donjon", "n": "Escalier royal", "cost": 50, "rare": 32, "ids": ["escalier"], "req": ["bibliotheque"], "pos": [8, 5], "desc": "Tout au fond, le trésor. Et ce qui dort dessus."},
 	"wyverne": {"branch": "donjon", "n": "Taxi-wyverne", "cost": 25, "rare": 16, "ids": ["wyverne"], "req": ["escalier"], "pos": [9, 4]},
 	"gueule": {"branch": "donjon", "n": "Gueule du dragon", "cost": 25, "rare": 16, "ids": ["gueule"], "req": ["escalier"], "pos": [9, 6]},
+	"lg_lame": {"branch": "ville", "n": "Lame de mithril", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_lame"], "req": ["lamesort", "galerie"], "pos": [1, 7], "desc": "Objet de légende des lames-sorts, fait chez Forge-étoile d'un objet de l'atelier hybride et de mithril rapporté du donjon par la Galerie étayée. Les lames-sorts de niveau 8 l'achètent : +3 de puissance."},
+	"lg_arba": {"branch": "ville", "n": "Arbalète à répétition", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_arba"], "req": ["arbaletrier", "wagonnet"], "pos": [1, 8], "desc": "Objet de légende des arbalétriers, fait chez Horlogerie balistique d'un objet de l'atelier hybride et de engrenages rapporté du donjon par le Wagonnet express. Les arbalétriers de niveau 8 l'achètent : +3 de puissance."},
+	"lg_druide": {"branch": "ville", "n": "Bâton de corail vivant", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_druide"], "req": ["druide", "cloche"], "pos": [1, 9], "desc": "Objet de légende des druides, fait chez Bosquet des abysses d'un objet de l'atelier hybride et de corail des abysses rapporté du donjon par la Cloche de plongée. Les druides de niveau 8 l'achètent : +3 de puissance."},
+	"lg_traqueur": {"branch": "ville", "n": "Pieux spectraux", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_traqueur"], "req": ["traqueur", "tombe"], "pos": [1, 10], "desc": "Objet de légende des traqueurs, fait chez Loge des spectres d'un objet de l'atelier hybride et de ectoplasme rapporté du donjon par la Tombe fraîche. Les traqueurs de niveau 8 l'achètent : +3 de puissance."},
+	"lg_paladin": {"branch": "ville", "n": "Masse du Jugement", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_paladin"], "req": ["paladin", "crypte"], "pos": [1, 11], "desc": "Objet de légende des paladins, fait chez Chapelle du Jugement d'un objet de l'atelier hybride et de encens funéraire rapporté du donjon par le Mausolée. Les paladins de niveau 8 l'achètent : +3 de puissance."},
+	"lg_necro": {"branch": "ville", "n": "Lanterne astrale", "cost": 20, "rare": 5, "epic": 3, "ids": ["lg_necro"], "req": ["necro", "portail"], "pos": [2, 7], "desc": "Objet de légende des nécromanciens, fait chez Observatoire astral d'un objet de l'atelier hybride et de encre astrale rapporté du donjon par le Portail de runes. Les nécromanciens de niveau 8 l'achètent : +3 de puissance."},
 }
 ## bâtiment -> recherche qui le débloque
 static var _unlock_by := {}
@@ -519,15 +610,19 @@ const FLOORS := [
 	{"n": "Le Marais des slimes", "b": "", "base": 1, "mon": "slime", "cost": 40, "loot": 6.0, "stay": [5, 8], "mons": ["Slime baveux", "Gelée existentielle", "Slime poli", "Flaque ambitieuse"]},
 	{"n": "Le Royaume des rats", "b": "rats", "acc": ["rats"], "base": 2, "mon": "rat", "cost": 60, "loot": 6.0, "stay": [4, 6], "mons": ["Rat musclé", "Rat comptable", "Rat-garou", "Surmulot vexé", "Rat des villes", "Rat des champs"]},
 	{"n": "Le Repaire des chauves-souris", "b": "clocher", "acc": ["clocher", "puits", "plongeoir"], "base": 3, "mon": "chauve", "cost": 90, "loot": 6.5, "stay": [5, 7], "mons": ["Chauve-souris dramatique", "Roussette rousse", "Vampire stagiaire", "Pipistrelle insomniaque"]},
-	{"n": "La Nécropole", "b": "crypte", "acc": ["crypte", "corbillard", "tombe"], "base": 5, "mon": "squelette", "cost": 140, "loot": 7.0, "stay": [6, 9], "cls": "clerc", "cls_pow": 1.4, "mons": ["Squelette syndiqué", "Fantôme enrhumé", "Momie mal emballée", "Zombie végétarien", "Crâne bavard"]},
-	{"n": "Le Réfectoire des ogres", "b": "ogres", "acc": ["ogres", "monteplats", "marmite"], "base": 7, "mon": "ogre", "cost": 200, "loot": 7.5, "stay": [7, 10], "mons": ["Ogre timide", "Troll des cavernes", "Ogre au régime", "Cantinière ogresse"]},
-	{"n": "La Fournaise des démons", "b": "faille", "acc": ["faille", "ascenseur", "toboggan"], "base": 10, "mon": "demon", "cost": 300, "loot": 8.0, "stay": [8, 11], "mons": ["Diablotin farceur", "Démon en préretraite", "Succube administrative", "Balrog de poche"]},
-	{"n": "Le Lac noir", "b": "embarcadere", "acc": ["embarcadere", "cloche", "plongeon"], "base": 13, "mon": "poisson", "cost": 400, "loot": 8.5, "stay": [8, 12], "cls": "ranger", "cls_pow": 1.3, "mons": ["Homme-poisson", "Anguille électrique", "Kraken d'eau douce", "Grenouille philosophe"]},
-	{"n": "La Forge des golems", "b": "galerie", "acc": ["galerie", "wagonnet", "tyrolienne"], "base": 16, "mon": "golem", "cost": 500, "loot": 9.0, "stay": [9, 12], "cls": "magicien", "cls_pow": 1.3, "mons": ["Golem d'argile", "Golem de fer", "Enclume animée", "Forgeron sans visage"]},
-	{"n": "La Bibliothèque interdite", "b": "bibliotheque", "acc": ["bibliotheque", "portail", "trappe"], "base": 20, "mon": "grimoire", "cost": 650, "loot": 9.5, "stay": [9, 13], "cls": "magicien", "cls_pow": 1.4, "mons": ["Grimoire mordeur", "Liche bibliothécaire", "Marque-page vampire", "Archiviste momifié"]},
+	{"n": "La Nécropole", "b": "crypte", "acc": ["crypte", "corbillard", "tombe"], "base": 5, "mon": "squelette", "cls2": "traqueur", "cost": 140, "loot": 7.0, "stay": [6, 9], "cls": "clerc", "cls_pow": 1.4, "mons": ["Squelette syndiqué", "Fantôme enrhumé", "Momie mal emballée", "Zombie végétarien", "Crâne bavard"]},
+	{"n": "Le Réfectoire des ogres", "b": "ogres", "acc": ["ogres", "monteplats", "marmite"], "base": 7, "mon": "ogre", "cls": "arbaletrier", "cls_pow": 1.3, "cost": 200, "loot": 7.5, "stay": [7, 10], "mons": ["Ogre timide", "Troll des cavernes", "Ogre au régime", "Cantinière ogresse"]},
+	{"n": "La Fournaise des démons", "b": "faille", "acc": ["faille", "ascenseur", "toboggan"], "base": 10, "mon": "demon", "cls": "paladin", "cls_pow": 1.4, "cost": 300, "loot": 8.0, "stay": [8, 11], "mons": ["Diablotin farceur", "Démon en préretraite", "Succube administrative", "Balrog de poche"]},
+	{"n": "Le Lac noir", "b": "embarcadere", "acc": ["embarcadere", "cloche", "plongeon"], "base": 13, "mon": "poisson", "cls2": "druide", "cost": 400, "loot": 8.5, "stay": [8, 12], "cls": "ranger", "cls_pow": 1.3, "mons": ["Homme-poisson", "Anguille électrique", "Kraken d'eau douce", "Grenouille philosophe"]},
+	{"n": "La Forge des golems", "b": "galerie", "acc": ["galerie", "wagonnet", "tyrolienne"], "base": 16, "mon": "golem", "cls2": "lamesort", "cost": 500, "loot": 9.0, "stay": [9, 12], "cls": "magicien", "cls_pow": 1.3, "mons": ["Golem d'argile", "Golem de fer", "Enclume animée", "Forgeron sans visage"]},
+	{"n": "La Bibliothèque interdite", "b": "bibliotheque", "acc": ["bibliotheque", "portail", "trappe"], "base": 20, "mon": "grimoire", "cls2": "necro", "cost": 650, "loot": 9.5, "stay": [9, 13], "cls": "magicien", "cls_pow": 1.4, "mons": ["Grimoire mordeur", "Liche bibliothécaire", "Marque-page vampire", "Archiviste momifié"]},
 	{"n": "L'Antre du dragon", "b": "escalier", "acc": ["escalier", "wyverne", "gueule"], "base": 25, "mon": "dragonnet", "cost": 800, "loot": 10.0, "stay": [10, 14], "mons": ["Dragonnet", "Kobold trésorier", "Wyverne grincheuse", "Dragon d'apparat"]},
 ]
 ## niveau du donjon desservi par un bâtiment (-1 : aucun)
+## classe chez elle à ce niveau (classe 1 « cls », classe 2 « cls2 »)
+static func floor_fav(K: Dictionary, c: String) -> bool:
+	return c == K.get("cls", "") or c == K.get("cls2", "")
+
 static func floor_of(id: String) -> int:
 	for i in FLOORS.size():
 		if i > 0 and FLOORS[i].acc.has(id):
@@ -623,10 +718,22 @@ const CLASSES := {
 	"guerrier": {"n": "Guerrier", "why": ["Première épée", "forgée à la forge"], "bonus": "+1 puissance, +15 PV", "aff": "armes de mêlée", "msg": "des guerriers casqués"},
 	"magicien": {"n": "Magicien", "why": ["Première baguette", "fabriquée à l'échoppe"], "bonus": "+1 puissance, +1 avec composants", "aff": "les baguettes magiques", "msg": "des magiciens à chapeau pointu"},
 	"clerc": {"n": "Prêtre", "why": ["Premier bâton étrange", "fabriqué au temple"], "bonus": "+1 puissance", "aff": "les bâtons étranges", "msg": "des prêtres en robe blanche"},
+	"arbaletrier": {"n": "Arbalétrier", "why": ["Première arbalète", "assemblée à l'arbalèterie"], "bonus": "+2 puissance, +10 PV", "aff": "les arbalètes", "msg": "des arbalétriers", "lv2": true},
+	"paladin": {"n": "Paladin", "why": ["Première masse bénite", "forgée à la forge bénie"], "bonus": "+2 puissance, +25 PV", "aff": "les masses bénites", "msg": "des paladins", "lv2": true},
+	"lamesort": {"n": "Lame-sort", "why": ["Première lame runique", "gravée chez le fourbisseur"], "bonus": "+2 puissance, +15 PV", "aff": "les lames runiques", "msg": "des lames-sorts", "lv2": true},
+	"druide": {"n": "Druide", "why": ["Premier bâton de ronces", "poussé à la serre druidique"], "bonus": "+2 puissance, +10 PV", "aff": "les bâtons de ronces", "msg": "des druides", "lv2": true},
+	"traqueur": {"n": "Traqueur", "why": ["Premiers pieux bénits", "taillés chez le tonnelier"], "bonus": "+2 puissance, +10 PV", "aff": "les pieux bénits", "msg": "des traqueurs", "lv2": true},
+	"necro": {"n": "Nécromancien", "why": ["Première lanterne d'âmes", "allumée à l'officine funèbre"], "bonus": "+2 puissance, +5 PV", "aff": "les lanternes d'âmes", "msg": "des nécromanciens", "lv2": true},
 }
 
-## Taille des héros (et de leur monture) par rapport aux habitants.
-const HERO_SCALE := 0.85
+## Taille des héros (et de leur monture) par rapport aux habitants ; les apprentis sont plus petits.
+const HERO_SCALE := 0.92
+const APPRENTI_SCALE := 0.75
+## Couleur de chaque classe (celle de sa filière chez les follets, Follet.TINT) : tenue, cape, coiffe, insigne.
+const CLASS_COL := {"guerrier": 0xf0602a, "ranger": 0x5cc05a, "magicien": 0xa66cf0, "clerc": 0xf2ead2, "paladin": 0xf2c230, "arbaletrier": 0x1f9aa0, "lamesort": 0x3a6ad8, "druide": 0x6a9a2a, "traqueur": 0x8a2a2a, "necro": 0x5a2a7a}
+## Tuniques : nuances de la couleur de classe ; toile terne pour les apprentis, qui se fondent dans la foule.
+const CLASS_TUNICS := {"guerrier": [0xf0602a, 0xe2521e, 0xf47038], "ranger": [0x5cc05a, 0x4eb04e, 0x6cc866],
+	"magicien": [0xa66cf0, 0x9860e6, 0xb07cf4], "clerc": [0xf2ead2, 0xf6f0de, 0xece2c6], "apprenti": [0x8a7a66, 0x94826a, 0x7d705e]}
 
 const SCENES := {
 	"gen": [
