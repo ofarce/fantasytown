@@ -240,7 +240,7 @@ func update(dt: float) -> void:
 			hp = max_hp
 			bar.show = false
 			g.position = home
-			Fx.puff(home, "POUF ! De retour au boulot.", 0xcdb8ff)
+			Fx.puff(home, "POUF ! De retour au boulot.", 0xcdb8ff, 8, true)
 			G.hud.render_cave()
 		return
 	var tg = null

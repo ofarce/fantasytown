@@ -23,7 +23,8 @@ static func fade_mat(c: Color, a: float) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
-static func puff(pos: Vector3, text: String = "POUF !", color: int = 0xf6f2ee, n: int = 8) -> void:
+## quiet : sans le son (réapparition des monstres)
+static func puff(pos: Vector3, text: String = "POUF !", color: int = 0xf6f2ee, n: int = 8, quiet := false) -> void:
 	var root: Node3D = G.world
 	for i in n:
 		var m := MeshInstance3D.new()
@@ -43,7 +44,8 @@ static func puff(pos: Vector3, text: String = "POUF !", color: int = 0xf6f2ee, n
 		G.anim(U.rnd(0.55, 0.8), step, m.queue_free)
 	if text != "":
 		Lbl.float_text(pos + Vector3(0, 1.6, 0), text, "w")
-	sfx("puff", pos)
+	if not quiet:
+		sfx("puff", pos)
 
 static func coins(pos: Vector3, n: int) -> void:
 	var root: Node3D = G.world
