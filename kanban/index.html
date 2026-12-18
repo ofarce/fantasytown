@@ -105,8 +105,18 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const jour = () => new Date().toISOString().slice(0, 10);
 
 async function charger() {
-  const r = await fetch("/api/kanban");
-  data = await r.json();
+  try {
+    const r = await fetch("/api/kanban");
+    if (!r.ok) throw new Error();
+    data = await r.json();
+  } catch {
+    etat("⚠ Serveur du kanban introuvable");
+    $("#tableau").innerHTML = `<div style="background:var(--papier);padding:18px 22px;border-radius:6px;max-width:620px">
+      <b>Les cartes ne peuvent pas être lues.</b><br>Cette page doit être ouverte par son serveur, pas comme un fichier.
+      Depuis le dossier du projet, lancez <code>./Kanban.sh</code> (ou <code>python3 kanban/serveur.py</code>),
+      puis ouvrez <a href="http://localhost:8765/">http://localhost:8765/</a>.</div>`;
+    return;
+  }
   dessiner();
   majGit();
 }
