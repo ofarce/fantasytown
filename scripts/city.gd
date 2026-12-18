@@ -250,7 +250,16 @@ func remove_dirt(d: Dictionary) -> void:
 
 ## Saletés dans la zone de la cabane de balayeur b (rayon `D.BROOM_R`).
 func dirt_near(b) -> Array:
+	if b.id == "taverne":
+		return dirt.filter(func(d): return in_front(b, d.p))
 	return dirt.filter(func(d): return U.fdist(d.p, b.pos) <= D.BROOM_R)
+
+## Devant la taverne b : la bande de la façade (une case de profondeur) et 2 cases de plus de chaque côté.
+func in_front(b, p: Vector3) -> bool:
+	var rel: Vector3 = p - b.g.position
+	var fwd := rel.dot(b.g.global_transform.basis.z.normalized())
+	var lat := rel.dot(b.g.global_transform.basis.x.normalized())
+	return fwd >= b.half - 0.2 and fwd <= b.half + 2.6 and absf(lat) <= b.half + 4.6
 
 ## Saleté libre la plus proche dans la zone de sa cabane, réservée au balayeur v (null s'il n'y en a pas).
 func claim_dirt(v):

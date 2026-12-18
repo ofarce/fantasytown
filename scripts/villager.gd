@@ -757,7 +757,7 @@ func update(dt: float) -> void:
 					moving = w.step(dt)
 				elif WORKS_OUTSIDE.has(job.id):
 					U.face(g, job.pos)
-				if job.id == "balayeur":
+				if job.id == "balayeur" or (magic and job.id == "taverne"):
 					wait -= dt
 					if wait <= 0:
 						wait = 0.8

@@ -764,7 +764,7 @@ func finish_research(id: String, announce := false) -> void:
 		message("Accès débloqué : niveau %d, %s. À bâtir : %s." % [fi + 1, D.FLOORS[fi].n, ", ".join(names)], 6)
 	else:
 		message("Recherche terminée : %s.%s" % [R.n, (" Débloqué : %s." % ", ".join(names)) if names.size() else ""], 6)
-	if D.HAUL_IDS.has(id):
+	if D.HAUL_IDS.has(id) or id == "balai_taverne":
 		assign_jobs()
 	if hud:
 		hud.render_build()
@@ -1518,6 +1518,11 @@ func assign_jobs() -> void:
 	if _linking:
 		return
 	for b in buildings.duplicate():
+		if b.id == "taverne" and b.build_k >= 1.0 and research.has("balai_taverne"):
+			# recherche « Balais de taverne » : un balai enchanté qui nettoie le devant de la taverne
+			b.brooms = b.brooms.filter(func(mb): return vills.has(mb))
+			if b.brooms.is_empty():
+				b.brooms.append(_wake_broom(b))
 		if b.id == "balayeur" and b.connected and b.build_k >= 1.0:
 			# niveaux de la cabane : un balai de plus par niveau
 			b.brooms = b.brooms.filter(func(mb): return vills.has(mb))
