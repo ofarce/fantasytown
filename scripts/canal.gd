@@ -269,16 +269,11 @@ static func _client_at(p: Vector3, k: String):
 		return b if b.depot_room() > 0 else null
 	for ch in D.CHAINS:
 		if ch[2] == k and ch[1] == b.id:
-			return b if b.inp + b.res_in < b.cap("inp") else null
+			return b if b.room_in(k) > 0 else null
 	return null
 
 static func _deliver(b, k: String) -> void:
-	if D.STAFF_ONLY.has(b.id):
-		b.store[k] = b.store.get(k, 0) + 1
-	else:
-		b.inp = mini(b.cap("inp"), b.inp + 1)
-		G.delivered[k] = G.delivered.get(k, 0) + 1
-	b.draw_stock()
+	b.receive(k, 1)
 	if G.seen(b.pos):
 		Lbl.float_text(b.pos + Vector3(0, 3.4, 1.4), "+1 %s" % D.KIND[k][0], "w")
 
@@ -406,6 +401,12 @@ static func _pad(k: String) -> Node3D:
 	Gfx.part(n, Gfx.cyl(0.38, 0.38, 0.03, 14), 0x4f8a3a, 0, 0.03, 0, {"cast": false})
 	Gfx.part(n, Gfx.box(0.03, 0.035, 0.3), 0x3a6a2a, 0.0, 0.035, -0.22, {"outline": false, "cast": false})
 	var y := 0.05
+	if Villager.ITEM_OF.has(k):
+		var w := Chars.build_weapon(Villager.ITEM_OF[k], 0)
+		w.scale = Vector3.ONE * 0.4
+		w.rotation = Vector3(-PI / 2, 0, PI / 2)
+		w.position = Vector3(0.3, y + 0.03, 0)
+		n.add_child(w)
 	match k:
 		"ore":
 			for i in 3:

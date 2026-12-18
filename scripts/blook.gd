@@ -7,7 +7,7 @@ const ROOF := {
 	"taverne": "#b83a26", "auberge": "#33609c", "guilde": "#6e2440", "poste": "#3d6b3a",
 	"forgeron": "#43434c", "fonderie": "#6a3a30", "archerie": "#2a7a6c", "bucheron": "#66802e",
 	"scierie": "#c08a4a", "ecurie": "#95603a", "fripier": "#c25a86", "comptoir": "#2c8a5c",
-	"echoppe": "#57309a", "alambic": "#3c7d9e", "ciergerie": "#dca23a", "brasserie": "#c06a28",
+	"echoppe": "#57309a", "boutique": "#b8452f", "alambic": "#3c7d9e", "ciergerie": "#dca23a", "brasserie": "#c06a28",
 	"mandragore": "#7a4a8a", "balayeur": "#7d8f58", "buvette": "#5a7a3a", "bains": "#3a9aa8", "maison": "#4a7ab0", "entrepot": "#8a6a3a", "ferme": "#e0a040", "camp": "#a8452a",
 }
 const GOLD := 0xe8b030

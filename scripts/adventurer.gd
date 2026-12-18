@@ -313,13 +313,17 @@ func equip_text() -> String:
 	if shield != null: a.append(D.SHIELDS[shield].n)
 	return " et ".join(a)
 
-func shop_list(shop: String = "", ing: int = 1 << 30) -> Array:
+## Achats possibles. shop "boutique" : toute arme (ing : pièces de son arme en rayon, ing_s : boucliers en rayon) ;
+## shop "" : ce qu'il achèterait si tout était en rayon.
+func shop_list(shop: String = "", ing: int = 1 << 30, ing_s: int = -1) -> Array:
 	if shop == "":
-		shop = D.WEAPONS[aff].shop
+		shop = "boutique"
+	if ing_s < 0:
+		ing_s = ing
 	var budget := purse - 15
 	var out := []
 	var cur: int = wep.tier if wep != null else -1
-	if D.WEAPONS[aff].shop == shop:
+	if shop == "boutique" or D.WEAPONS[aff].shop == shop:
 		var ti := D.TIERS.size() - 1
 		while ti > cur:
 			if not (D.WEAPONS[aff].has("only0") and ti > 0):
@@ -330,13 +334,21 @@ func shop_list(shop: String = "", ing: int = 1 << 30) -> Array:
 					ing -= D.ING_W[ti]
 					break
 			ti -= 1
-	if shop == "forgeron" and not D.WEAPONS[aff].two and G.has_research("arsenal"):
+	if (shop == "boutique" or shop == "forgeron") and not D.WEAPONS[aff].two and G.has_research("arsenal"):
 		for sid in ["fer", "bois"]:
 			var S: Dictionary = D.SHIELDS[sid]
-			if S.def > def() and S.p <= budget and D.ING_S[sid] <= ing:
+			if S.def > def() and S.p <= budget and D.ING_S[sid] <= ing_s:
 				out.append({"k": "s", "id": sid, "pr": S.p, "i": D.ING_S[sid]})
 				break
 	return out
+
+## Ce qu'il peut acheter dans cette boutique, d'après ses étals.
+func wants_at(b) -> Array:
+	return shop_list("boutique", b.units(aff), b.units("bouclier"))
+
+## Composants de magicien (vendus à la Boutique).
+func wants_comp() -> bool:
+	return cls == "magicien" and not comp and purse >= D.B.boutique.price
 
 func say(text: String, dur: float = 3.0, cl: String = "") -> void:
 	bub.say(text, cl)
@@ -377,9 +389,9 @@ func needs_counter(b) -> bool:
 		return naked and purse >= D.B.fripier.price
 	if b.id == "temple" and injured:
 		return true
-	if b.id == "echoppe" and cls == "magicien" and not comp and purse >= D.B.echoppe.price:
-		return true
-	return D.SHOPS.has(b.id) and shop_list(b.id, b.out).size() > 0
+	if b.id == "boutique":
+		return wants_comp() or wants_at(b).size() > 0
+	return false
 
 ## Apparence selon l'état : caleçon si détroussé, nuage de honte si blessé ou détroussé.
 func set_shame() -> void:
@@ -835,8 +847,8 @@ func arrive() -> void:
 				wait = 22.0
 				say(U.pick(["Cherche compagnons, pas trop bavards.", "Héros cherche groupe. Sait porter les sacs.", "Je m'inscris ! Pour la gloire (et le butin)."]), 3)
 				return
-			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "forgeron": "Je veux %s." % D.WEAPONS[aff].want, "archerie": "Je veux %s." % D.WEAPONS[aff].want, "echoppe": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…", "bains": U.pick(["Ahhh, l'eau chaude…", "Je ne ressors plus.", "Quelqu'un a vu mon savon ?"]), "camp": "Montrez-moi par quel bout on tient ce truc !", "fripier": "Un pantalon, vite ! N'importe lequel !"}
-			if lead() or (D.SHOPS.has(tb.id) and shop_list(tb.id, tb.out).size()):
+			var L := {"taverne": "Une tournée pour la compagnie !" if party != null else "Une bière, patron !", "temple": "Aïe… c'est par où les soins ?", "boutique": "Je veux %s." % D.WEAPONS[aff].want, "auberge": "Zzz…", "bains": U.pick(["Ahhh, l'eau chaude…", "Je ne ressors plus.", "Quelqu'un a vu mon savon ?"]), "camp": "Montrez-moi par quel bout on tient ce truc !", "fripier": "Un pantalon, vite ! N'importe lequel !"}
+			if lead() or (tb.id == "boutique" and wants_at(tb).size()):
 				say(L.get(tb.id, "…"), 5.0 if tb.id == "auberge" else 3.0)
 		"queue":
 			state = "queue"
@@ -981,20 +993,21 @@ func finish_service() -> void:
 		mood(6, "temple")
 		say("Comme neuf ! Ma dignité aussi.", 3, "win")
 		Fx.puff(g.position, "", 0xfff2a8, 6)
-	if b.id == "echoppe" and cls == "magicien" and not comp and pay(D.B.echoppe.price):
+	if b.id == "boutique" and wants_comp() and pay(D.B.boutique.price):
 		comp = true
 		pouch.visible = true
 		mood(4, "achat")
 		say(U.pick(["Poudre de perlimpinpin : check !", "Trois yeux de triton, s'il vous plaît.", "Ça sent la magie… et le soufre."]), 3, "win")
 		for i in 8:
 			Fx.spark(g.position + Vector3(U.rnd(-0.4, 0.4), U.rnd(0.5, 1.6), U.rnd(-0.4, 0.4)), true)
-	if D.SHOPS.has(b.id):
+	if b.id == "boutique":
 		var got := []
-		for it in shop_list(b.id, b.out):
-			if not pay(it.pr):
+		var ens: String = b.enseigne()
+		for it in wants_at(b):
+			# enseigne de sa classe : plus cher, mais il est ravi
+			if not pay(roundi(it.pr * (D.ENSEIGNE_K if ens == cls else 1.0))):
 				break
-			b.out -= it.i
-			b.draw_stock()
+			b.take(aff if it.k == "w" else "bouclier", it.i)
 			if it.k == "w":
 				wep = {"id": aff, "tier": it.t}
 				got.append("%s %s" % ["ma" if D.WEAPONS[aff].f else "mon", D.w_name(aff, it.t).to_lower()])
@@ -1006,7 +1019,7 @@ func finish_service() -> void:
 			hp = max_hp
 			rebuild_equip()
 			set_shame()
-			mood(6, "achat")
+			mood(6 + (D.ENSEIGNE_SAT if ens == cls else 0) + (D.BAZAR_SAT if ens == "bazar" and party != null else 0), "achat")
 			say("Regardez %s !" % " et ".join(got), 3.5, "win")
 			for i in 8:
 				Fx.spark(g.position + Vector3(U.rnd(-0.4, 0.4), U.rnd(0.5, 1.6), U.rnd(-0.4, 0.4)))
@@ -1078,30 +1091,30 @@ func decide(fin: bool = true) -> void:
 			if bt <= 0:
 				say("Toutes les tables sont prises, et même la file !", 2.5, "sad")
 			gripe("taverne_pleine", G.open_b("taverne"))
-	var shops: Array = G.buildings.filter(func(x): return D.SHOPS.has(x.id) and x.is_open())
+	# boutique : la plus proche qui a de quoi le servir
+	var shops: Array = G.buildings.filter(func(x): return x.id == "boutique" and x.is_open())
+	shops.sort_custom(func(x, y): return U.fdist(x.pos, g.position) < U.fdist(y.pos, g.position))
 	for fg in shops:
-		if line_cd <= 0 and shop_list(fg.id, fg.out).size():
+		if line_cd <= 0 and wants_at(fg).size():
 			no_iron = false
 			service(fg)
 			return
 	var my: String = D.WEAPONS[aff].shop
 	# un héros de classe sans rien à acheter : sa classe le fait savoir (réputation en baisse)
-	if line_cd <= 0 and shop_list(my).size() and not no_iron and D.SHOPS.get(my, "") == cls and not shops.any(func(x): return x.id == my):
-		no_iron = true
-		G.class_rep(cls, D.CREP_EMPTY, g.position)
-	if line_cd <= 0 and shops.any(func(x): return x.id == my) and shop_list(my).size() and not no_iron:
+	if line_cd <= 0 and shop_list().size() and not no_iron:
 		no_iron = true
 		if D.SHOPS.get(my, "") == cls:
 			G.class_rep(cls, D.CREP_EMPTY, g.position)
-		mood(-3, "rayon_vide")
-		say({"archerie": "L'archerie n'a plus d'arcs… Bon.", "temple": "Plus un seul bâton étrange ? Étrange.", "echoppe": "Plus de baguettes ? Même pas une tradition ?"}.get(my, "La forge n'a plus rien en rayon… Bon."), 3, "sad")
-		gripe("rayon_vide", G.open_b(my))
-		if not G.shop_warned.has(my):
-			G.shop_warned[my] = true
-			G.message({"archerie": "L'archerie manque d'arcs ! Il faut un bûcheron, une scierie et des employés pour livrer.",
-				"temple": "Le temple manque de bâtons ! Il faut un rucher, une ciergerie et des employés pour livrer.",
-				"echoppe": "L'échoppe manque de baguettes ! Il faut un jardin de mandragores, un alambic et des employés pour livrer.",
-				"forgeron": "La forge manque d'armes ! Il faut une mine, une fonderie et des employés pour livrer."}[my], 6)
+		if shops.size() and G.bld_known(my) and G.weapons_known(my).has(aff):
+			mood(-3, "rayon_vide")
+			say({"archerie": "Pas un seul arc en rayon… Bon.", "temple": "Plus un seul bâton étrange ? Étrange.", "echoppe": "Plus de baguettes ? Même pas une tradition ?"}.get(my, "Pas d'arme pour moi en rayon… Bon."), 3, "sad")
+			gripe("rayon_vide", shops[0])
+			if not G.shop_warned.has(my) and G.bld_known(my):
+				G.shop_warned[my] = true
+				G.message({"archerie": "La Boutique manque d'arcs ! Il faut une archerie, et des porteurs ou un ru jusqu'à la Boutique.",
+					"temple": "La Boutique manque de bâtons étranges ! Il faut un temple, et des porteurs ou un ru jusqu'à la Boutique.",
+					"echoppe": "La Boutique manque de baguettes ! Il faut un atelier d'enchanteur, et des porteurs ou un ru jusqu'à la Boutique.",
+					"forgeron": "La Boutique manque d'armes ! Il faut une forge, et des porteurs ou un ru jusqu'à la Boutique."}[my], 6)
 	# fourbu : un bain d'abord, s'il y a des thermes avec de la place
 	if fatigue > D.BATH_TIRED and line_cd <= 0 and purse >= D.B.bains.price:
 		var bath = G.room_b("bains", 1, g.position)
@@ -1126,8 +1139,8 @@ func decide(fin: bool = true) -> void:
 			say("Pas d'auberge ? Je dors dans la paille…", 3, "sad")
 			gripe("pas_auberge")
 			fatigue = 35
-	var ech = G.open_b("echoppe")
-	if exped < max_exp and line_cd <= 0 and cls == "magicien" and not comp and ech != null and purse >= D.B.echoppe.price:
+	var ech = G.open_b("boutique")
+	if exped < max_exp and line_cd <= 0 and wants_comp() and ech != null:
 		service(ech)
 		return
 	if exped < max_exp and line_cd <= 0 and wants_camp() and randf() < 0.6:

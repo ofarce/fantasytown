@@ -519,10 +519,10 @@ var staff_hits := 0
 var grass_hits := 0
 
 ## Joueur automatique partant de zéro (sans triche) : affiche l'heure de jeu de chaque étape pour régler le rythme.
-const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2],
+const PROG_BUILD := [["taverne", -21, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["boutique", 5, 7],
 	["mine", 16, 6], ["fonderie", 22, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -14, -2], ["archerie", -8, -2], 
 	["auberge", -2, 6], ["poste", 10, -2], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 28, 6]]
-const PROG_RESEARCH := ["guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
+const PROG_RESEARCH := ["boutique", "guerrier", "fonderie", "forgeron", "ranger", "scierie", "archerie", "mine", "bucheron",
 	"magicien", "mandragore", "alambic", "echoppe", "clerc", "rucher", "ciergerie", "temple", "auberge", "poste", "etages"]
 ## fin de partie (--progmin) : le reste de la ville, une fois la première étape bâtie
 const PROG_LATE := [["comptoir", -34, 6], ["rats", 30, -16], ["fripier", 16, -2], ["guilde", -28, 6], ["ecurie", 4, -2],
@@ -713,6 +713,8 @@ func _test_research() -> void:
 	G.first_hero = true
 	ck.call("guerrier attend un village", not G.can_research("guerrier") and G.research_lock("guerrier").contains("Village"))
 	G.town_lv = D.TOWN_CLASS
+	ck.call("guerrier attend la boutique", not G.can_research("guerrier") and G.research_lock("guerrier").contains("Boutique"))
+	ck.call("boutique", G.do_research("boutique", true) and G.bld_known("boutique") and G.can_research("guerrier"))
 	ck.call("magicien après guerrier et ranger", not G.can_research("magicien"))
 	ck.call("guerrier : ouvre la fonderie sans la bâtir", G.do_research("guerrier", true) and not G.bld_known("fonderie") and G.can_research("fonderie") and not G.can_research("forgeron"))
 	ck.call("fonderie puis forge", G.do_research("fonderie", true) and G.bld_known("fonderie") and G.do_research("forgeron", true) and G.bld_known("forgeron") and not G.bld_known("mine"))
@@ -742,7 +744,7 @@ func _test_research() -> void:
 	G.research["agrandir"] = 1
 	# étages : rang N, niveau N + 1 au plus
 	G.research["etages"] = 1
-	var fe = Building.new("forgeron", 0, -60)
+	var fe = Building.new("boutique", 0, -60)
 	fe.build_k = 1.0
 	G.gold = 99999
 	var cap_ok: bool = G.lv_cap(fe) == 2 and G.upgrade(fe) and not G.upgrade(fe) and fe.lv == 2
@@ -1079,7 +1081,7 @@ func _autotest(real: float) -> void:
 		G.start_build("taverne")
 		_ghost_at(-21, 7)
 		G.try_place()
-		for spot in [["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
+		for spot in [["boutique", 35, 7], ["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["camp", -55, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6], ["rats", 30, -16], ["crypte", 29, -23], ["clocher", -50, -2], ["ogres", -50, 6], ["faille", 39, -23], ["balayeur", 20, -2], ["kiosque", -14, 6], ["fontaine", -8, 6], ["statue", 1, 5], ["fleurs", 7, 5], ["lampion", 13, 5]]:
 			G.start_build(spot[0])
 			_ghost_at(spot[1], spot[2])
 			# orientation à la main (R ou molette) : l'auberge est posée d'un quart de tour, et le garde
@@ -1132,8 +1134,8 @@ func _autotest(real: float) -> void:
 			var nb: int = G.vills.filter(func(v): return v.magic and v.job == cb).size()
 			var paid: int = g0 - G.gold
 			G.gold = g0
-			# un feu follet de plus par niveau : forge niveau 3 = employé + 2 d'appoint, fermée sans eux
-			var fo = G.find_b("forgeron")
+			# un feu follet de plus par niveau : boutique niveau 3 = employé + 2 d'appoint, fermée sans eux
+			var fo = G.find_b("boutique")
 			if fo != null:
 				var gf: int = G.gold
 				G.gold = 99999
@@ -1142,7 +1144,7 @@ func _autotest(real: float) -> void:
 				G.gold = gf
 				var hn: int = fo.helpers.filter(func(v): return G.vills.has(v)).size()
 				var shut: bool = not fo.staff_ok() and not fo.is_open()
-				print("[autotest] forge niveau %d : %d employés d'appoint (attendu 2), fermée tant qu'ils n'y sont pas : %s ; absence : « %s »" % [fo.lv, hn, "ok" if hn == 2 and shut else "ERREUR", fo.absence()])
+				print("[autotest] boutique niveau %d : %d employés d'appoint (attendu 2), fermée tant qu'ils n'y sont pas : %s ; absence : « %s »" % [fo.lv, hn, "ok" if hn == 2 and shut else "ERREUR", fo.absence()])
 			print("[autotest] balayeur : niveau %d, %d balais, %d or (attendu %d) : %s" % [cb.lv, nb, paid, D.B.balayeur.cost * 10, "ok" if cb.lv == 5 and nb == 5 and paid == D.B.balayeur.cost * 10 else "ERREUR"])
 			# zone de 20 cases : une saleté juste au-delà est ignorée, une autre juste en deçà est prise
 			var old_dirt: Array = G.city.dirt
@@ -1257,6 +1259,15 @@ func _autotest(real: float) -> void:
 				VLook.planche(arg.substr(13))
 			if arg.begins_with("--ru="):
 				RuLook.planche(arg.substr(5))
+			if arg.begins_with("--boutique="):
+				BoutLook.planche(arg.substr(11))
+			# portraits des bâtiments et des monstres enregistrés en PNG (planches hors jeu)
+			if arg.begins_with("--portraits="):
+				var pdir: String = arg.substr(12)
+				G.later(25.0, func():
+					for id in Portrait.tex:
+						Portrait.tex[id].get_image().save_png(pdir + "/" + id + ".png")
+					get_tree().quit())
 			if arg.begins_with("--meteo="):
 				Meteo.hold = true
 				Meteo.set_weather(arg.substr(8))
@@ -1340,6 +1351,21 @@ func _autotest(real: float) -> void:
 				var cb = G.buildings[G.buildings.size() - 1]
 				shot_cam = Vector3(cb.pos.x, cb.pos.z + 2, shot_cam.z)
 				print("[autotest] chantier : %s en %s" % [cb.id, cb.pos])
+			if arg == "--etals" and test_t > 14.5 and not has_meta("etals"):
+				# Boutique garnie : --etals (caméra centrée dessus ; --niveau ne s'applique pas)
+				set_meta("etals", true)
+				for r in ["boutique", "guerrier", "ranger", "fonderie", "forgeron", "arsenal", "scierie", "archerie", "magicien", "clerc", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]:
+					G.do_research(r, true)
+				var bq := Building.new("boutique", 5, 9)
+				G.buildings.append(bq)
+				bq.lv = 2
+				bq.shelve("arme", 5)
+				bq.shelve("arcs", 4)
+				bq.shelve("bagu", 3)
+				bq.shelve("arme", 4)
+				bq.shelve("noue", 2)
+				print("[autotest] étals : ", bq.etals, " ; enseigne : ", bq.enseigne_name())
+				shot_cam = Vector3(bq.pos.x, bq.pos.z + 2, shot_cam.z)
 			if arg.begins_with("--pose=") and test_t > 14.5 and not has_meta("pose"):
 				# fantôme de pose tel que le joueur le voit (terres fertiles, zones de chalandise) : --pose=id,x,z
 				set_meta("pose", true)
@@ -1924,4 +1950,4 @@ func _perf_frame(real: float) -> void:
 			get_viewport().get_texture().get_image().save_png(a.substr(11))
 	get_tree().quit()
 
-const PERF_TOWN := [["taverne", -21, 7], ["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6]]
+const PERF_TOWN := [["taverne", -21, 7], ["boutique", 35, 7], ["auberge", -2, 6], ["mine", 16, 6], ["fonderie", 4, 6], ["forgeron", 10, 6], ["bucheron", -20, -2], ["scierie", -2, -2], ["fripier", -44, -2], ["archerie", -14, -2], ["carriere", -8, -2], ["comptoir", -34, 6], ["ecurie", 4, -2], ["poste", 10, -2], ["tour", 15, -1], ["taverne", 29, 7], ["ferme", -26, -2], ["champ", -32, -2], ["brasserie", -38, -2], ["guilde", -28, 6], ["arene", -43, 9], ["mandragore", 38, -4], ["alambic", 38, -10], ["echoppe", 26, -2], ["rucher", 38, -16], ["ciergerie", 30, -10], ["temple", 22, 6]]

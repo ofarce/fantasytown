@@ -13,7 +13,7 @@ const NOMS := {"champ": "un champ d'orge", "mine": "une mine", "fonderie": "une 
 	"mandragore": "un jardin de mandragores", "alambic": "un alambic", "rucher": "un rucher", "ciergerie": "une ciergerie"}
 
 ## clients livrés sans zone : la bière va à n'importe quelle taverne, qui se pose où l'on veut
-const FREE := ["taverne"]
+const FREE := ["taverne", "boutique"]
 
 ## anneau du bâtiment sélectionné, et celui qui suit le fantôme de pose
 static var focus_ring: MeshInstance3D = null

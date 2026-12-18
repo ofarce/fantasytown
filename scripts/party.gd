@@ -133,7 +133,7 @@ func next() -> void:
 			ms[0].gripe("taverne_pleine", G.open_b("taverne"))
 	if bb == null:
 		for f in G.buildings:
-			if D.SHOPS.has(f.id) and f.is_open() and ms.any(func(m): return m.shop_list(f.id, f.out).size() > 0):
+			if f.id == "boutique" and f.is_open() and ms.any(func(m): return m.wants_at(f).size() > 0):
 				bb = f
 				break
 	if bb == null and _avg("fatigue") > D.BATH_TIRED:
@@ -162,9 +162,9 @@ func next() -> void:
 		go("service", bb)
 		return
 	var max_exp := 2 + (2 if G.open_b("auberge") != null else 0)
-	var ech = G.open_b("echoppe")
-	if exped < max_exp and ech != null and ms.any(func(m): return m.cls == "magicien" and not m.comp and m.purse >= D.B.echoppe.price):
-		go("service", ech, "Un détour par l'échoppe pour notre magicien.")
+	var ech = G.open_b("boutique")
+	if exped < max_exp and ech != null and ms.any(func(m): return m.wants_comp()):
+		go("service", ech, "Un détour par la boutique pour notre magicien.")
 		return
 	if exped < max_exp and line_cd <= 0 and ms.any(func(m): return m.wants_camp()) and randf() < 0.5:
 		var cp = G.room_b("camp", ms.size(), ms[0].g.position)

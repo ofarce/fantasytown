@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbre de recherche et Boutique</title>
+<meta name="claude:search" content="Arbre de recherche et de technologie d'un jeu de gestion médiéval-fantastique, avec le portrait 3D de chaque bâtiment débloqué. Propose une Boutique générique où les ateliers livrent leurs objets par porteurs ou par canaux, et montre ce qui change dans les branches Ville, Héros et Donjon. Planche de conception façon registre de cuir et parchemin.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&family=Kalam:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe3c6,#231812);--paper:light-dark(#fbf4e2,#33251b);--ink:light-dark(#2b1d12,#f1e6cf);--mute:light-dark(#6d5640,#c4b296);--line:light-dark(#d6c39d,#4a3627);--red:light-dark(#a8261c,#f07a62);--ru:light-dark(#1f7f74,#5cc4b6);--gold:light-dark(#9a6a12,#e8b84a);--d:Alegreya,Georgia,serif;--b:"Alegreya Sans",system-ui,sans-serif;--n:Kalam,cursive}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--b);overflow-x:clip}
+h1,h2,h3{font-family:var(--d);line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(27px,3.4vw,38px)}h3{font-size:21px}
+p{max-width:68ch;margin:.55em 0}.lead{color:var(--mute);font-size:18px}
+.wrap{max-width:1300px;margin:0 auto;padding:0 18px}html{scroll-padding-top:64px}
+header{padding:34px 0 10px}
+nav{background:var(--bg);border-bottom:1px solid var(--line);z-index:3}nav .wrap{display:flex;gap:6px 22px;overflow-x:auto;padding-block:12px}nav a{flex:none;color:var(--ink);text-underline-offset:4px}
+@media(min-width:900px){nav{position:sticky;top:0}}
+a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+section{padding:38px 0;border-top:1px solid var(--line)}
+figure{margin:18px 0 0}figcaption{color:var(--mute);font-size:15px;margin-top:8px;max-width:80ch}
+.flow{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px}
+.flow svg{display:block;width:100%;height:auto;color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px;margin-top:10px;color:var(--mute)}
+.key b{display:inline-block;width:34px;height:0;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}.key b.ru{border-top:3px dashed var(--ru)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px 26px;margin-top:20px}
+.rules div{border-top:2px solid var(--line);padding-top:10px}.rules dt{font-family:var(--d);font-weight:800;font-size:19px}.rules dd{margin:4px 0 0}
+.num{font-family:var(--n);color:var(--gold);font-weight:700}
+.chg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:18px}
+.chg div{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.chg strong{display:block;font-family:var(--d);font-size:18px}
+.tree{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 14px;margin-top:22px;align-items:start}
+.col h3{font-size:18px;border-bottom:2px solid var(--ink);padding-bottom:4px;margin-bottom:10px}
+.col .sub{font-size:14px;color:var(--mute);margin:-6px 0 8px}
+.card{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 8px 8px;margin-top:18px}
+.card.link::before{content:"";position:absolute;left:50%;top:-19px;height:18px;border-left:2px solid var(--ink)}
+.card:first-of-type{margin-top:0}
+.card img{display:block;width:100%;aspect-ratio:216/168;object-fit:contain}
+.card .nm{font-family:var(--d);font-weight:700;font-size:16px;line-height:1.15}
+.card .pr{font-family:var(--n);font-size:15px;color:var(--gold)}
+.card .rq{font-size:13px;color:var(--mute)}
+.card .nt{font-size:13px;margin-top:3px}
+.card.tech{border-style:dashed}.card.tech .glyph{display:grid;place-items:center;aspect-ratio:216/120;font-family:var(--d);font-size:30px;color:var(--mute)}
+.card.new{border:2px solid var(--red)}.card.mod{border:2px solid var(--gold)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;margin-bottom:2px}
+.tag.new{background:var(--red);color:var(--paper)}.tag.mod{background:var(--gold);color:var(--paper)}.tag.acq{border:1px solid var(--mute);color:var(--mute)}
+.tobout{margin-top:10px;font-size:14px;font-weight:700;color:var(--ru)}
+.hero{border-left:6px solid var(--c)}
+.dj{margin-top:20px;display:grid;gap:10px}
+.lvl{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:10px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px}
+.lvl .h{font-family:var(--d);font-weight:700;line-height:1.2}.lvl .h img{width:64px;display:block}.lvl .h small{display:block;font-family:var(--b);font-weight:400;color:var(--mute);font-size:13px}
+.acc{display:flex;gap:8px;align-items:center}.acc img{width:78px;flex:none}.acc .nm{font-weight:700;line-height:1.15;font-size:15px}.acc .pr{font-family:var(--n);color:var(--gold);font-size:14px}
+.acc.main .nm::after{content:" (principal)";font-weight:400;color:var(--mute);font-size:13px}
+@media(max-width:700px){.lvl{grid-template-columns:1fr 1fr}.lvl .h{grid-column:1/-1;display:flex;gap:10px;align-items:center}.acc img{width:56px}}
+.q{background:var(--paper);border:2px solid var(--red);border-radius:10px;padding:14px 18px;margin-top:18px}.q ol{margin:6px 0 0;padding-left:22px}.q li{margin:6px 0}
+</style></head><body>
+<header><div class="wrap">
+<h1>Fabriquer d'un côté, vendre de l'autre : la Boutique</h1>
+<p class="lead">Les ateliers des quatre classes ne vendent plus eux-mêmes. Ils livrent leurs objets à une Boutique générique, par porteurs ou par rus enchantés, et c'est elle qui accueille les héros. Ce qu'on y trouve dépend de ce qu'on lui apporte.</p>
+<figure class="flow">
+<svg viewBox="0 0 1200 560" role="img" aria-label="Les quatre chaînes de production, matière brute, transformation, atelier, aboutissent toutes à la Boutique, qui vend aux héros ; les livraisons passent par les porteurs ou par les rus enchantés.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aru" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f9a8e"/></marker></defs>
+<g font-family="Alegreya Sans, sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
+<text x="95" y="24" font-weight="700">Récolte</text><text x="345" y="24" font-weight="700">Transformation</text><text x="600" y="24" font-weight="700">Atelier</text><text x="905" y="24" font-weight="700">Boutique</text><text x="1120" y="24" font-weight="700">Héros</text>
+<g id="rows"></g>
+<!-- boutique : modèle à créer -->
+<g transform="translate(820 170)">
+<rect x="0" y="70" width="170" height="110" rx="6" fill="#e9d2a6" stroke="#3a2314" stroke-width="3"/>
+<path d="M-10 70 L180 70 L165 30 L5 30z" fill="#a8261c" stroke="#3a2314" stroke-width="3"/>
+<path d="M30 30 L22 70 M62 30 L58 70 M95 30 L95 70 M128 30 L132 70 M160 30 L168 70" stroke="#fbf4e2" stroke-width="9"/>
+<path d="M-10 70 L180 70 L165 30 L5 30z" fill="none" stroke="#3a2314" stroke-width="3"/>
+<rect x="18" y="98" width="38" height="58" fill="#7a4a24" stroke="#3a2314" stroke-width="2"/><rect x="70" y="98" width="84" height="44" fill="#fbf4e2" stroke="#3a2314" stroke-width="2"/>
+<path d="M80 128 l16 -22 M108 132 a14 14 0 0 1 0 -26 M134 132 l6 -26" stroke="#3a2314" stroke-width="4" fill="none"/>
+<rect x="45" y="0" width="80" height="26" rx="4" fill="#fbf4e2" stroke="#3a2314" stroke-width="2"/><text x="85" y="19" font-family="Kalam, cursive" font-size="16" fill="#3a2314">Boutique</text>
+</g>
+<text x="905" y="378" font-size="14" fill="currentColor">étals : épées, arcs,</text><text x="905" y="396" font-size="14">baguettes, bâtons…</text>
+<text x="905" y="418" font-size="13" font-style="italic" fill="currentColor" opacity=".7">modèle 3D à créer</text>
+<line x1="1000" y1="290" x2="1068" y2="290" stroke="currentColor" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1034" y="278" font-size="13">achètent</text>
+<g transform="translate(1120 290)"><circle cx="-24" cy="-26" r="14" fill="#e0884a" stroke="#3a2314" stroke-width="2"/><rect x="-36" y="-12" width="24" height="36" rx="6" fill="#e0884a" stroke="#3a2314" stroke-width="2"/><circle cx="18" cy="-26" r="14" fill="#5aa65a" stroke="#3a2314" stroke-width="2"/><rect x="6" y="-12" width="24" height="36" rx="6" fill="#5aa65a" stroke="#3a2314" stroke-width="2"/></g>
+<text x="1120" y="350" font-size="14">par la façade</text>
+</g></svg>
+<div class="key"><span><b></b>porteur : employé ou transporteur, dans la zone de chalandise</span><span><b class="ru"></b>ru enchanté : sans limite de distance</span></div>
+<figcaption>Les quatre chaînes aboutissent au même endroit. Une seule Boutique peut tout vendre, ou plusieurs boutiques spécialisées près des quartiers où passent les héros.</figcaption>
+</figure>
+</div></header>
+
+<nav><div class="wrap"><a href="#boutique">La Boutique</a><a href="#change">Ce qui change</a><a href="#ville">Arbre Ville</a><a href="#heros">Arbre Héros</a><a href="#donjon">Arbre Donjon</a><a href="#questions">Décisions</a></div></nav>
+
+<section id="boutique"><div class="wrap">
+<h2>La Boutique : un comptoir qui vend ce qu'on lui apporte</h2>
+<p class="lead">Proposition de règles, chiffres à régler en jeu.</p>
+<dl class="rules">
+<div><dt>Le bâtiment</dt><dd>3×3, <span class="num">50 or</span>, un vendeur (feu follet). Route des héros en façade, entrée des employés derrière, comme la taverne. Comptoir de <span class="num">2</span> clients et file d'attente habituelle.</dd></div>
+<div><dt>Les étals</dt><dd><span class="num">4</span> étals au niveau 1, <span class="num">+1</span> par niveau (recherche Étages), jusqu'à <span class="num">8</span>. Un étal porte une seule arme (épée, hache, masse, lance, arc, baguette, bâton, bouclier), <span class="num">6</span> pièces au plus. Libre, il prend ce qui arrive ; un clic le réserve à un objet.</dd></div>
+<div><dt>Qui l'approvisionne</dt><dd>Chaque atelier livre la boutique de sa zone qui a un étal libre ou réservé à son objet, par son employé ou ses transporteurs. Un entrepôt sert de relais. Un ru y mène depuis n'importe où, sans zone.</dd></div>
+<div><dt>Ce que voient les héros</dt><dd>Un héros cherche la boutique la plus proche qui a son objet. Si aucune ne l'a, la réputation de sa classe baisse (<span class="num">−4</span>), comme aujourd'hui avec un atelier vide.</dd></div>
+<div><dt>Attirer une classe</dt><dd>La classe vient en ville quand son premier objet est mis en rayon, et non plus quand il sort de l'atelier.</dd></div>
+<div><dt>Enseigne (automatique)</dt><dd>Dès que trois étals portent les objets d'une même classe : la boutique prend son enseigne (Armurerie, Comptoir du chasseur, Officine, Bondieuserie), <span class="num">+3</span> de satisfaction et <span class="num">+10 %</span> de prix pour cette classe. Mélangée, c'est un Bazar : une compagnie y achète tout en un seul arrêt.</dd></div>
+</dl>
+</div></section>
+
+<section id="change"><div class="wrap">
+<h2>Ce qui change dans le jeu</h2>
+<div class="chg">
+<div><strong>Les ateliers deviennent des fabriques</strong>Forge, archerie, atelier d'enchanteur : plus de comptoir ni de file. Une route des employés leur suffit, on peut donc les ranger dans un quartier industriel loin des héros.</div>
+<div><strong>L'Échoppe magique change de nom</strong>Elle devient l'Atelier d'enchanteur (même modèle), qui fabrique des baguettes pour les boutiques.</div>
+<div><strong>Le Temple garde ses soins</strong>Il reçoit les cierges, fabrique les bâtons étranges et les envoie en boutique ; il continue de soigner les héros vaincus.</div>
+<div><strong>Guerrier et Ranger demandent la Boutique</strong>Sans elle, la première épée n'aurait nulle part où être vendue. La Boutique coûte <span class="num">3 récits</span>, juste après la Ferme.</div>
+<div><strong>Les rus trouvent leur rôle</strong>Une mine de fer au bout de la carte peut alimenter la boutique du centre par un seul canal : c'est là qu'ils battent les porteurs.</div>
+<div><strong>Ce qui ne bouge pas</strong>Fripier, écurie, bains, temple restent des services. Le comptoir commercial continue de vendre bière et vivres contre de l'or.</div>
+</div>
+</div></section>
+
+<section id="ville"><div class="wrap">
+<h2>Branche Ville</h2>
+<p class="lead">Chaque colonne se lit de haut en bas : une carte se recherche une fois celle du dessus acquise. Prix en récits ordinaires, puis peu communs après le +. Bord rouge : nouveau ; bord doré : modifié ; tirets : amélioration sans bâtiment.</p>
+<div class="tree" id="tv"></div>
+<h3 style="margin-top:34px">Chaînes des classes</h3>
+<p>Elles s'ouvrent avec la recherche de leur classe dans la branche Héros. Toutes finissent à la Boutique.</p>
+<div class="tree" id="tc"></div>
+</div></section>
+
+<section id="heros"><div class="wrap">
+<h2>Branche Héros</h2>
+<p class="lead">Pas de bâtiment ici : une classe ouvre les recherches de sa chaîne dans la branche Ville. Elle se débloque dès qu'un premier débutant est en ville et que la ville est un Village.</p>
+<div class="tree" id="th"></div>
+</div></section>
+
+<section id="donjon"><div class="wrap">
+<h2>Branche Donjon</h2>
+<p class="lead">Inchangée. Un accès principal par niveau, chacun sous le précédent ; les deux autres accès d'un niveau se recherchent sous son principal, à moitié prix. « Agrandir les niveaux » (après la Trappe, <span class="num">10 + 3</span>, prix doublé à chaque rang) double les places de chaque accès.</p>
+<div class="dj" id="td"></div>
+</div></section>
+
+<section id="questions"><div class="wrap">
+<h2>Décisions</h2>
+<div class="q" style="border-color:var(--gold)"><ol>
+<li>Le Temple ne vend pas : ses bâtons étranges passent par la Boutique.</li>
+<li>L'Enseigne est un effet automatique, sans recherche.</li>
+<li>Un étal par arme : épée, hache, masse, lance, arc, baguette, bâton, bouclier.</li>
+<li>Modèle 3D : planche de cinq propositions dans <code>rendus-da/boutique/</code>.</li>
+</ol></div>
+</div></section>
+
+<script>
+{
+const I=id=>`img/${id}.webp`;
+const pr=(c,r)=>c===0&&!r?"":(r?`${c} + ${r}`:`${c}`)+" récits";
+const card=(n,i)=>{
+ const t=n.k||"";
+ const tag=t==="new"?'<span class="tag new">nouveau</span>':t==="mod"?'<span class="tag mod">modifié</span>':t==="acq"?'<span class="tag acq">acquis</span>':"";
+ const pic=n.img===false?`<div class="glyph">${n.g||"✦"}</div>`:n.img==="b"?`<svg viewBox="0 0 216 168" style="display:block;width:100%"><rect x="48" y="78" width="120" height="70" rx="4" fill="#e9d2a6" stroke="#3a2314" stroke-width="3"/><path d="M38 78H178L166 46H50z" fill="#a8261c" stroke="#3a2314" stroke-width="3"/><path d="M72 46 66 78M100 46 98 78M128 46 130 78M154 46 160 78" stroke="#fbf4e2" stroke-width="8"/><rect x="60" y="96" width="26" height="52" fill="#7a4a24"/><rect x="96" y="96" width="60" height="34" fill="#fbf4e2" stroke="#3a2314" stroke-width="2"/></svg>`:`<img src="${I(n.img||n.id)}" alt="" loading="lazy">`;
+ return `<div class="card ${t==="tech"?"tech":t} ${n.r!==undefined||i===0?"":"link"}${n.c2?" hero":""}" ${n.c2?`style="--c:${n.c2}"`:""}>${pic}${tag?`<div>${tag}</div>`:""}<div class="nm">${n.n}</div><div class="pr">${n.p??pr(n.c,n.rr)}</div>${n.r!==undefined?`<div class="rq">après ${n.r}</div>`:""}${n.nt?`<div class="nt">${n.nt}</div>`:""}</div>`;
+};
+const col=c=>`<div class="col"><h3>${c.t}</h3>${c.s?`<div class="sub">${c.s}</div>`:""}${c.nodes.map(card).join("")}${c.end?`<div class="tobout">${c.end}</div>`:""}</div>`;
+const V=[
+ {t:"Départ",s:"Première tournée, acquis",nodes:[
+  {id:"taverne",n:"Taverne",k:"acq",p:"",r:"Première tournée"},{id:"champ",n:"Champ d'orge",k:"acq",p:"",r:"Première tournée"},{id:"brasserie",n:"Brasserie",k:"acq",p:""},{id:"maison",n:"Maison des follets",k:"acq",p:"",r:"Première tournée"},{id:"ferme",n:"Ferme",k:"acq",p:"",r:"Taverne"}]},
+ {t:"Commerce",nodes:[
+  {id:"boutique",img:"b",n:"Boutique",c:3,k:"new",r:"Ferme",nt:"Vend tout ce que les ateliers lui livrent ; enseigne automatique."},
+  {id:"comptoir",n:"Comptoir commercial",c:5,r:"Ferme"},{id:"fripier",n:"Fripier",c:8},{id:"ecurie",n:"Écurie",c:12,rr:1},{id:"bains",n:"Bains",c:10,rr:1}]},
+ {t:"Accueil",nodes:[{id:"auberge",n:"Auberge",c:6,r:"Ferme"},{id:"guilde",n:"Guilde des aventuriers",c:10},{id:"arene",n:"Place des Bagarres",c:12,rr:1},{id:"camp",n:"Camp d'entraînement",c:15,rr:2}]},
+ {t:"Ordre",nodes:[{id:"poste",n:"Poste de garde",c:5,r:"Ferme"},{id:"carriere",n:"Carrière",c:6},{id:"tour",n:"Tour de garde",c:10,rr:1},{id:"muraille",n:"Muraille",c:10,rr:1},{id:"porte",n:"Porte",c:5,rr:1},{img:false,g:"☾",n:"Couvre-feu",c:8,rr:1,k:"tech",r:"Tour de garde"}]},
+ {t:"Agrément",nodes:[{id:"balayeur",n:"Cabane du balayeur",c:4,r:"Ferme"},{id:"fleurs",n:"Parterre de fleurs",c:2},{id:"lampion",n:"Réverbère",c:2},{id:"fontaine",n:"Fontaine",c:3},{id:"kiosque",n:"Estrade du barde",c:4},{id:"statue",n:"Statue",c:4}]},
+ {t:"Logistique",nodes:[{img:false,g:"▤",n:"Étages",p:"4 rangs, dès 4 récits",k:"tech",r:"Maison"},{id:"buvette",n:"Buvette du personnel",c:4,r:"Ferme"},{id:"entrepot",n:"Entrepôt",c:8,r:"Ferme"},
+  {img:false,g:"⇄",n:"Transporteurs I à V",p:"6, 12, 24, 48, 96 récits",k:"tech",r:"Ferme"},{img:false,g:"»",n:"Transporteurs rapides",p:"10 rangs, dès 4 récits",k:"tech",r:"Transporteurs"},{img:false,g:"✚",n:"Prime de pénibilité",c:10,rr:1,k:"tech",r:"Transporteurs"},{img:false,g:"≈",n:"Rus enchantés",c:8,k:"tech",r:"Transporteurs"},{img:false,g:"⌒",n:"Ponts",c:8,k:"tech",r:"Transporteurs"}]},
+];
+const C=[
+ {t:"Guerrier",nodes:[{id:"fonderie",n:"Fonderie",c:10,r:"Guerrier"},{id:"forgeron",n:"Forge",c:10,k:"mod",nt:"Fabrique, ne vend plus."},{id:"mine",n:"Mine de fer",c:15,rr:2},{img:false,g:"⚔",n:"Arsenal varié",c:10,rr:2,k:"tech",r:"Forge"}],end:"épées, haches, masses, lances, boucliers → Boutique"},
+ {t:"Ranger",nodes:[{id:"scierie",n:"Scierie",c:10,r:"Ranger"},{id:"archerie",n:"Archerie",c:10,k:"mod",nt:"Fabrique, ne vend plus."},{id:"bucheron",n:"Bûcheron",c:15,rr:2}],end:"arcs → Boutique"},
+ {t:"Magicien",nodes:[{id:"mandragore",n:"Jardin de mandragores",c:10,r:"Magicien"},{id:"alambic",n:"Alambic arcanique",c:10},{id:"echoppe",n:"Atelier d'enchanteur",c:10,k:"mod",nt:"Ex-Échoppe magique."}],end:"baguettes → Boutique"},
+ {t:"Prêtre",nodes:[{id:"rucher",n:"Rucher béni",c:10,r:"Prêtre"},{id:"ciergerie",n:"Ciergerie",c:10},{id:"temple",n:"Temple",c:10,k:"mod",nt:"Fabrique les bâtons et soigne."}],end:"bâtons étranges → Boutique"},
+];
+const H=[
+ {t:"Départ",nodes:[{img:false,g:"✦",n:"Première tournée",k:"acq",p:"",r:"rien",nt:"Taverne, champ, brasserie, maison."}]},
+ {t:"Classe 1",nodes:[{img:"forgeron",n:"Guerrier",c:10,k:"mod",c2:"#e0884a",r:"Première tournée + Boutique",nt:"Ouvre fonderie, forge, mine."},{img:"archerie",n:"Ranger",c:10,k:"mod",c2:"#5aa65a",r:"Première tournée + Boutique",nt:"Ouvre scierie, archerie, bûcheron."}]},
+ {t:"Classe 2",nodes:[{img:"echoppe",n:"Magicien",c:10,rr:5,c2:"#8a5ac8",r:"Guerrier et Ranger",nt:"Ouvre mandragores, alambic, atelier d'enchanteur."},{img:"temple",n:"Prêtre",c:10,rr:5,c2:"#d8d2c4",r:"Guerrier et Ranger",nt:"Ouvre rucher, ciergerie, temple."}]},
+];
+const DJ=[
+ ["Niveau 1","Le Marais des slimes","slime",[["grotte","La Grotte (entrée naturelle)","offerte"]]],
+ ["Niveau 2","Le Royaume des rats","rat",[["rats","Trappe de la fromagerie","0 + 10"]]],
+ ["Niveau 3","Le Repaire des chauves-souris","chauve",[["clocher","Clocher enterré","10 + 5"],["puits","Monte-seau","5 + 3"],["plongeoir","Saut de l'ange","5 + 3"]]],
+ ["Niveau 4","La Nécropole","squelette",[["crypte","Mausolée","15 + 8"],["corbillard","Corbillard sur rails","8 + 4"],["tombe","Tombe fraîche","8 + 4"]]],
+ ["Niveau 5","Le Réfectoire des ogres","ogre",[["ogres","Grand portail","20 + 12"],["monteplats","Monte-plats","10 + 6"],["marmite","La Marmite","10 + 6"]]],
+ ["Niveau 6","La Fournaise des démons","demon",[["faille","Escalier de basalte","25 + 14"],["ascenseur","Ascenseur infernal","13 + 7"],["toboggan","Toboggan de lave","13 + 7"]]],
+ ["Niveau 7","Le Lac noir","poisson",[["embarcadere","Embarcadère","30 + 18"],["cloche","Cloche de plongée","15 + 9"],["plongeon","Grand plongeoir","15 + 9"]]],
+ ["Niveau 8","La Forge des golems","golem",[["galerie","Galerie étayée","35 + 22"],["wagonnet","Wagonnet express","18 + 11"],["tyrolienne","Tyrolienne","18 + 11"]]],
+ ["Niveau 9","La Bibliothèque interdite","grimoire",[["bibliotheque","Passage secret","40 + 26"],["portail","Portail de runes","20 + 13"],["trappe","Trappe du silence","20 + 13"]]],
+ ["Niveau 10","L'Antre du dragon","dragonnet",[["escalier","Escalier royal","50 + 32"],["wyverne","Taxi-wyverne","25 + 16"],["gueule","Gueule du dragon","25 + 16"]]],
+];
+document.getElementById("tv").innerHTML=V.map(col).join("");
+document.getElementById("tc").innerHTML=C.map(col).join("");
+document.getElementById("th").innerHTML=H.map(col).join("");
+document.getElementById("td").innerHTML=DJ.map(([l,n,m,a])=>`<div class="lvl"><div class="h"><img src="${I("mon_"+m)}" alt=""><div>${l}<small>${n}</small></div></div>${a.map((x,i)=>`<div class="acc${i===0&&a.length>1?" main":""}">${x[0]==="grotte"?"":`<img src="${I(x[0])}" alt="" loading="lazy">`}<div><div class="nm">${x[1]}</div><div class="pr">${x[2]==="offerte"?"au départ":x[2]+" récits"}</div></div></div>`).join("")}</div>`).join("");
+// schéma des flux : quatre chaînes vers la Boutique
+const rows=[["mine","fonderie","forgeron","Guerrier : minerai, lingots, armes"],["bucheron","scierie","archerie","Ranger : bûches, planches, arcs"],["mandragore","alambic","echoppe","Magicien : mandragores, fioles, baguettes"],["rucher","ciergerie","temple","Prêtre : cire, cierges, bâtons"]];
+const xs=[95,345,600],W=150,Hh=117;let g="";
+rows.forEach((r,i)=>{const y=60+i*125;
+ r.slice(0,3).forEach((id,j)=>{g+=`<image href="${I(id)}" x="${xs[j]-W/2}" y="${y}" width="${W}" height="${Hh}"/>`;
+  if(j<2)g+=`<line x1="${xs[j]+W/2}" y1="${y+60}" x2="${xs[j+1]-W/2-4}" y2="${y+60}" stroke="currentColor" stroke-width="2.5" marker-end="url(#ar)"/>`;});
+ g+=`<text x="345" y="${y+120}" font-size="13" opacity=".75">${r[3]}</text>`;
+ const ty=170+60+i*12;
+ g+=`<path d="M${xs[2]+W/2} ${y+52} C ${xs[2]+W/2+70} ${y+52}, 740 ${ty-6}, 812 ${ty-6}" fill="none" stroke="currentColor" stroke-width="2.5" marker-end="url(#ar)"/>`;
+ g+=`<path d="M${xs[2]+W/2} ${y+68} C ${xs[2]+W/2+80} ${y+68}, 750 ${ty+50}, 812 ${ty+52}" fill="none" stroke="#2f9a8e" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#aru)"/>`;
+});
+document.getElementById("rows").innerHTML=g;
+}
+</script>
+</body></html>

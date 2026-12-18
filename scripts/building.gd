@@ -16,6 +16,9 @@ var guards_hired := 0
 var inp := 0
 var out := 0
 var res_in := 0
+## Boutique : étals [{"w": arme (id de D.WEAPONS ou « bouclier », "" : libre), "n": pièces, "lock": arme réservée}]
+var etals: Array = []
+var _shelf_seen := ""
 ## taverne : chopes qui restent dans le tonneau en perce (la cave `inp` compte des tonneaux pleins)
 var tap := 0
 var res_out := 0
@@ -354,9 +357,14 @@ func stock_lines() -> Array:
 	if STOCK_NAMES.inp.has(id):
 		out_l.append([STOCK_NAMES.inp[id], inp, cap("inp"), "en cave, %d chopes de %d" % [beer_left(), D.KEG] if id == "taverne" else "à transformer"])
 	if STOCK_NAMES.out.has(id):
-		out_l.append([STOCK_NAMES.out[id], out, cap("out"), "à vendre" if D.SHOPS.has(id) else "prêt à livrer"])
+		out_l.append([STOCK_NAMES.out[id], out, cap("out"), "à livrer à la Boutique" if D.SHOPS.has(id) else "prêt à livrer"])
 	if id == "ferme":
 		out_l.append(["Nourriture", G.food, 0, "réserve de la ville"])
+	if id == "boutique":
+		for i in n_etals():
+			var e: Dictionary = etals[i]
+			var w: String = e.w if e.w != "" else e.lock
+			out_l.append(["Étal %d" % (i + 1), e.n, D.ETAL_CAP, (etal_label(w) + (" (réservé)" if e.lock != "" else "")) if w != "" else "libre"])
 	return out_l
 
 func draw_stock() -> void:
@@ -387,7 +395,13 @@ func draw_stock() -> void:
 			if store[k] > 0:
 				rows.append(["%s %d" % [D.KIND[k][1].capitalize(), store[k]], "", k])
 	if STOCK_NAMES.inp.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.inp[id], inp, cap("inp")], "", STOCK_RES[STOCK_NAMES.inp[id]]])
-	if STOCK_NAMES.out.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.out[id], out, cap("out")], "ok" if D.SHOPS.has(id) else "", STOCK_RES.get(STOCK_NAMES.out[id], "")])
+	if STOCK_NAMES.out.has(id): rows.append(["%s %d/%d" % [STOCK_NAMES.out[id], out, cap("out")], "", STOCK_RES.get(STOCK_NAMES.out[id], "")])
+	if id == "boutique":
+		if enseigne_name() != "": rows.append([enseigne_name(), "ok"])
+		for i in n_etals():
+			var e: Dictionary = etals[i]
+			if e.w != "": rows.append(["%s %d/%d" % [etal_label(e.w), e.n, D.ETAL_CAP], "ok" if e.n > 0 else "away"])
+		_draw_shelves()
 	stk.set_rows(rows)
 	stk.show = rows.size() > 0
 	if _pile == out:
@@ -550,6 +564,212 @@ func depot_total() -> int:
 	for k in store:
 		n += store[k]
 	return n
+
+## ----------------------------------------------------------------- boutique : étals
+
+## Nombre d'étals selon le niveau (4, +1 par niveau, 8 au plus) ; le tableau suit.
+func n_etals() -> int:
+	var n := mini(D.ETAL_MAX, D.ETAL_N + lv - 1)
+	while etals.size() < n:
+		etals.append({"w": "", "n": 0, "lock": ""})
+	return n
+
+## Atelier d'une arme (ou des boucliers).
+static func etal_shop(w: String) -> String:
+	return "forgeron" if w == "bouclier" else D.WEAPONS[w].shop
+
+## Sorte livrée (D.SHOP_KIND) qui garnit l'étal de l'arme w.
+static func etal_kind(w: String) -> String:
+	return D.SHOP_KIND[etal_shop(w)]
+
+## Armes que la ville sait fabriquer pour cette sorte (boucliers compris pour la forge, avec l'Arsenal varié).
+static func kind_weapons(k: String) -> Array:
+	var shop: String = D.SHOP_KIND.find_key(k)
+	var ws: Array = G.weapons_known(shop)
+	if shop == "forgeron" and G.has_research("arsenal"):
+		ws.append("bouclier")
+	return ws
+
+## Étal libre : ni arme posée ni réservation.
+func _etal_free(e: Dictionary) -> bool:
+	return e.w == "" and e.lock == ""
+
+## Place pour la sorte k sur les étals (ceux de ses armes, plus les étals libres ou réservés à l'une d'elles).
+func shelf_room(k: String) -> int:
+	var r := 0
+	var ws := kind_weapons(k)
+	for i in n_etals():
+		var e: Dictionary = etals[i]
+		var w: String = e.w if e.w != "" else e.lock
+		if (w != "" and ws.has(w) and etal_kind(w) == k) or _etal_free(e):
+			r += D.ETAL_CAP - e.n
+	return r
+
+## Range n pièces de la sorte k : d'abord sur les étals de ses armes, puis sur un étal réservé ou libre,
+## auquel on donne l'arme la moins présente en rayon (à égalité, la plus demandée par les héros en ville).
+## Rend le nombre de pièces rangées.
+func shelve(k: String, n: int) -> int:
+	var ws := kind_weapons(k)
+	if ws.is_empty():
+		return 0
+	var put := 0
+	var tries := 0
+	while put < n and tries < 40:
+		tries += 1
+		var best := -1
+		for i in n_etals():
+			var e: Dictionary = etals[i]
+			if e.w != "" and ws.has(e.w) and e.n < D.ETAL_CAP and (best < 0 or e.n < etals[best].n):
+				best = i
+		if best < 0:
+			# nouvel étal : réservé d'abord, libre ensuite
+			for i in n_etals():
+				var e: Dictionary = etals[i]
+				if e.w == "" and e.lock != "" and ws.has(e.lock):
+					e.w = e.lock
+					best = i
+					break
+			if best < 0:
+				var w := _pick_weapon(ws)
+				for i in n_etals():
+					if _etal_free(etals[i]):
+						etals[i].w = w
+						best = i
+						break
+		if best < 0:
+			break
+		etals[best].n += 1
+		put += 1
+		G.item_crafted(D.SHOPS[etal_shop(etals[best].w)], pos)
+	draw_stock()
+	return put
+
+func _pick_weapon(ws: Array) -> String:
+	var bw := ""
+	var bs := 1e9
+	for w in ws:
+		var on := 0
+		for e in etals:
+			if e.w == w:
+				on += 1
+		var want := 0
+		for a in G.advs:
+			if a.aff == w or (w == "bouclier" and a.cls == "guerrier"):
+				want += 1
+		var sc := on * 100.0 - want
+		if sc < bs:
+			bs = sc
+			bw = w
+	return bw
+
+## Pièces en rayon pour l'arme w (« bouclier » : boucliers).
+func units(w: String) -> int:
+	var n := 0
+	for e in etals:
+		if e.w == w:
+			n += e.n
+	return n
+
+## Prend n pièces de l'arme w ; un étal vidé redevient libre (ou attend son arme réservée).
+func take(w: String, n: int) -> void:
+	for e in etals:
+		if n <= 0:
+			break
+		if e.w == w:
+			var k := mini(n, e.n)
+			e.n -= k
+			n -= k
+			if e.n == 0:
+				e.w = ""
+	draw_stock()
+
+## Total des pièces en rayon.
+func shelf_total() -> int:
+	var n := 0
+	for e in etals:
+		n += e.n
+	return n
+
+## Enseigne : classe dont au moins ENSEIGNE_N étals portent les armes, « bazar » si plusieurs classes, sinon "".
+func enseigne() -> String:
+	var per := {}
+	for i in n_etals():
+		var e: Dictionary = etals[i]
+		var w: String = e.w if e.w != "" else e.lock
+		if w == "":
+			continue
+		var c: String = D.SHOPS[etal_shop(w)]
+		per[c] = per.get(c, 0) + 1
+	for c in per:
+		if per[c] >= D.ENSEIGNE_N:
+			return c
+	return "bazar" if per.size() >= 2 else ""
+
+func enseigne_name() -> String:
+	var e := enseigne()
+	return "Bazar" if e == "bazar" else D.ENSEIGNE.get(e, "")
+
+## Réservation d'un étal : libre → chaque arme connue → libre (clic dans la fiche).
+func cycle_lock(i: int) -> void:
+	var ws := []
+	for k in D.SHOP_KIND.values():
+		for w in kind_weapons(k):
+			if not ws.has(w):
+				ws.append(w)
+	var e: Dictionary = etals[i]
+	var at := ws.find(e.lock)
+	e.lock = ws[at + 1] if at + 1 < ws.size() else ""
+	if e.n == 0:
+		e.w = ""
+	draw_stock()
+
+static func etal_label(w: String) -> String:
+	if w == "bouclier":
+		return "Boucliers"
+	return D.WEAPONS[w].aff.trim_prefix("les ").capitalize()
+
+## Garnit les présentoirs du modèle (les quatre premiers étals) : un à trois exemplaires selon le stock,
+## feutre et bannière à la couleur de la filière (gris : étal libre).
+func _draw_shelves() -> void:
+	if g == null or not g.has_meta("etals"):
+		return
+	var sig := str(etals)
+	if sig == _shelf_seen:
+		return
+	_shelf_seen = sig
+	var boards: Array = g.get_meta("etals")
+	for i in boards.size():
+		var e: Dictionary = etals[i] if i < etals.size() else {"w": "", "n": 0, "lock": ""}
+		var w: String = e.w if e.w != "" else e.lock
+		var col: int = Follet.TINT[{"clerc": "pretre"}.get(D.SHOPS[etal_shop(w)], D.SHOPS[etal_shop(w)])] if w != "" else 0x9a948a
+		BoutLook.fill(boards[i], e.w, ceili(e.n / 2.0), col)
+
+## ----------------------------------------------------------------- livraisons
+
+## Place pour une livraison de la sorte k, livraisons en route comprises.
+func room_in(k: String) -> int:
+	if id == "boutique":
+		return shelf_room(k) - res_in
+	if D.STAFF_ONLY.has(id):
+		return depot_room()
+	return cap("inp") - inp - res_in
+
+## Stock d'entrée (pour juger d'une destination « à sec »).
+func in_total() -> int:
+	return shelf_total() if id == "boutique" else inp
+
+## Reçoit n pièces de la sorte k (porteur ou ru).
+func receive(k: String, n: int) -> void:
+	if id == "boutique":
+		shelve(k, n)
+		G.delivered[k] = G.delivered.get(k, 0) + n
+		return
+	if D.STAFF_ONLY.has(id):
+		store[k] = store.get(k, 0) + n
+	else:
+		inp = mini(cap("inp"), inp + n)
+		G.delivered[k] = G.delivered.get(k, 0) + n
+	draw_stock()
 
 ## Place encore libre, livraisons en route comprises.
 func depot_room() -> int:
@@ -795,8 +1015,6 @@ func _transform(dt: float) -> void:
 	out += tr[1]
 	draw_stock()
 	Lbl.float_text(pos + Vector3(0, 3.2, 1), tr[3], "g")
-	if D.SHOPS.has(id):
-		G.item_crafted(D.SHOPS[id], pos)
 
 ## ferme : nourriture produite par cycle et prix du prochain niveau (0 : niveau maximal)
 func farm_food() -> int:

@@ -241,6 +241,9 @@ func focus(on: bool) -> void:
 	tag.show = on
 	ring.visible = on
 
+## arme dessinée pour chaque sorte livrée à la Boutique
+const ITEM_OF := {"arme": "epee", "arcs": "arc", "bagu": "baton", "noue": "noueux"}
+
 func show_load() -> void:
 	Gfx.clear_children(pack)
 	for i in carry:
@@ -264,6 +267,13 @@ func show_load() -> void:
 		elif kind == "beer":
 			Gfx.part(pack, Gfx.cyl(0.14, 0.14, 0.32, 10), 0x8a5a2a, 0, 0.16 + i * 0.34, 0)
 			Gfx.part(pack, Gfx.cyl(0.155, 0.155, 0.05, 10), 0x4a4650, 0, 0.16 + i * 0.34, 0)
+		elif ITEM_OF.has(kind):
+			# armes pour la Boutique : couchées en travers, en fagot
+			var w := Chars.build_weapon(ITEM_OF[kind], 0)
+			w.scale = Vector3.ONE * 0.5
+			w.rotation = Vector3(0, 0, PI / 2)
+			w.position = Vector3(0.35, i * 0.1, 0)
+			pack.add_child(w)
 		else:
 			Gfx.part(pack, Gfx.box(0.36, 0.11, 0.16), 0xd8dce6, 0, i * 0.12, 0, {"em": 0x8aa0ff, "emi": 0.2})
 
@@ -307,15 +317,15 @@ func find_job(only = null, patient := false, dest = null):
 			for tb in G.buildings:
 				if tb.id != ch[1] or not tb.can_receive() or not Chaland.serves(f, tb):
 					continue
-				var r: int = tb.cap("inp") - tb.inp - tb.res_in
+				var r: int = tb.room_in(ch[2])
 				if r <= 0:
 					continue
 				room = true
 				var n := mini(3, mini(a, r))
 				# transporteur : on attend un chargement complet (3), sauf stock plein ou destination à sec
-				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.inp + tb.res_in > 0:
+				if (only == null or patient) and n < 3 and f.out < f.cap("out") and tb.in_total() + tb.res_in > 0:
 					continue
-				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.inp < (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4) else 0)
+				var sc := n * 10 - U.fdist(g.position, f.pos) * 0.3 - U.fdist(f.pos, tb.pos) * 0.2 + (25 if tb.in_total() < (D.TRANSFORM.get(tb.id, [1])[0] if D.RAW.has(ch[2]) else 4) else 0)
 				if sc > bs:
 					bs = sc
 					bj = {"from": f, "to": tb, "n": n, "kind": ch[2]}
@@ -342,11 +352,11 @@ func find_job(only = null, patient := false, dest = null):
 			for tb in ([dest] if dest != null else G.buildings):
 				if tb.id != ch[1] or not tb.can_receive() or not (Chaland.FREE.has(tb.id) or Chaland.in_depot(dp, tb.pos)):
 					continue
-				var r: int = tb.cap("inp") - tb.inp - tb.res_in
+				var r: int = tb.room_in(ch[2])
 				var n := mini(3, mini(a, r))
 				if n <= 0:
 					continue
-				var sc := n * 10 - U.fdist(g.position, dp.pos) * 0.3 - U.fdist(dp.pos, tb.pos) * 0.2 + (25 if tb.inp < D.DEPOT_FETCH else 0)
+				var sc := n * 10 - U.fdist(g.position, dp.pos) * 0.3 - U.fdist(dp.pos, tb.pos) * 0.2 + (25 if tb.in_total() < D.DEPOT_FETCH else 0)
 				if sc > bs:
 					bs = sc
 					bj = {"from": dp, "to": tb, "n": n, "kind": ch[2]}
@@ -801,12 +811,8 @@ func update(dt: float) -> void:
 			moving = not Nav.move_to(g, pjob.to.staff_door(), spd() * (0.85 if kind == "ore" else 1.0), dt, false, true)
 			if not moving:
 				var j = pjob
-				if D.STAFF_ONLY.has(j.to.id):
-					j.to.store[kind] = j.to.store.get(kind, 0) + carry
-				else:
-					j.to.inp = mini(j.to.cap("inp"), j.to.inp + carry)
-					G.delivered[kind] = G.delivered.get(kind, 0) + carry
 				j.to.res_in = maxi(0, j.to.res_in - j.n)
+				j.to.receive(kind, carry)
 				j.to.draw_stock()
 				Lbl.float_text(j.to.pos + Vector3(0, 3.4, 1.4), "+%d %s" % [carry, D.KIND[kind][1 if carry > 1 else 0]], "g" if kind == "ing" else "w")
 				carry = 0

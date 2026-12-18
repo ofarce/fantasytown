@@ -560,6 +560,8 @@ func research_lock(id: String) -> String:
 		return "Attirez un premier héros en ville"
 	if D.HERO_CHAINS.has(id) and town_lv < D.TOWN_CLASS:
 		return "Il faut au moins un %s (%d héros en ville)" % [town_name(D.TOWN_CLASS), D.TOWN[D.TOWN_CLASS][1]]
+	if (id == "guerrier" or id == "ranger") and not research.has("boutique"):
+		return "Recherche requise : Boutique (pour vendre leurs armes)"
 	return ""
 
 func research_afford(id: String) -> bool:

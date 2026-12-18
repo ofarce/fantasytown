@@ -21,7 +21,7 @@ const INFO_W := 330
 const HOVER_W := 340
 ## catégories de la barre de construction (« garde » : recrutement, pas un bâtiment)
 const CATS := [
-	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
+	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "boutique", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
 	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "carriere"]},
 	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
@@ -35,7 +35,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Échoppe", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "garde": "Recruter", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Enchanteur", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -96,6 +96,8 @@ var tree_tales: Label
 var tree_gold: Label
 var tree_branch := "heros"
 var info_sell: GridContainer
+## Boutique : un bouton par étal (clic : réserver l'étal à une arme)
+var info_etals: GridContainer
 var info_up: Button
 var ov: Control
 var ov_cls: VBoxContainer
@@ -932,6 +934,25 @@ func _build_info() -> void:
 				render_hud())
 		info_sell.add_child(sbtn)
 	v.add_child(info_sell)
+	info_etals = GridContainer.new()
+	info_etals.columns = 2
+	info_etals.add_theme_constant_override("h_separation", 6)
+	info_etals.add_theme_constant_override("v_separation", 6)
+	info_etals.visible = false
+	for i in D.ETAL_MAX:
+		var eb := Button.new()
+		eb.add_theme_font_size_override("font_size", Registre.fs(13))
+		eb.custom_minimum_size = Vector2(130, 34)
+		eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eb.focus_mode = Control.FOCUS_NONE
+		eb.tooltip_text = "Clic : réserver cet étal à une arme (libre, puis chaque arme connue, puis libre)"
+		style_button(eb)
+		eb.pressed.connect(func():
+			if G.focus is Building and G.focus.id == "boutique" and i < G.focus.n_etals():
+				G.focus.cycle_lock(i)
+				render_hud())
+		info_etals.add_child(eb)
+	v.add_child(info_etals)
 	# ferme : agrandir d'un niveau
 	info_up = Button.new()
 	info_up.add_theme_font_size_override("font_size", Registre.fs(14))
@@ -2357,6 +2378,7 @@ func render_info() -> void:
 		return
 	info_small.get_parent().visible = true
 	info_sell.visible = false
+	info_etals.visible = false
 	info_up.visible = false
 	info_title.text = a.name
 	# un nom trop long est réduit plutôt que coupé
@@ -2453,8 +2475,8 @@ func _building_alert(b: Building) -> String:
 		return "cave vide"
 	if b.inp == 0 and Chaland.supplier(b.id) != "" and G.bld_known(Chaland.supplier(b.id)) and Chaland.suppliers_of(b).is_empty():
 		return "aucun fournisseur à portée"
-	if D.SHOPS.has(b.id) and b.out == 0:
-		return "rayon vide"
+	if b.id == "boutique" and b.shelf_total() == 0:
+		return "étals vides : aucun atelier ne la livre"
 	return ""
 
 func _render_building(b: Building) -> void:
@@ -2492,6 +2514,18 @@ func _render_building(b: Building) -> void:
 			var lot: Array = D.SELL_LOTS[i]
 			var have: int = G.beer if lot[0] == "beer" else G.food
 			(info_sell.get_child(i) as Button).disabled = not b.connected or have < lot[1]
+	if b.id == "boutique":
+		var en: String = b.enseigne_name()
+		more.append(["Enseigne", en if en != "" else "aucune : %d étals d'une même classe" % D.ENSEIGNE_N])
+		info_etals.visible = true
+		var ne: int = b.n_etals()
+		for i in D.ETAL_MAX:
+			var eb := info_etals.get_child(i) as Button
+			eb.visible = i < ne
+			if i < ne:
+				var e: Dictionary = b.etals[i]
+				var w: String = e.w if e.w != "" else e.lock
+				eb.text = ("%s %d/%d" % [Building.etal_label(w), e.n, D.ETAL_CAP] if w != "" else "Étal libre") + (" · réservé" if e.lock != "" else "")
 	if b.id == "ferme":
 		more.append(["Niveau", "%d / %d · %d nourriture par cycle" % [b.lv, D.FARM_MAX_LV, b.farm_food()]])
 	elif D.PUBLIC.has(b.id) or b.id == "balayeur" or b.id == "maison":
