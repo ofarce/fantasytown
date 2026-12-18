@@ -1514,8 +1514,11 @@ func step_town() -> void:
 		else:
 			print("[ville] ", town_name())
 
+## Chargement d'une sauvegarde : les habitants sont rendus tels quels, aucune embauche pendant la pose.
+var hold_jobs := false
+
 func assign_jobs() -> void:
-	if _linking:
+	if _linking or hold_jobs:
 		return
 	for b in buildings.duplicate():
 		if b.id == "taverne" and b.build_k >= 1.0 and research.has("balai_taverne"):

@@ -1362,7 +1362,11 @@ func _save_check(real: float) -> void:
 	if _save_t < 0.3:
 		return
 	var now := _save_expect()
-	var ok: bool = now == Save.expect
+	# l'or, la bourse des héros et le jour bougent dès les premières images (paie, repas, achats) : hors comparaison
+	var ok := true
+	for k in now:
+		if not ["or", "jour", "bourses"].has(k) and now[k] != Save.expect[k]:
+			ok = false
 	print("[savetest] avant : ", Save.expect)
 	print("[savetest] après : ", now)
 	print("[savetest] sauvegarde puis chargement : %s ; employés %d, or %d" % ["ok" if ok else "ERREUR", G.vills.size(), G.gold])

@@ -18,7 +18,7 @@ static var reloaded := false
 ## Variables de G qui ne se sauvent pas (recalculées, ou liées à la scène en cours).
 const G_SKIP := ["ROADS", "NET", "SROADS", "SNET", "BRIDGES", "RAMPS", "CANALS", "PROF", "prof_on", "tick", "anim_dt", "move_dt",
 	"statues", "far_view", "lod_left", "cam_moved", "guard_gap", "build_mode", "ghost_rot", "ghost_ok", "ghost_pos", "painting",
-	"auto_entry", "_linking", "road_last", "adv_set", "beer", "overview", "started", "_fr_frame", "_lap_t", "_gt_f", "food_warn",
+	"auto_entry", "_linking", "hold_jobs", "road_last", "adv_set", "beer", "overview", "started", "_fr_frame", "_lap_t", "_gt_f", "food_warn",
 	"force_mount", "force_race", "force_renown", "over", "wall_warn", "anims", "timers", "scenes", "brawls", "parties", "enemies",
 	"advs", "vills", "buildings", "selected", "speed"]
 const CITY_SKIP := ["dirt", "filth", "decors", "_tick", "_sample_t"]
@@ -117,6 +117,7 @@ static func apply() -> void:
 	if d.is_empty():
 		return
 	G.started = true
+	G.hold_jobs = true
 	G.hud.start_screen.visible = false
 	Fx.set_music(not G.muted)
 	# les coûts de pose passent par la caisse : on la rétablit à la fin
@@ -188,6 +189,7 @@ static func apply() -> void:
 	G.main.yaw = d.cam[1]
 	G.main.zoom = d.cam[2]
 	_restore_vills(d.vills)
+	G.hold_jobs = false
 	var heroes := _restore_heroes(d.advs)
 	for ids in d.parties:
 		var ms := []
@@ -205,9 +207,7 @@ static func apply() -> void:
 		Meteo.force(mt.id)
 	G.main.sim_t = d.time
 	G.hud.set_speed(maxi(1, int(d.g.get("speed", 1))))
-	print("[save] avant assign_jobs : ", G.vills.size(), " habitants, ", G.buildings.filter(func(b): return b.needs and G.vills.has(b.worker)).size(), " postes pourvus sur ", G.buildings.filter(func(b): return b.needs).size())
 	G.assign_jobs()
-	print("[save] après : ", G.vills.size())
 	G.hud.render_build()
 	G.hud.render_cave()
 	G.hud.render_hud()
