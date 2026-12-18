@@ -998,8 +998,18 @@ func _build_info() -> void:
 	info_up.focus_mode = Control.FOCUS_NONE
 	info_up.visible = false
 	style_button(info_up, GOLD, GOLD.lightened(0.2), 9, 2)
+	# agit dès l'appui : la fiche est recalculée en continu, un relâchement tardif manquerait le bouton
+	info_up.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	info_up.pressed.connect(func():
-		if G.focus is Building and G.upgrade(G.focus):
+		if not (G.focus is Building):
+			return
+		var fb: Building = G.focus
+		var cost: int = fb.up_cost()
+		if cost > 0 and fb.lv >= G.lv_cap(fb):
+			G.message("Il faut la recherche Étages (touche T).", 2.5)
+		elif cost > 0 and G.gold < cost:
+			G.message("Il manque %d or pour agrandir." % (cost - G.gold), 2.5)
+		elif G.upgrade(fb):
 			render_hud())
 	v.add_child(info_up)
 
@@ -2654,7 +2664,7 @@ func _render_building(b: Building) -> void:
 		var uc: int = b.up_cost()
 		info_up.visible = b.build_k >= 1.0
 		var capped: bool = uc > 0 and b.lv >= G.lv_cap(b)
-		info_up.disabled = uc == 0 or capped or G.gold < uc
+		info_up.disabled = uc == 0
 		var gain := "+%d nourriture" % D.FARM_LV_FOOD if b.id == "ferme" else ("+1 balai enchanté" if b.id == "balayeur" else ("+%d lits" % D.HOUSE_CAP if b.id == "maison" else ("+50 % de récolte" if b.id == "champ" else "+50 % de capacité")))
 		info_up.text = "Niveau maximal" if uc == 0 else ("Agrandir : recherche" if capped else "Agrandir · %d or" % uc)
 		info_up.tooltip_text = "" if uc == 0 else ("Niveau %d : il faut la recherche Étages, rang %d (touche T)." % [b.lv + 1, b.lv] if capped else "Niveau %d : %s" % [b.lv + 1, gain])

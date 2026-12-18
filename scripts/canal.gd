@@ -176,7 +176,9 @@ static func _draw(cc: Dictionary) -> void:
 	var t := 1.0 - W
 	Gfx.part(root, Gfx.box(2, 0.1, 2), BEDC, 0, BED - 0.05, 0, {"cast": false})
 	var wm := water_mat()
-	Gfx.part(root, Gfx.box(W * 2, 0.04, W * 2), 0, 0, WY, 0, {"mat": wm, "cast": false})
+	var wc := Gfx.part(root, Gfx.box(W * 2, 0.04, W * 2), 0, 0, WY, 0, {"mat": wm, "cast": false})
+	# courant animé : sens de l'eau passé au shader (immobile sous un tourniquet, qui fait des ronds)
+	wc.set_instance_shader_parameter("flow", Vector2.ZERO if cc.turn else Vector2(cc.flow))
 	var conn := []
 	for d in DIRS:
 		if _open(cc, d):
@@ -184,7 +186,8 @@ static func _draw(cc: Dictionary) -> void:
 	for d in conn:
 		var a := Vector3(d.x, 0, d.y)
 		var mid := a * (W + 1.0) * 0.5
-		Gfx.part(root, Gfx.box(absf(d.x) * t + absf(d.y) * W * 2, 0.04, absf(d.y) * t + absf(d.x) * W * 2), 0, mid.x, WY, mid.z, {"mat": wm, "cast": false})
+		var arm := Gfx.part(root, Gfx.box(absf(d.x) * t + absf(d.y) * W * 2, 0.04, absf(d.y) * t + absf(d.x) * W * 2), 0, mid.x, WY, mid.z, {"mat": wm, "cast": false})
+		arm.set_instance_shader_parameter("flow", Vector2(-d if _inflow(cc, d) else d))
 	seed(hash(G.rkey(c)))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -252,9 +255,70 @@ static func _tourniquet(root: Node3D, cc: Dictionary) -> void:
 	var lan := Gfx.part(root, Gfx.sph(0.13, 10), 0, 0.42, top - 0.4, 0, {"mat": Gfx.glow(Color(2.6, 1.8, 0.8)), "cast": false})
 	lan.scale.y = 1.3
 
+## Vrai si l'eau arrive par le côté d (canal voisin qui se jette ici, ou producteur qui y verse).
+static func _inflow(cc: Dictionary, d: Vector2i) -> bool:
+	var n: Vector3 = cc.c + _v(d)
+	var nc = cell_at(G.rkey(n))
+	if nc != null:
+		return nc.flow == -d
+	return d == -cc.flow or _producer_at(n) != null
+
+## Eau des rus : traînées claires et vaguelettes qui filent dans le sens du courant (`flow`, par instance),
+## ronds dans l'eau là où le courant est nul (tourniquet). Vitesse `spd` (unités par seconde) réglée par `update`.
+const WATER_SHADER := """
+shader_type spatial;
+render_mode blend_mix, cull_back, diffuse_toon, specular_disabled, depth_draw_opaque;
+uniform vec4 base : source_color;
+uniform vec3 glow : source_color;
+uniform float spd = 1.6;
+instance uniform vec2 flow = vec2(0.0);
+varying vec3 wp;
+float h1(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = wp.xz;
+	float on = length(flow);
+	float foam = 0.0;
+	float wave = 0.0;
+	if (on > 0.0) {
+		vec2 f = flow / on;
+		vec2 l = vec2(-f.y, f.x);
+		float s = dot(p, f);
+		float t = dot(p, l) * 5.0;
+		float lane = floor(t);
+		float r = h1(lane + 0.37);
+		float ph = fract(s * 0.8 - TIME * spd * 0.8 * (0.85 + r * 0.3) + r);
+		float dash = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.16, 0.28, ph));
+		float mid = 1.0 - abs(fract(t) - 0.5) * 2.0;
+		foam = dash * smoothstep(0.35, 0.85, mid) * step(0.35, r);
+		wave = sin(s * 6.0 - TIME * spd * 6.0 + sin(t * 1.3) * 1.5) * 0.5 + 0.5;
+	} else {
+		float d = length(p - NODE_POSITION_WORLD.xz);
+		wave = sin(d * 14.0 - TIME * 4.0) * 0.5 + 0.5;
+		foam = smoothstep(0.8, 1.0, wave) * (1.0 - smoothstep(0.2, 0.55, d)) * 0.6;
+	}
+	vec3 c = base.rgb * (0.9 + wave * 0.18);
+	ALBEDO = mix(c, vec3(0.92, 1.0, 0.96), foam * 0.55);
+	ALPHA = base.a + foam * 0.3;
+	EMISSION = glow * (0.45 + foam * 0.5);
+}
+"""
+static var _water: ShaderMaterial = null
+static var _spd := -1.0
+
 static func water_mat() -> Material:
-	var c := Color("#2f9a8e")
-	return Gfx.mat(c, {"em": 0x1c5c55, "emi": 0.45, "op": 0.55})
+	if _water == null:
+		var sh := Shader.new()
+		sh.code = WATER_SHADER
+		_water = ShaderMaterial.new()
+		_water.shader = sh
+		var c := Style.tint(Color("#2f9a8e"))
+		c.a = 0.55
+		_water.set_shader_parameter("base", c)
+		_water.set_shader_parameter("glow", Color("#1c5c55"))
+	return _water
 
 ## ----------------------------------------------------------------- matières
 ## Sorte produite par un bâtiment de chaîne (fournisseur), "" sinon.
@@ -295,6 +359,11 @@ static func update(dt: float) -> void:
 	if G.CANALS.is_empty():
 		return
 	var step := D.CANAL_SPD * G.canal_fast() * dt
+	# le courant dessiné suit celui des chargements (une case = 2 unités)
+	var v := D.CANAL_SPD * G.canal_fast() * 2.0
+	if v != _spd and _water != null:
+		_spd = v
+		_water.set_shader_parameter("spd", v)
 	for k in G.CANALS:
 		var cc: Dictionary = G.CANALS[k]
 		if cc.turn and is_instance_valid(cc.spin):
