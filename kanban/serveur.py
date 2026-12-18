@@ -6,6 +6,8 @@ fichier versionné dans git : commit + push sur un PC, pull sur l'autre.
 
     python3 kanban/serveur.py            # http://localhost:8765
     python3 kanban/serveur.py --port=9000 --sans-navigateur
+    python3 kanban/serveur.py --installer       # démarrage automatique à l'ouverture de session (une fois par PC)
+    python3 kanban/serveur.py --desinstaller
 """
 import json
 import os
@@ -73,6 +75,9 @@ class Gestion(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             with open(PAGE, "rb") as f:
                 self._envoi(200, f.read(), "text/html; charset=utf-8")
+        elif self.path == "/aller.js":
+            port = self.server.server_address[1]
+            self._envoi(200, f'location.replace("http://localhost:{port}/");', "text/javascript; charset=utf-8")
         elif self.path == "/api/kanban":
             with VERROU:
                 self._json(200, lire())
@@ -106,6 +111,37 @@ class Gestion(BaseHTTPRequestHandler):
             self._envoi(404, "introuvable", "text/plain; charset=utf-8")
 
 
+SERVICE = "kanban-grotte.service"
+
+
+def unite():
+    return os.path.join(os.path.expanduser("~/.config/systemd/user"), SERVICE)
+
+
+def installer(port):
+    # Service systemd de l'utilisateur : le serveur tourne dès l'ouverture de session.
+    os.makedirs(os.path.dirname(unite()), exist_ok=True)
+    with open(unite(), "w", encoding="utf-8") as f:
+        f.write(
+            "[Unit]\nDescription=Kanban de La Grotte Rentable (http://localhost:%d)\n\n"
+            "[Service]\nExecStart=\"%s\" \"%s\" --port=%d --sans-navigateur\nRestart=on-failure\n\n"
+            "[Install]\nWantedBy=default.target\n"
+            % (port, sys.executable, os.path.abspath(__file__), port)
+        )
+    subprocess.run(["systemctl", "--user", "reset-failed", SERVICE], capture_output=True)
+    for args in (["daemon-reload"], ["enable", "--now", SERVICE], ["restart", SERVICE]):
+        subprocess.run(["systemctl", "--user", *args], check=True)
+    print(f"Kanban installé : http://localhost:{port}/ démarre tout seul à chaque session.")
+
+
+def desinstaller():
+    subprocess.run(["systemctl", "--user", "disable", "--now", SERVICE])
+    if os.path.exists(unite()):
+        os.remove(unite())
+    subprocess.run(["systemctl", "--user", "daemon-reload"])
+    print("Démarrage automatique du kanban retiré.")
+
+
 def main():
     port = 8765
     ouvrir = True
@@ -114,6 +150,12 @@ def main():
             port = int(a.split("=", 1)[1])
         elif a == "--sans-navigateur":
             ouvrir = False
+    if "--installer" in sys.argv:
+        installer(port)
+        return
+    if "--desinstaller" in sys.argv:
+        desinstaller()
+        return
     if not os.path.exists(DONNEES):
         ecrire(VIDE)
     srv = ThreadingHTTPServer(("127.0.0.1", port), Gestion)

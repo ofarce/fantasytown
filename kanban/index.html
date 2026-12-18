@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <title>Kanban — La Grotte Rentable</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Ouvert par double-clic (file://) : si le serveur tourne, son script /aller.js renvoie vers lui.
+  if (location.protocol === "file:") document.write('<script src="http://localhost:8765/aller.js"><\/script>');
+</script>
 <style>
   :root {
     --papier: #f4ead5; --papier2: #ebdfc3; --encre: #3b2a1a; --encre2: #7a634a;
@@ -113,7 +117,7 @@ async function charger() {
     etat("⚠ Serveur du kanban introuvable");
     $("#tableau").innerHTML = `<div style="background:var(--papier);padding:18px 22px;border-radius:6px;max-width:620px">
       <b>Les cartes ne peuvent pas être lues.</b><br>Cette page doit être ouverte par son serveur, pas comme un fichier.
-      Depuis le dossier du projet, lancez <code>./Kanban.sh</code> (ou <code>python3 kanban/serveur.py</code>),
+      Depuis le dossier du projet, lancez <code>./Kanban.sh</code> ; pour qu'il démarre tout seul à chaque session, une fois par PC : <code>./Kanban.sh --installer</code>,
       puis ouvrez <a href="http://localhost:8765/">http://localhost:8765/</a>.</div>`;
     return;
   }

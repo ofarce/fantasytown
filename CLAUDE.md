@@ -145,7 +145,7 @@ Caméra : clic du milieu maintenu = déplacer, clic droit maintenu = pivoter (`y
 
 ## Kanban
 
-`./Kanban.sh` (ou `python3 kanban/serveur.py`) : tableau des tâches dans le navigateur, http://localhost:8765. Données dans `kanban/kanban.json` (versionné, écrit trié et indenté pour des diffs lisibles) ; le bouton « Committer le kanban » ne committe que ce fichier. Dossier ignoré par Godot (`kanban/.gdignore`).
+`./Kanban.sh` (ou `python3 kanban/serveur.py`) : tableau des tâches dans le navigateur, http://localhost:8765. `./Kanban.sh --installer` (une fois par PC) en fait un service systemd de l'utilisateur (`kanban-grotte.service`) qui démarre à chaque session ; ouvert comme fichier, `index.html` renvoie au serveur s'il tourne (script `/aller.js`). Données dans `kanban/kanban.json` (versionné, écrit trié et indenté pour des diffs lisibles ; pour ajouter des cartes depuis Claude Code, modifier ce fichier : colonne `idees`, `ordre`, `cree`, `titre`, `texte`, `priorite`, `etiquettes`, `id` unique) ; le bouton « Committer le kanban » ne committe que ce fichier. Dossier ignoré par Godot (`kanban/.gdignore`).
 
 ## Exécutable
 

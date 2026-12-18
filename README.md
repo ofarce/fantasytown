@@ -19,8 +19,10 @@ Puis ouvrir http://localhost:8000 dans Chrome, Firefox ou Edge.
 
 ## Kanban du projet
 
+Une fois par PC, installer le démarrage automatique (service systemd de l'utilisateur, Python 3 requis) :
+
 ```
-./Kanban.sh
+./Kanban.sh --installer
 ```
 
-Ouvre le tableau dans le navigateur (http://localhost:8765, Python 3 requis). Les cartes sont enregistrées à chaque modification dans `kanban/kanban.json`, versionné : committez ce fichier (bouton « Committer le kanban » ou `git commit`), poussez, puis `git pull` sur l'autre PC.
+Le kanban est ensuite toujours disponible sur http://localhost:8765 (à mettre en favori) ; un double-clic sur `kanban/index.html` ou `./Kanban.sh` y mène aussi. Les cartes sont enregistrées à chaque modification dans `kanban/kanban.json`, versionné : committez ce fichier (bouton « Committer le kanban » ou `git commit`), poussez, puis `git pull` sur l'autre PC. Retirer le démarrage automatique : `./Kanban.sh --desinstaller`.
