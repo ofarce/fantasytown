@@ -246,7 +246,8 @@ func pick_at(sp: Vector2, list: Array, r: float = 34):
 func _input(e: InputEvent) -> void:
 	# TAB sert aussi à naviguer entre boutons : on l'intercepte avant l'interface.
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_TAB:
-		G.hud.toggle_overview()
+		if not G.hud.pause_open():
+			G.hud.toggle_overview()
 		get_viewport().set_input_as_handled()
 	# F11 : plein écran, partout (écran d'accueil compris)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11:
@@ -266,9 +267,15 @@ func _input(e: InputEvent) -> void:
 				_right_click(e.position)
 
 func _unhandled_input(e: InputEvent) -> void:
+	# menu d'Échap ouvert : seul Échap compte
+	if G.hud.pause_open() and not (e is InputEventKey and e.physical_keycode == KEY_ESCAPE):
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
+				if G.hud.pause_open():
+					G.hud.pause_back()
+					return
 				if G.hud.reward_open():
 					G.hud.close_reward()
 					return
@@ -285,7 +292,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					G.set_focus(null)
 					return
 				if G.started:
-					_toggle_pause()
+					G.hud.open_pause()
 			KEY_G:
 				Quality.cycle()
 				G.hud.render_quality()
@@ -297,7 +304,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_P:
 				_toggle_pause()
 			KEY_F7:
-				Save.save()
+				G.hud._on_save()
 			KEY_F8:
 				Save.load_game()
 			KEY_F1:
@@ -326,7 +333,7 @@ func _toggle_pause() -> void:
 	if G.speed:
 		_speed_before = G.speed
 		G.hud.set_speed(0)
-		G.message("Pause. Échap pour reprendre.", 2)
+		G.message("Pause. P pour reprendre.", 2)
 	else:
 		G.hud.set_speed(_speed_before if _speed_before > 0 else 1)
 		G.message("Reprise.", 1.5)
@@ -1647,6 +1654,16 @@ func _autotest(real: float) -> void:
 			if arg.begins_with("--meteo="):
 				Meteo.hold = true
 				Meteo.set_weather(arg.substr(8))
+			# --menu=pause|charger : menu d'Échap ouvert (charger : deux sauvegardes faites avant, dossier de test)
+			if arg.begins_with("--menu="):
+				var which: String = arg.substr(7)
+				if which == "charger":
+					G.hud._on_save()
+					G.later(1.0, G.hud._on_save)
+				G.later(1.4, func():
+					G.hud.open_pause()
+					if which == "charger":
+						G.hud.open_load())
 			if arg == "--alt":
 				var ek := InputEventKey.new()
 				ek.keycode = KEY_ALT

@@ -213,6 +213,12 @@ var book_order: Array = []
 var start_screen: Control
 var over_screen: Control
 var over_text: Label
+## menu d'Échap (Reprendre, Sauvegarder, Charger) et écran de chargement des dernières sauvegardes
+var pause_menu: Control
+var load_screen: Control
+var load_row: HBoxContainer
+var load_none: Label
+var load_btn: Button
 var last_sig := ""
 var icon_cache := {}
 
@@ -1454,6 +1460,7 @@ func _build_screens() -> void:
 	var again := _big_button("Rouvrir une taverne")
 	again.pressed.connect(func(): get_tree().reload_current_scene())
 	v.add_child(again)
+	_build_pause()
 
 ## Libellé et explication du bouton de qualité graphique (écran d'accueil ; touche G en jeu).
 func render_quality() -> void:
@@ -1470,6 +1477,177 @@ func _on_go() -> void:
 	# première taverne en main : pas de grille sur la carte, le jeu s'ouvre sur un paysage dégagé
 	G.grid.visible = false
 	G.message("Posez la taverne au bord de la route : les premiers héros sont en chemin. Vos trois récits attendent dans l'arbre de recherche (T).", 8)
+
+## ----------------------------------------------------------- menu d'Échap
+func _build_pause() -> void:
+	var a := _screen("Pause", 48)
+	pause_menu = a[0]
+	pause_menu.visible = false
+	var v: VBoxContainer = a[1]
+	v.get_parent().custom_minimum_size.x = 420
+	var sub := lbl("La grotte attend, les héros aussi.", 17, BROWN)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var resume := _big_button("Reprendre")
+	resume.pressed.connect(close_pause)
+	v.add_child(resume)
+	var save := _menu_button("Sauvegarder")
+	save.tooltip_text = "Garde la partie et une capture de l'écran (les %d dernières sauvegardes sont conservées). F7 en jeu." % Save.KEEP
+	save.pressed.connect(_on_save)
+	v.add_child(save)
+	load_btn = _menu_button("Charger")
+	load_btn.tooltip_text = "Reprendre l'une des dernières sauvegardes. F8 en jeu : la plus récente."
+	load_btn.pressed.connect(open_load)
+	v.add_child(load_btn)
+	var hint := lbl("Échap : reprendre", 14, Color(INK, 0.6))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	a = _screen("Charger une partie", 44)
+	load_screen = a[0]
+	load_screen.visible = false
+	v = a[1]
+	v.get_parent().custom_minimum_size.x = 1080
+	load_none = lbl("Aucune sauvegarde pour l'instant.", 18, BROWN)
+	load_none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(load_none)
+	load_row = HBoxContainer.new()
+	load_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	load_row.add_theme_constant_override("separation", 18)
+	v.add_child(load_row)
+	var back := _menu_button("Retour")
+	back.pressed.connect(func():
+		load_screen.visible = false
+		pause_menu.visible = true)
+	v.add_child(back)
+
+func _menu_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", Registre.fs(20))
+	style_button(b, Color("#fffaf0"), Color("#fff3d0"), 12, 2)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(240, 46)
+	return b
+
+func pause_open() -> bool:
+	return pause_menu != null and (pause_menu.visible or load_screen.visible)
+
+## Échap sans rien à annuler : le jeu s'arrête et le menu s'ouvre ; Échap ou « Reprendre » rend la vitesse d'avant.
+func open_pause() -> void:
+	if pause_open() or G.over:
+		return
+	if G.speed:
+		G.main._speed_before = G.speed
+	set_speed(0)
+	load_btn.disabled = not Save.exists()
+	pause_menu.visible = true
+	load_screen.visible = false
+
+func close_pause() -> void:
+	if not pause_open():
+		return
+	pause_menu.visible = false
+	load_screen.visible = false
+	set_speed(G.main._speed_before if G.main._speed_before > 0 else 1)
+
+## Échap dans le menu : l'écran de chargement revient au menu, le menu se referme.
+func pause_back() -> void:
+	if load_screen.visible:
+		load_screen.visible = false
+		pause_menu.visible = true
+	else:
+		close_pause()
+
+## Capture de la vue sans l'interface (une image), puis sauvegarde.
+var _saving := false
+func _on_save() -> void:
+	if _saving:
+		return
+	_saving = true
+	var shot: Image = null
+	if DisplayServer.get_name() != "headless":
+		visible = false
+		await RenderingServer.frame_post_draw
+		shot = get_viewport().get_texture().get_image()
+		visible = true
+	_saving = false
+	if Save.save(shot):
+		load_btn.disabled = false
+
+func open_load() -> void:
+	for c in load_row.get_children():
+		c.queue_free()
+	var l := Save.list().slice(0, Save.KEEP)
+	load_none.visible = l.is_empty()
+	for e in l:
+		load_row.add_child(_save_card(e))
+	pause_menu.visible = false
+	load_screen.visible = true
+
+## Une sauvegarde : capture, date, jour et ville, caisse ; un clic sur la carte la charge.
+func _save_card(e: Dictionary) -> Control:
+	var info: Dictionary = e.info
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(330, 0)
+	style_button(b, Color("#fffaf0"), Color("#fff3d0"), 10, 2)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 10
+	v.offset_right = -10
+	v.offset_top = 10
+	v.offset_bottom = -10
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var pic := TextureRect.new()
+	pic.custom_minimum_size = Vector2(310, 174)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var img := Image.new()
+	if e.shot != "" and img.load(e.shot) == OK:
+		pic.texture = ImageTexture.create_from_image(img)
+	else:
+		var none := ColorRect.new()
+		none.color = Color(PARCH2.darkened(0.1))
+		none.set_anchors_preset(Control.PRESET_FULL_RECT)
+		none.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.add_child(none)
+		var nl := lbl("sans capture", 15, Color(INK, 0.5))
+		nl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pic.add_child(nl)
+	v.add_child(pic)
+	var when: String = info.get("date", Time.get_datetime_string_from_unix_time(int(info.unix), true))
+	v.add_child(lbl(when, 18, INK, Registre.tit))
+	if info.has("day"):
+		var t := "Jour %d · %s" % [info.day, info.town]
+		v.add_child(lbl(t, 15, BROWN))
+		var g := HBoxContainer.new()
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.add_child(lbl("Caisse ", 15, BROWN))
+		g.add_child(lbl("%d or" % info.gold, 17, INK, Registre.num))
+		g.add_child(lbl("  ·  Héros ", 15, BROWN))
+		g.add_child(lbl("%d" % info.heroes, 17, INK, Registre.num))
+		v.add_child(g)
+		v.add_child(lbl("Carte classique" if int(info.seed) == 0 else "Carte n° %d" % info.seed, 13, Color(INK, 0.6)))
+	else:
+		v.add_child(lbl("Ancienne sauvegarde", 15, BROWN))
+	b.tooltip_text = "Charger cette partie (la partie en cours sera perdue si elle n'est pas sauvegardée)."
+	var path: String = e.path
+	b.pressed.connect(func():
+		pause_menu.visible = false
+		load_screen.visible = false
+		if not Save.load_game(path):
+			open_pause())
+	# la taille du bouton suit son contenu
+	v.resized.connect(func(): b.custom_minimum_size.y = v.get_combined_minimum_size().y + 20)
+	b.custom_minimum_size.y = 330
+	return b
 
 func show_over(text: String) -> void:
 	over_text.text = text
@@ -2583,7 +2761,7 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à 9 : volets du menu (clic sur un signet : l'épingler) · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nF7 : sauvegarder · F8 : charger · G : qualité graphique · M : son · F11 : plein écran"
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à 9 : volets du menu (clic sur un signet : l'épingler) · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P : pause · Échap : annuler en cours, sinon menu (reprendre, sauvegarder, charger)\nF7 : sauvegarder · F8 : charger la dernière · G : qualité graphique · M : son · F11 : plein écran"
 			return r
 		"route":
 			r.name = "Route"
@@ -2745,7 +2923,7 @@ func _on_bld(id: String) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
-	if k == null or not k.pressed or k.echo or not G.started or G.over:
+	if k == null or not k.pressed or k.echo or not G.started or G.over or pause_open():
 		return
 	if k.physical_keycode == KEY_T:
 		toggle_tree()

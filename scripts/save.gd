@@ -1,5 +1,7 @@
 class_name Save
-## Sauvegarde et chargement : un fichier texte `user://sauvegarde.txt` (format `var_to_str`, sans objet).
+## Sauvegarde et chargement : des fichiers texte dans `user://sauvegardes/` (format `var_to_str`, sans objet),
+## un par sauvegarde (`<date>.txt`), avec sa fiche (`.info` : jour, ville, caisse…) et sa capture d'écran (`.png`) ;
+## seules les `KEEP` dernières sont gardées. Menu Échap (`hud.pause_menu`) : sauvegarder, charger (`list`).
 ## Gardé : la carte (graine), l'état de G et de City (tout ce qui est de la pure donnée), la ville (bâtiments,
 ## routes, rus, ponts), le donjon (monstres, rang), les héros (identité, tenue, équipement, bourse, humeur,
 ## compagnies), les habitants (poste, maison, moral, vie passée de héros), la météo, la caméra.
@@ -7,7 +9,14 @@ class_name Save
 ## sa route là où il était, sans geste en cours.
 ## Chargement : on mémorise les données (`pending`), on relance la scène, `main._ready` appelle `apply`.
 
-const PATH := "user://sauvegarde.txt"
+const DIR := "user://sauvegardes"
+## modes de test : dossier à part, pour ne jamais chasser les vraies sauvegardes
+const DIR_TEST := "user://sauvegardes_test"
+## ancien emplacement unique, encore proposé au chargement s'il existe
+const OLD := "user://sauvegarde.txt"
+const KEEP := 3
+## largeur de la capture gardée avec la sauvegarde
+const SHOT_W := 480
 const VERSION := 1
 
 static var pending := {}
@@ -29,13 +38,51 @@ const A_KEEP := ["xp", "sat", "thirst", "fatigue", "injured", "naked", "aff", "e
 	"exploit", "hungry", "guild_tried", "left_why", "comp", "no_iron", "entered", "dirt_cd", "amb_cd", "feel_t", "litter_t", "bump_t", "line_cd"]
 
 static func exists() -> bool:
-	return FileAccess.file_exists(PATH)
+	return not list().is_empty()
+
+## Sauvegardes présentes, la plus récente d'abord : [{path, info, shot}] (info : fiche, shot : chemin du PNG ou "").
+static func list() -> Array:
+	var out := []
+	var da := DirAccess.open(_dir())
+	if da != null:
+		for f in da.get_files():
+			if f.ends_with(".txt"):
+				var path := _dir() + "/" + f
+				out.append(_entry(path))
+	if FileAccess.file_exists(OLD) and _dir() == DIR:
+		out.append(_entry(OLD))
+	out.sort_custom(func(a, b): return a.info.get("unix", 0) > b.info.get("unix", 0))
+	return out
+
+static func _dir() -> String:
+	return DIR_TEST if G.main != null and (G.main.autotest or G.main.shot_path != "") else DIR
+
+static func _entry(path: String) -> Dictionary:
+	var base := path.get_basename()
+	var info := {}
+	if FileAccess.file_exists(base + ".info"):
+		var v = str_to_var(FileAccess.get_file_as_string(base + ".info"))
+		if v is Dictionary:
+			info = v
+	if not info.has("unix"):
+		info["unix"] = FileAccess.get_modified_time(path)
+	return {"path": path, "info": info, "shot": base + ".png" if FileAccess.file_exists(base + ".png") else ""}
+
+## Ne garde que les KEEP sauvegardes les plus récentes (fichier, fiche, capture).
+static func _prune() -> void:
+	var l := list().filter(func(e): return e.path != OLD)
+	for i in range(KEEP, l.size()):
+		var base: String = l[i].path.get_basename()
+		for ext in [".txt", ".info", ".png"]:
+			if FileAccess.file_exists(base + ext):
+				DirAccess.remove_absolute(base + ext)
 
 static func _plain(v):
 	# les valeurs gardées doivent être de pures données
 	return v.duplicate(true) if (v is Dictionary or v is Array) else v
 
-static func save() -> bool:
+## `shot` : capture de l'écran prise juste avant (sans le menu), gardée en miniature à côté.
+static func save(shot: Image = null) -> bool:
 	if not G.started or G.over or G.cave == null:
 		G.message("Rien à sauvegarder pour l'instant.")
 		return false
@@ -44,7 +91,8 @@ static func save() -> bool:
 	d["city"] = _dump(G.city, CITY_SKIP)
 	d["meteo"] = {"id": Meteo.id, "played": Meteo.played, "wait": Meteo.wait, "next": Meteo.next, "last": Meteo.last}
 	d["time"] = G.main.sim_t
-	d["g"]["speed"] = G.speed
+	# sauvegarde faite depuis le menu (jeu à l'arrêt) : on garde la vitesse d'avant
+	d["g"]["speed"] = G.speed if G.speed else G.main._speed_before
 	d["cam"] = [G.main.cam_target, G.main.yaw, G.main.zoom]
 	var roads := []
 	for k in G.ROADS:
@@ -75,20 +123,44 @@ static func save() -> bool:
 	for f in G.cave.floors:
 		fl.append({"on": f.on, "tries": f.tries, "wins": f.wins, "m": f.m.map(func(m): return [m.level, m.name])})
 	d["cave"] = {"xp": G.cave.xp, "lvl": G.cave.lvl, "spont": G.cave.spont, "floors": fl}
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(_dir())
+	var now := Time.get_datetime_dict_from_system()
+	var base := _dir() + "/%04d%02d%02d-%02d%02d%02d" % [now.year, now.month, now.day, now.hour, now.minute, now.second]
+	var n := 1
+	while FileAccess.file_exists(base + ".txt"):
+		n += 1
+		base = base.get_slice("_", 0) + "_%d" % n
+	var f := FileAccess.open(base + ".txt", FileAccess.WRITE)
 	if f == null:
 		G.message("Sauvegarde impossible (%s)." % error_string(FileAccess.get_open_error()))
 		return false
 	f.store_string(var_to_str(d))
 	f.close()
+	var info := {"unix": int(Time.get_unix_time_from_system()), "date": "%02d/%02d/%04d à %02dh%02d" % [now.day, now.month, now.year, now.hour, now.minute],
+		"day": G.day, "town": G.town_name(), "gold": G.gold, "heroes": G.advs.size(), "seed": U.SEED, "time": G.main.sim_t}
+	var fi := FileAccess.open(base + ".info", FileAccess.WRITE)
+	if fi != null:
+		fi.store_string(var_to_str(info))
+		fi.close()
+	if shot != null and not shot.is_empty():
+		var img := shot.duplicate() as Image
+		if img.get_width() > SHOT_W:
+			img.resize(SHOT_W, roundi(SHOT_W * float(img.get_height()) / img.get_width()), Image.INTERPOLATE_LANCZOS)
+		img.save_png(base + ".png")
+	_prune()
 	G.message("Partie sauvegardée.", 2)
 	return true
 
-## Lit le fichier ; renvoie {} s'il manque ou s'il est illisible.
-static func read() -> Dictionary:
-	if not exists():
+## Lit une sauvegarde (la plus récente par défaut) ; renvoie {} si elle manque ou est illisible.
+static func read(path: String = "") -> Dictionary:
+	if path == "":
+		var l := list()
+		if l.is_empty():
+			return {}
+		path = l[0].path
+	if not FileAccess.file_exists(path):
 		return {}
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
 	var d = str_to_var(f.get_as_text())
@@ -98,8 +170,8 @@ static func read() -> Dictionary:
 	return d
 
 ## Demande le chargement : la scène est relancée sur la carte sauvegardée, puis `apply` rebâtit la ville.
-static func load_game() -> bool:
-	var d := read()
+static func load_game(path: String = "") -> bool:
+	var d := read(path)
 	if d.is_empty():
 		G.message("Aucune sauvegarde utilisable.")
 		return false
