@@ -1600,13 +1600,33 @@ func bump_tales() -> void:
 	tw.tween_property(p, "scale", Vector2.ONE, 0.35)
 
 ## ----------------------------------------------------------- arbre de recherche (T)
+## Maquettes : rendus-da/recherche/ (pistes 3 et 4). À gauche l'arbre, sous les deux files d'étude ; à droite la fiche
+## de la recherche sélectionnée (un clic sélectionne, le bouton de la fiche ou un double clic lance).
 const TREE_W := 1400.0
 const TREE_H := 760.0
-const NODE_W := 208.0
-const NODE_H := 104.0
-## carte carrée d'une recherche de la ville et du donjon, et d'une classe de héros
-const NODE_S := 108.0
-const HERO_C := 236.0
+## fiche de détail à droite, et largeur laissée à l'arbre
+const FICHE_W := 372.0
+const TREE_TW := TREE_W - FICHE_W - 14.0
+## bandeau des deux files au-dessus de l'arbre
+const SLOT_H := 52.0
+## case d'une recherche de la ville et du donjon (carte, ou médaillon une fois acquise)
+const NODE_S := 92.0
+const NODE_CH := 104.0
+const MEDAL := 60.0
+## carte d'une classe de héros (classes de niveau 2 : HERO_C2 de large)
+const HERO_C := 200.0
+const HERO_C2 := 156.0
+const HERO_CH := 124.0
+const NEXT_C := Color("#e07a1a")
+const DONE_BG := Color("#e9dfc4")
+const DONE_EDGE := Color("#b7a27a")
+const GHOST_C := Color("#a8946e")
+
+var tree_sel := ""
+var tree_hover := ""
+var tree_badges := {}
+var tree_slots := {}
+var fiche := {}
 
 func _build_tree() -> void:
 	tree = ColorRect.new()
@@ -1624,7 +1644,7 @@ func _build_tree() -> void:
 	var p := panel(Vector2(14, 8))
 	cc.add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
@@ -1641,6 +1661,22 @@ func _build_tree() -> void:
 		b.pressed.connect(set_branch.bind(br))
 		head.add_child(b)
 		tree_tabs[br] = b
+		# pastille : nombre de recherches payables de la branche
+		var bd := lbl("", 15, Color.WHITE, Registre.num)
+		bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = BLUE
+		bs.set_corner_radius_all(11)
+		bs.content_margin_left = 6
+		bs.content_margin_right = 6
+		bd.add_theme_stylebox_override("normal", bs)
+		bd.custom_minimum_size = Vector2(22, 22)
+		bd.position = Vector2(116, -9)
+		bd.visible = false
+		b.add_child(bd)
+		tree_badges[br] = bd
+		_gap(head, 6)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1672,16 +1708,28 @@ func _build_tree() -> void:
 	style_button(close, PARCH2, Color("#f0a090"), 10, 2)
 	close.pressed.connect(toggle_tree)
 	head.add_child(close)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	v.add_child(body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	body.add_child(left)
+	# les deux files d'étude, toujours visibles
+	var sl := HBoxContainer.new()
+	sl.add_theme_constant_override("separation", 12)
+	sl.custom_minimum_size.y = SLOT_H
+	left.add_child(sl)
+	_tree_slot(sl, "heros", "File Héros")
+	_tree_slot(sl, "or", "File Ville et Donjon")
 	for br in D.BRANCHES:
 		var pg := Control.new()
-		pg.custom_minimum_size = Vector2(TREE_W, TREE_H)
+		pg.custom_minimum_size = Vector2(TREE_TW - 14, TREE_H - SLOT_H - 8)
 		pg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		# toutes les pages défilent (Héros : rangée des classes de niveau 2 sous les autres)
 		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(TREE_W + 14, TREE_H)
+		sc.custom_minimum_size = Vector2(TREE_TW, TREE_H - SLOT_H - 8)
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.theme = Registre.scroll_theme()
-		v.add_child(sc)
+		left.add_child(sc)
 		sc.add_child(pg)
 		tree_boxes[br] = sc
 		tree_pages[br] = pg
@@ -1689,15 +1737,48 @@ func _build_tree() -> void:
 	_tree_heros(tree_pages.heros)
 	_tree_grid(tree_pages.ville, "ville")
 	_tree_grid(tree_pages.donjon, "donjon")
-	var dl := lbl("Un seul donjon s'étend sous la ville. La grotte mène au niveau 1 ; chaque accès bâti conduit droit à un niveau plus profond.\nMonstres plus forts, butin plus gros : de quoi occuper les héros aguerris. À bâtir à l'écart des tavernes, au bord d'une route.", 18, Color(INK, 0.7))
-	dl.custom_minimum_size = Vector2(NODE_W + 80, 0)
-	dl.position = Vector2(0, TREE_H / 2 - 130)
+	var dl := lbl("Un seul donjon s'étend sous la ville. La grotte mène au niveau 1 ; chaque accès bâti conduit droit à un niveau plus profond.", 16, Color(INK, 0.7))
+	dl.custom_minimum_size = Vector2(300, 0)
+	dl.position = Vector2(0, 0)
 	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tree_pages.donjon.add_child(dl)
+	_build_fiche(body)
 	set_branch("heros")
+
+## Bandeau d'une file d'étude : recherche en cours et barre, ou « libre » ; un clic montre la recherche.
+func _tree_slot(box: HBoxContainer, slot: String, title: String) -> void:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(330, SLOT_H)
+	p.add_theme_stylebox_override("panel", Registre.feuillet())
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	var l := lbl("", 15, INK, Registre.reg)
+	l.clip_text = true
+	v.add_child(l)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	var g := _gauge(Vector2(236, 9), NEXT_C)
+	row.add_child(g.get_parent())
+	var sub := lbl("", 13, BROWN)
+	row.add_child(sub)
+	p.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var id := G.studying(slot)
+			if id != "":
+				tree_sel = id
+				set_branch(D.RESEARCH[id].branch)
+			elif slot == "heros":
+				set_branch("heros")
+			elif tree_branch == "heros":
+				set_branch("ville"))
+	box.add_child(p)
+	tree_slots[slot] = {"p": p, "l": l, "fill": g, "sub": sub, "title": title}
 
 func _center_lbl(text: String, size: int, col: Color = INK, font: Font = null) -> Label:
 	var l := lbl(text, size, col, font)
@@ -1732,109 +1813,159 @@ func _chain_row(ids: Array, arrows: bool, w: float) -> HBoxContainer:
 		row.add_child(c)
 	return row
 
-## Carte d'une recherche de héros : titre, chaîne, objet fabriqué, bouton d'achat.
-func _hero_card(pg: Control, id: String, rect: Rect2) -> void:
-	var R: Dictionary = D.RESEARCH[id]
-	var p := PanelContainer.new()
-	p.position = rect.position
-	p.custom_minimum_size = rect.size
-	pg.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 1)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(v)
-	v.add_child(_center_lbl(R.n, 24, INK, Registre.tit))
-	var ch: Array = R.get("chain", [])
-	v.add_child(_chain_row(ch, id != "base", (rect.size.x - 20) / ch.size() - (14 if id != "base" else 0)))
-	if R.has("item"):
-		v.add_child(_center_lbl("Objet fabriqué : " + R.item, 14, BROWN))
-	var st := _wrap_lbl("", 12, rect.size.x - 30, Color(INK, 0.8))
-	st.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	v.add_child(st)
+## Nœud de l'arbre : un bouton (clic : sélection, double clic : lancer) qui porte une carte (`card`) et, pour la
+## ville et le donjon, un médaillon (`medal`) montré à sa place une fois la recherche acquise.
+func _tree_node(pg: Control, id: String, rect: Rect2, hero: bool) -> Dictionary:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 34)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.position = rect.position
+	b.size = rect.size
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", Registre.fs(15 if rect.size.x >= 300 else 13))
-	b.clip_text = true
-	b.custom_minimum_size.x = minf(rect.size.x - 24, 290)
-	b.pressed.connect(_on_research.bind(id))
-	v.add_child(b)
-	tree_nodes[id] = {"rect": rect, "panel": p, "btn": b, "st": st, "sig": "", "tip0": b.tooltip_text}
+	b.pressed.connect(select_research.bind(id))
+	b.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+			_on_research(id))
+	b.mouse_entered.connect(func():
+		tree_hover = id
+		pg.queue_redraw())
+	b.mouse_exited.connect(func():
+		if tree_hover == id:
+			tree_hover = ""
+			pg.queue_redraw())
+	b.draw.connect(_draw_node.bind(id))
+	pg.add_child(b)
+	var card := VBoxContainer.new()
+	card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.offset_left = 4
+	card.offset_right = -4
+	card.add_theme_constant_override("separation", 0)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(card)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.custom_minimum_size.y = 24
+	foot.add_theme_constant_override("separation", 3)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var N := {"rect": rect, "btn": b, "card": card, "foot": foot, "hero": hero, "sig": "", "state": "", "medal": null}
+	tree_nodes[id] = N
+	return N
 
-## Branche Héros : la tournée, puis guerrier et ranger (ateliers d'abord, récolte automatique ensuite),
-## puis magicien et prêtre, qui demandent les deux premières classes et leurs récits peu communs.
-## Cartes carrées ; chacune ouvre les recherches de sa chaîne dans la branche Ville.
 func _tree_heros(pg: Control) -> void:
-	var w := HERO_C
-	var gy := (TREE_H - 3 * w) / 2.0
-	_hero_card(pg, "base", Rect2(TREE_W / 2 - w / 2, 0, w, w))
-	_hero_card(pg, "guerrier", Rect2(TREE_W / 2 - w * 1.5 - 60, w + gy, w, w))
-	_hero_card(pg, "ranger", Rect2(TREE_W / 2 + w * 0.5 + 60, w + gy, w, w))
-	_hero_card(pg, "magicien", Rect2(TREE_W / 2 - w - 30, 2 * (w + gy), w, w))
-	_hero_card(pg, "clerc", Rect2(TREE_W / 2 + 30, 2 * (w + gy), w, w))
-	# classes de niveau 2 : une rangée de six places sous les autres (la page défile), dans l'ordre des couples de parents
-	var w2 := 196.0
+	# la tournée, guerrier et ranger, magicien et prêtre, puis les six classes de niveau 2 : tout tient sans défiler
+	var c := (TREE_TW - 14) / 2.0 - HERO_C / 2
+	var py := HERO_CH + 40.0
+	var at := {"base": Vector2(c, 0), "guerrier": Vector2(c - 230, py), "ranger": Vector2(c + 230, py), "magicien": Vector2(c - 115, 2 * py), "clerc": Vector2(c + 115, 2 * py)}
 	var slots := ["lamesort", "paladin", "arbaletrier", "druide", "traqueur", "necro"]
-	var y2 := 3 * (w + gy) + 10
 	for i in slots.size():
-		if D.RESEARCH.has(slots[i]):
-			_hero_card(pg, slots[i], Rect2(i * (TREE_W - 28.0 - w2) / (slots.size() - 1), y2, w2, w))
-	pg.custom_minimum_size.y = y2 + w + 8
+		at[slots[i]] = Vector2(i * (TREE_TW - 14 - HERO_C2) / (slots.size() - 1), 3 * py)
+	for id in at:
+		if not D.RESEARCH.has(id):
+			continue
+		var R: Dictionary = D.RESEARCH[id]
+		var w := HERO_C2 if D.CLASS2.has(id) else HERO_C
+		var N := _tree_node(pg, id, Rect2(at[id], Vector2(w, HERO_CH)), true)
+		var card: VBoxContainer = N.card
+		var t := _center_lbl(R.n, 22, INK, Registre.tit)
+		t.add_theme_font_size_override("font_size", Registre.fit(Registre.tit, R.n, w - 12, 22, 15))
+		card.add_child(t)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 1)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ch: Array = R.get("chain", [])
+		for i in ch.size():
+			if i and id != "base":
+				var ar := lbl("→", 16, BROWN)
+				ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				row.add_child(ar)
+			row.add_child(bicon_rect(ch[i], Vector2(minf(52, (w - 40) / ch.size()), 46)))
+		card.add_child(row)
+		N.port = row
+		N.nm = t
+		card.add_child(N.foot)
+	pg.custom_minimum_size.y = 3 * py + HERO_CH + 8
 
 func _tree_grid(pg: Control, br: String) -> void:
 	# arbre vertical : la ligne (pos[0]) descend, toujours sous les préalables ; les voies (pos[1]) forment les colonnes.
-	# Cartes carrées ; la page défile quand l'arbre est plus haut que le cadre.
 	var cols := 3
 	var rows := 1
 	for k in D.RESEARCH:
 		if D.RESEARCH[k].branch == br:
 			cols = maxi(cols, D.RESEARCH[k].pos[1])
 			rows = maxi(rows, D.RESEARCH[k].pos[0] + 1)
-	var px := (TREE_W - NODE_S) / float(cols)
-	var py := NODE_S + 36.0
-	pg.custom_minimum_size.y = maxf(TREE_H - 8, (rows - 1) * py + NODE_S + 8)
+	var px := (TREE_TW - 14 - NODE_S - 6) / float(cols)
+	var py := NODE_CH + 30.0
+	pg.custom_minimum_size.y = maxf(TREE_H - SLOT_H - 16, (rows - 1) * py + NODE_CH + 16)
 	for id in D.RESEARCH:
 		var R: Dictionary = D.RESEARCH[id]
 		if R.branch != br:
 			continue
-		var rect := Rect2(R.pos[1] * px, R.pos[0] * py, NODE_S, NODE_S)
-		var b := Button.new()
-		b.position = rect.position
-		b.size = rect.size
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_on_research.bind(id))
-		pg.add_child(b)
-		var v := VBoxContainer.new()
-		v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", -4)
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(v)
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(row)
-		var ic: Array = R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"])
-		for k in ic:
-			row.add_child(bicon_rect(k, Vector2(64 if ic.size() == 1 else 40, 40)))
-		var nl := _center_lbl(R.n, 14)
+		var N := _tree_node(pg, id, Rect2(3 + R.pos[1] * px, 6 + R.pos[0] * py, NODE_S, NODE_CH), false)
+		var card: VBoxContainer = N.card
+		var ic: String = R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"])[0]
+		var port := bicon_rect(ic, Vector2(NODE_S - 10, 44))
+		card.add_child(port)
+		var nl := _center_lbl(R.n, 13)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.custom_minimum_size.x = NODE_S - 10
+		nl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.add_theme_constant_override("line_spacing", -6)
-		v.add_child(nl)
-		if br == "donjon" and R.ids.size():
-			v.add_child(_center_lbl("Niveau %d" % (D.floor_of(R.ids[0]) + 1), 11, Color(INK, 0.8)))
-		var st := _center_lbl("", 11, BROWN)
-		v.add_child(st)
-		var names: Array = R.ids.map(func(k): return D.B[k].name)
-		var nx: Array = _next_of(id).map(func(k): return D.RESEARCH[k].n)
-		var dsc: String = R.get("desc", D.B[R.ids[0]].desc if R.ids.size() else "")
-		if br == "donjon" and R.ids.size():
-			dsc = "Niveau %d, %s.\n%s" % [D.floor_of(R.ids[0]) + 1, D.FLOORS[D.floor_of(R.ids[0])].n, dsc]
-		b.tooltip_text = dsc + (("\nDébloque : " + ", ".join(names)) if names.size() else "") + (("\nOuvre ensuite : " + ", ".join(nx)) if nx.size() else "")
-		tree_nodes[id] = {"rect": rect, "panel": null, "btn": b, "st": st, "sig": "", "inner": v, "tip0": b.tooltip_text}
+		nl.max_lines_visible = 2
+		# le plus long mot doit tenir dans la carte
+		var fs := 15
+		for wd in R.n.split(" "):
+			fs = mini(fs, Registre.fit(Registre.txt, wd, NODE_S - 10, 15, 11))
+		nl.add_theme_font_size_override("font_size", fs)
+		card.add_child(nl)
+		card.add_child(N.foot)
+		N.port = port
+		N.nm = nl
+		# médaillon : portrait dans un rond, coche, nom dessous sur fond de papier (cache le lien qui descend)
+		var medal := Control.new()
+		medal.set_anchors_preset(Control.PRESET_FULL_RECT)
+		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		medal.visible = false
+		N.btn.add_child(medal)
+		var ring := Panel.new()
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = DONE_BG
+		rs.border_color = DONE_EDGE
+		rs.set_border_width_all(2)
+		rs.set_corner_radius_all(int(MEDAL / 2))
+		ring.add_theme_stylebox_override("panel", rs)
+		ring.position = Vector2((NODE_S - MEDAL) / 2, 0)
+		ring.size = Vector2(MEDAL, MEDAL)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		medal.add_child(ring)
+		var mp := bicon_rect(ic, Vector2(46, 40))
+		mp.position = Vector2(7, 9)
+		mp.size = Vector2(46, 40)
+		ring.add_child(mp)
+		var ck := lbl("✓", 12, Color.WHITE, G.ui_font)
+		ck.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ck.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = GREEN
+		cs.set_corner_radius_all(9)
+		ck.add_theme_stylebox_override("normal", cs)
+		ck.position = Vector2(MEDAL - 16, MEDAL - 18)
+		ck.size = Vector2(18, 18)
+		ring.add_child(ck)
+		var mn := _center_lbl(R.n, 11, BROWN)
+		mn.add_theme_font_size_override("font_size", 13)
+		mn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mn.add_theme_constant_override("line_spacing", -5)
+		mn.max_lines_visible = 2
+		var ms := StyleBoxFlat.new()
+		ms.bg_color = PARCH
+		mn.add_theme_stylebox_override("normal", ms)
+		mn.position = Vector2(-8, MEDAL + 2)
+		mn.size = Vector2(NODE_S + 16, 0)
+		mn.custom_minimum_size.x = NODE_S + 16
+		medal.add_child(mn)
+		N.medal = medal
+		N.ring = rs
 
 ## Recherches qui demandent `id` (celles qu'il ouvre).
 func _next_of(id: String) -> Array:
@@ -1847,48 +1978,119 @@ func _next_after(id: String) -> String:
 			return r
 	return ""
 
-const NEXT_C := Color("#ff8f2e")
+## Une recherche est « à portée » quand elle est acquise, à l'étude, ou que ses préalables sont acquis.
+func _in_reach(id: String) -> bool:
+	return G.research_done(id) or G.is_studying(id) or D.RESEARCH[id].req.all(func(r): return G.research.has(r))
 
-## Liens entre recherches : dorés quand le préalable est acquis, orange vif depuis la recherche en cours.
+## Un cran plus loin : pas encore à portée, mais tous ses préalables le sont (montrée en silhouette).
+func _ahead(id: String) -> bool:
+	return not _in_reach(id) and D.RESEARCH[id].req.all(_in_reach)
+
+## Préalables de `id`, de proche en proche, lui compris (chemin encré au survol).
+func _path_to(id: String) -> Dictionary:
+	var out := {}
+	var todo := [id]
+	while todo.size():
+		var k: String = todo.pop_back()
+		if out.has(k) or not D.RESEARCH.has(k):
+			continue
+		out[k] = true
+		todo.append_array(D.RESEARCH[k].req)
+	return out
+
+## Cadre d'un nœud : pointillés d'une silhouette, pastilles de rang, liseré de la sélection.
+func _draw_node(id: String) -> void:
+	var N: Dictionary = tree_nodes[id]
+	var b: Button = N.btn
+	var sz := b.size
+	if N.state == "ghost":
+		var col := NEXT_C if _next_after(id) != "" else GHOST_C
+		for seg in [[Vector2.ZERO, Vector2(sz.x, 0)], [Vector2(sz.x, 0), sz], [sz, Vector2(0, sz.y)], [Vector2(0, sz.y), Vector2.ZERO]]:
+			b.draw_dashed_line(seg[0], seg[1], col, 2.0, 6.0)
+	var R: Dictionary = D.RESEARCH[id]
+	if R.get("repeat", false) and R.has("max") and N.state != "done" and N.state != "ghost":
+		var rk: int = G.research_rank(id)
+		for i in R.max:
+			var c := Vector2(8 + i * 8.0, 7)
+			if i < rk:
+				b.draw_circle(c, 3.0, INK)
+			else:
+				b.draw_arc(c, 2.6, 0, TAU, 12, INK, 1.2)
+	if tree_sel == id:
+		var r := Rect2(Vector2(-4, -4), sz + Vector2(8, 8))
+		if N.state == "done" and not N.hero:
+			r = Rect2(Vector2((sz.x - MEDAL) / 2 - 5, -5), Vector2(MEDAL + 10, MEDAL + 10))
+		b.draw_rect(r, RED, false, 3.0)
+
+## Liens entre recherches : encre pleine depuis un acquis, orange depuis la recherche à l'étude, pointillés sinon ;
+## le chemin de la recherche survolée (à défaut, de la sélection) s'encre en rouge et les autres pâlissent.
 func _draw_links(br: String) -> void:
 	var pg: Control = tree_pages[br]
+	var focus := tree_hover if tree_hover != "" and D.RESEARCH[tree_hover].branch == br else (tree_sel if tree_sel != "" and D.RESEARCH[tree_sel].branch == br else "")
+	var path := _path_to(focus) if focus != "" else {}
 	for id in tree_nodes:
 		var R: Dictionary = D.RESEARCH[id]
-		if R.branch != br:
-			continue
-		if not tree_nodes[id].get("shown", true):
+		if R.branch != br or not tree_nodes[id].get("shown", true):
 			continue
 		var to: Rect2 = tree_nodes[id].rect
 		for r in R.req:
-			if D.RESEARCH[r].branch != br:
-				continue
-			if not tree_nodes[r].get("shown", true):
+			if D.RESEARCH[r].branch != br or not tree_nodes[r].get("shown", true):
 				continue
 			var from: Rect2 = tree_nodes[r].rect
-			var pts: PackedVector2Array
-			if absf(from.position.y - to.position.y) < 1:
-				# même étage : lien latéral
-				var right := to.position.x > from.position.x
-				pts = [Vector2(from.end.x if right else from.position.x, from.get_center().y), Vector2(to.position.x if right else to.end.x, to.get_center().y)]
+			var a := Vector2(from.get_center().x, from.position.y + MEDAL if tree_nodes[r].state == "done" and not tree_nodes[r].hero else from.end.y)
+			var z := Vector2(to.get_center().x, to.position.y)
+			var my := z.y - 14 if br != "heros" or D.CLASS2.has(id) else (a.y + z.y) / 2
+			if br == "heros" and D.CLASS2.has(id):
+				my -= 8 * R.req.find(r)
+			var pts: PackedVector2Array = [a, Vector2(a.x, my), Vector2(z.x, my), z]
+			var hot: bool = path.has(id) and path.has(r)
+			var fade := 0.4 if path.size() and not hot else 1.0
+			if hot:
+				pg.draw_polyline(pts, RED, 5.0)
+			elif G.is_studying(r):
+				pg.draw_polyline(pts, Color(NEXT_C, fade), 3.0)
+			elif G.has_research(r) and tree_nodes[id].state != "ghost":
+				pg.draw_polyline(pts, Color(INK, fade), 2.5)
 			else:
-				var a := Vector2(from.get_center().x, from.end.y)
-				var z := Vector2(to.get_center().x, to.position.y)
-				var my := z.y - 20 if br != "heros" or D.CLASS2.has(id) else (a.y + z.y) / 2
-				if br == "heros" and D.CLASS2.has(id):
-					my -= 10 * R.req.find(r)
-				pts = [a, Vector2(a.x, my), Vector2(z.x, my), z]
-			pg.draw_polyline(pts, WOOD, 8.0)
-			if G.is_studying(r):
-				pg.draw_polyline(pts, WOOD, 12.0)
-				pg.draw_polyline(pts, NEXT_C, 7.0)
-			else:
-				pg.draw_polyline(pts, GOLD if G.has_research(r) else PARCH2.darkened(0.15), 4.0)
+				for i in pts.size() - 1:
+					if pts[i].distance_to(pts[i + 1]) > 1:
+						pg.draw_dashed_line(pts[i], pts[i + 1], Color(GHOST_C, fade), 2.5, 6.0)
 
 func set_branch(br: String) -> void:
 	tree_branch = br
 	for k in tree_tabs:
 		tree_boxes[k].visible = k == br
 		style_button(tree_tabs[k], GOLD if k == br else Color("#fffaf0"))
+	if tree_sel == "" or D.RESEARCH[tree_sel].branch != br:
+		tree_sel = _default_sel(br)
+	_refresh_sel()
+
+## Recherche montrée d'office dans la fiche : celle à l'étude dans la branche, sinon la première payable.
+func _default_sel(br: String) -> String:
+	var cur := G.studying("heros" if br == "heros" else "or")
+	if cur != "" and D.RESEARCH[cur].branch == br:
+		return cur
+	var first := ""
+	for id in D.RESEARCH:
+		if D.RESEARCH[id].branch != br or G.research_done(id) or not _in_reach(id):
+			continue
+		if G.can_research(id):
+			return id
+		if first == "":
+			first = id
+	return first
+
+func select_research(id: String) -> void:
+	tree_sel = id
+	_refresh_sel()
+
+func _refresh_sel() -> void:
+	fiche.sig = ""
+	for id in tree_nodes:
+		tree_nodes[id].btn.queue_redraw()
+	for br in tree_pages:
+		tree_pages[br].queue_redraw()
+	render_fiche()
 
 func toggle_tree() -> void:
 	if not G.started or G.over:
@@ -1898,6 +2100,10 @@ func toggle_tree() -> void:
 		ov.visible = false
 		G.cancel_build()
 		render_tree()
+		# à l'ouverture, la fiche montre ce qui reste à faire
+		if tree_sel != "" and G.research_done(tree_sel):
+			tree_sel = ""
+		set_branch(tree_branch)
 
 func _on_research(id: String) -> void:
 	# un clic sur la recherche en cours la met en pause
@@ -1916,7 +2122,7 @@ func on_research_done(id: String) -> void:
 		G.start_build("taverne")
 		G.message("Posez votre Taverne le long de la route principale. Vert : relié à la route. Orange : isolé.", 7)
 
-## Avancement de la recherche en cours : jeton de la barre du haut et carte de l'arbre.
+## Avancement de la recherche en cours : jeton de la barre du haut, files et carte de l'arbre.
 func render_study() -> void:
 	for slot in study_chips:
 		var C: Dictionary = study_chips[slot]
@@ -1931,8 +2137,68 @@ func render_study() -> void:
 			C.id = id
 			var nx: Array = _next_of(id).map(func(k2): return D.RESEARCH[k2].n)
 			C.p.tooltip_text = C.tip + ("\nEnsuite : " + ", ".join(nx) if nx.size() else "\nDernière recherche de sa voie.")
-		if tree.visible and tree_nodes.has(id):
-			tree_nodes[id].st.text = ("Recherche en cours : %d %%" if slot == "heros" else "En cours : %d %%") % roundi(k * 100)
+	if tree == null or not tree.visible:
+		return
+	for slot in tree_slots:
+		var S: Dictionary = tree_slots[slot]
+		var id: String = G.studying(slot)
+		var k := G.study_k(slot)
+		S.fill.get_parent().visible = id != ""
+		if id != "":
+			S.l.text = "%s : %s" % [S.title, D.RESEARCH[id].n]
+			S.fill.size.x = 232 * k
+			S.sub.text = "%d %%" % roundi(k * 100)
+			var N: Dictionary = tree_nodes[id]
+			if N.has("fill") and is_instance_valid(N.fill):
+				N.fill.size.x = (N.fill.get_parent().custom_minimum_size.x - 4) * k
+				N.pct.text = "%d %%" % roundi(k * 100)
+		else:
+			var n := 0
+			for r in D.RESEARCH:
+				if (D.RESEARCH[r].branch == "heros") == (slot == "heros") and G.can_research(r):
+					n += 1
+			S.l.text = "%s : libre" % S.title
+			S.sub.text = "aucune recherche payable" if n == 0 else ("%d recherche%s payable%s" % [n, "s" if n > 1 else "", "s" if n > 1 else ""])
+
+## Pied d'une carte : prix (bleu si la caisse suffit, rouge sinon), barre d'étude, pause, ou « après … ».
+func _node_foot(N: Dictionary, id: String, st: String) -> void:
+	var foot: HBoxContainer = N.foot
+	for c in foot.get_children():
+		foot.remove_child(c)
+		c.queue_free()
+	N.erase("fill")
+	var w: float = N.rect.size.x
+	match st:
+		"done":
+			foot.add_child(lbl("✓", 12, GREEN, G.ui_font))
+			foot.add_child(lbl("acquise", 12, GREEN))
+		"busy":
+			var g := _gauge(Vector2(w - 56, 9), NEXT_C)
+			foot.add_child(g.get_parent())
+			N.fill = g
+			N.pct = lbl("", 12)
+			foot.add_child(N.pct)
+		"held":
+			foot.add_child(lbl("en pause · %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100), 12, BROWN))
+		"ghost":
+			var req: Array = D.RESEARCH[id].req.filter(func(r): return not G.research.has(r))
+			var t: String = "après " + D.RESEARCH[req[0]].n if req.size() else ""
+			var l := lbl(t, 11, GHOST_C.darkened(0.25))
+			l.add_theme_font_size_override("font_size", Registre.fit(Registre.txt, t, w - 12, 13, 11))
+			l.custom_minimum_size.x = w - 12
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			foot.add_child(l)
+		_:
+			var lock: bool = st == "lock"
+			for it in [[ICONS.tale, G.research_cost(id), G.tales], [ICONS.rare, G.research_rare(id), G.rare], [ICONS.epic, G.research_epic(id), G.epic]]:
+				if it[1] <= 0:
+					continue
+				foot.add_child(icon_rect(it[0], Vector2(17, 17), 1.5))
+				foot.add_child(lbl(str(it[1]), 17, Color(BROWN, 0.8) if lock else (BLUE if it[2] >= it[1] else RED), Registre.num))
+			if foot.get_child_count() == 0:
+				foot.add_child(lbl("gratuit", 12, BLUE))
 
 ## Met à jour l'arbre sans recréer les boutons (un clic en cours ne doit pas se perdre).
 func render_tree() -> void:
@@ -1944,93 +2210,223 @@ func render_tree() -> void:
 	tree_epic.visible = epic_known()
 	tree_epic_icon.visible = tree_epic.visible
 	tree_gold.text = str(G.gold)
+	var count := {}
 	for id in tree_nodes:
 		var N: Dictionary = tree_nodes[id]
 		var R: Dictionary = D.RESEARCH[id]
-		var hero: bool = R.branch == "heros"
 		var done: bool = G.research_done(id)
-		var rank: int = G.research_rank(id) if R.get("repeat", false) else 0
+		var busy: bool = G.is_studying(id)
+		var held: bool = G.is_paused(id)
 		var lock: String = G.research_lock(id)
 		var can: bool = G.can_research(id)
-		var cost: int = G.research_cost(id)
-		var rc: int = G.research_rare(id)
-		var ec: int = G.research_epic(id)
-		var arrived: bool = G.unlocked.get(id, false)
-		var busy: bool = G.is_studying(id)
-		var after: String = "" if done else _next_after(id)
-		# visible : acquise, en cours, ou préalables acquis (les suivantes n'apparaissent qu'une fois la recherche terminée)
-		var shown: bool = done or busy or R.req.all(func(r): return G.research.has(r))
-		N.shown = shown
-		(N.panel if hero else N.btn).visible = shown
-		var held: bool = G.is_paused(id)
-		var sig := str([done, lock, can, cost, rc, ec, arrived, rank, G.studies.keys().map(G.studying), held])
+		var reach: bool = _in_reach(id)
+		var ghost: bool = not reach and _ahead(id)
+		N.shown = reach or ghost
+		N.btn.visible = N.shown
+		if can:
+			count[R.branch] = count.get(R.branch, 0) + 1
+		var st := "ghost" if ghost else ("done" if done else ("busy" if busy else ("held" if held else ("lock" if lock != "" else ("open" if can else "poor")))))
+		var sig := str([st, G.research_cost(id), G.tales, G.rare, G.epic, G.research_rank(id), _next_after(id), held])
 		if sig == N.sig:
 			continue
 		N.sig = sig
-		var price := G.price_text(cost, rc, ec)
-		var open: bool = lock == "" or busy
-		var bg := Color("#cfe3ae") if done else (Color("#ffe9a8") if busy else (Color("#fff6dd") if open else (Color("#ffe1c2") if after != "" else Color(PARCH2, 0.6))))
+		N.state = st
 		var b: Button = N.btn
-		b.disabled = not (can or busy)
-		if busy:
-			b.tooltip_text = N.get("tip0", b.tooltip_text) + "\n\nClic : mettre en pause (l'avancement est gardé)."
-		elif held:
-			b.tooltip_text = N.get("tip0", b.tooltip_text) + "\n\nEn pause à %d %% : clic pour reprendre, sans repayer." % roundi(G.paused[id].t / G.paused[id].len * 100)
+		var medal: bool = st == "done" and not N.hero
+		N.card.visible = not medal
+		if N.medal != null:
+			N.medal.visible = medal
+		b.tooltip_text = "Double clic : lancer la recherche." if st == "open" else ""
+		if medal or st == "ghost":
+			for k in ["normal", "pressed", "disabled", "focus"]:
+				b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+			b.add_theme_stylebox_override("hover", sb(Color(1, 1, 1, 0.25), Color(0, 0, 0, 0), 0, 6, 0))
 		else:
-			b.tooltip_text = N.get("tip0", b.tooltip_text)
-		if hero:
-			(N.panel as PanelContainer).add_theme_stylebox_override("panel", sb(bg, NEXT_C if after != "" else (WOOD if done or open else Color(WOOD, 0.5)), 4 if after != "" else 3, 12, 10))
-			style_button(b, GOLD, GOLD.lightened(0.2), 10, 2)
-			b.text = "Mettre en pause" if busy else ("Reprendre" if held else (price if rc > 0 else "Débloquer · " + price))
-			b.visible = not done
-			if busy:
-				N.st.text = "Recherche en cours : %d %%" % roundi(G.study_k("heros") * 100)
-			elif held:
-				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
-			elif done and id == "base":
-				N.st.text = "Les héros débutants prennent la route."
-			elif done and D.CLASS2.has(id):
-				N.st.text = ("Des %ss en ville !" % R.n.to_lower()) if arrived else "Ses héros de niveau %d qui achètent l'objet sont promus." % D.PROMO_LV
-			elif done:
-				if not D.HERO_CHAINS.has(id):
-					N.st.text = ""
-				else:
-					N.st.text = "Des %ss arrivent en ville !" % R.n.to_lower() if arrived else "Sa chaîne se recherche dans la branche Ville : le premier objet fabriqué attirera la classe."
-			elif after != "":
-				N.st.text = "Prochaine étape : s'ouvre à la fin de « %s »." % D.RESEARCH[after].n + ("" if G.first_hero or not D.HERO_CHAINS.has(id) else " Il faudra aussi un premier héros en ville.")
-			else:
-				N.st.text = lock
-		else:
-			style_button(b, bg, Color("#ffe48a"), 12, 3)
-			if done:
-				var ds := sb(bg, WOOD, 3, 12, 5)
-				b.add_theme_stylebox_override("disabled", ds)
-			N.inner.modulate.a = 1.0 if done or busy or open else 0.55
-			N.st.text = "" if done else (price if lock == "" else "%s · après %s" % [price, D.RESEARCH[R.req[0]].n])
-			if after != "":
-				N.inner.modulate.a = 1.0
-				b.add_theme_stylebox_override("disabled", sb(bg, NEXT_C, 4, 12, 5))
-				N.st.text = "Ensuite · %s" % price
-			if busy:
-				N.st.text = "En cours : %d %%" % roundi(G.study_k("or") * 100)
-			elif held:
-				N.inner.modulate.a = 1.0
-				N.st.text = "En pause : %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
-			elif (id == "vitesse" or id == "rendement") and rank > 0:
-				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 10]) + ("" if done else " · suivant : %s" % price)
-			elif id == "debit_ru" and rank > 0:
-				N.st.text = ("Rang %d/%d · +%d %%" % [rank, R.max, rank * 25]) + ("" if done else " · suivant : %s" % price)
-			elif id == "etages" and rank > 0:
-				N.st.text = ("Rang %d/%d · niveau %d" % [rank, R.max, rank + 1]) + ("" if done else " · suivant : %s" % price)
-			elif rank > 0:
-				N.st.text = "Rang %d · places ×%d · suivant : %s" % [rank, 1 << rank, price]
-			N.st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			N.st.add_theme_constant_override("line_spacing", -6)
-			N.st.custom_minimum_size.x = N.rect.size.x - 10
-			N.st.add_theme_font_size_override("font_size", 11)
-			N.st.add_theme_color_override("font_color", GREEN.darkened(0.3) if done else (NEXT_C.darkened(0.35) if after != "" else (BROWN if can or lock != "" else RED)))
+			var bg := DONE_BG if st == "done" else (Color("#fff3d6") if st == "busy" else (Color("#fffaf0") if st == "open" or st == "held" else Color("#f6eeda")))
+			var edge := DONE_EDGE if st == "done" else (NEXT_C if st == "busy" else (INK if st == "open" or st == "held" else BROWN))
+			for k in ["normal", "pressed", "disabled"]:
+				b.add_theme_stylebox_override(k, sb(bg, edge, 2, 6, 3))
+			b.add_theme_stylebox_override("hover", sb(bg.lightened(0.35), edge, 2, 6, 3))
+			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		(N.port as Control).modulate = Color(0.55, 0.52, 0.48, 0.55) if st == "ghost" else (Color(0.9, 0.9, 0.9) if st == "done" else Color.WHITE)
+		(N.nm as Label).add_theme_color_override("font_color", GHOST_C.darkened(0.2) if st == "ghost" else (BROWN if st == "done" else INK))
+		_node_foot(N, id, st)
+		b.queue_redraw()
+	for br in tree_badges:
+		tree_badges[br].visible = count.get(br, 0) > 0
+		tree_badges[br].text = str(count.get(br, 0))
+	if tree_sel != "" and not tree_nodes[tree_sel].shown:
+		tree_sel = _default_sel(tree_branch)
 	for br in tree_pages:
 		tree_pages[br].queue_redraw()
+	render_study()
+	render_fiche()
+
+## ----------------------------------------------------------- fiche de la recherche sélectionnée
+func _build_fiche(body: HBoxContainer) -> void:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(FICHE_W, TREE_H)
+	var s := sb(Color("#f7eed6"), Registre.CUIR, 2, 6, 14)
+	p.add_theme_stylebox_override("panel", s)
+	body.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	var w := FICHE_W - 32
+	var port := HBoxContainer.new()
+	port.alignment = BoxContainer.ALIGNMENT_CENTER
+	port.custom_minimum_size.y = 128
+	port.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(port)
+	var tag := lbl("", 12, BROWN)
+	v.add_child(tag)
+	var title := lbl("", 28, INK, Registre.tit)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size.x = w
+	title.add_theme_constant_override("line_spacing", -6)
+	v.add_child(title)
+	var desc := lbl("", 14, INK, Registre.reg)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size.x = w
+	desc.add_theme_constant_override("line_spacing", -3)
+	v.add_child(desc)
+	var rule := ColorRect.new()
+	rule.color = Color(INK, 0.25)
+	rule.custom_minimum_size.y = 1
+	v.add_child(rule)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.theme = Registre.scroll_theme()
+	v.add_child(sc)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 3)
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(lines)
+	var lock := lbl("", 14, RED, Registre.reg)
+	lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lock.custom_minimum_size.x = w
+	lock.add_theme_constant_override("line_spacing", -3)
+	v.add_child(lock)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(w, 44)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", Registre.fs(18))
+	b.clip_text = true
+	style_button(b, GOLD)
+	b.pressed.connect(func():
+		if tree_sel != "":
+			_on_research(tree_sel))
+	v.add_child(b)
+	var warn := lbl("", 13, BROWN, Registre.reg)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn.custom_minimum_size = Vector2(w, 34)
+	warn.add_theme_constant_override("line_spacing", -3)
+	v.add_child(warn)
+	fiche = {"port": port, "tag": tag, "title": title, "desc": desc, "lines": lines, "lock": lock, "btn": b, "warn": warn, "sig": "", "w": w}
+
+func _fiche_line(k: String, val: String, col: Color = INK) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var a := lbl(k, 13, BROWN)
+	a.custom_minimum_size.x = 118
+	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	a.add_theme_constant_override("line_spacing", -4)
+	row.add_child(a)
+	var b := lbl(val, 13, col, Registre.reg)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_constant_override("line_spacing", -4)
+	row.add_child(b)
+	fiche.lines.add_child(row)
+
+## Ce qui manque en caisse pour payer la recherche (vide si elle est payable).
+func _missing(id: String) -> String:
+	var miss: Array = []
+	for it in [[G.research_cost(id) - G.tales, "récit", ""], [G.research_rare(id) - G.rare, "récit", " peu commun"], [G.research_epic(id) - G.epic, "récit", " épique"]]:
+		if it[0] > 0:
+			miss.append("%d %s%s%s%s" % [it[0], it[1], "s" if it[0] > 1 else "", it[2], "s" if it[0] > 1 and it[2] != "" else ""])
+	return "" if miss.is_empty() else "Il manque " + " et ".join(miss) + "."
+
+func render_fiche() -> void:
+	if fiche.is_empty() or tree == null or not tree.visible:
+		return
+	var id := tree_sel
+	var sig := str([id, tree_nodes[id].sig if id != "" else "", G.studies.keys().map(G.studying)])
+	if sig == fiche.sig:
+		return
+	fiche.sig = sig
+	for box in [fiche.port, fiche.lines]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+	fiche.btn.visible = false
+	fiche.lock.text = ""
+	fiche.warn.text = ""
+	if id == "":
+		fiche.tag.text = ""
+		fiche.title.text = "Tout est acquis"
+		fiche.desc.text = "Plus rien à rechercher dans cette branche pour l'instant."
+		return
+	var R: Dictionary = D.RESEARCH[id]
+	var st: String = tree_nodes[id].state
+	var ic: Array = R.get("chain", R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"]))
+	for k in ic:
+		fiche.port.add_child(bicon_rect(k, Vector2(190, 128) if ic.size() == 1 else Vector2(minf(104, (fiche.w - 8) / ic.size()), 96)))
+	var floor_i: int = D.floor_of(R.ids[0]) if R.branch == "donjon" and R.ids.size() else -1
+	var kind := "Classe de héros" if R.branch == "heros" and id != "base" else ("Accès au donjon · niveau %d" % (floor_i + 1) if floor_i >= 0 else ("Amélioration à rangs" if R.get("repeat", false) else ("Bâtiment" if R.ids.size() else "Amélioration")))
+	fiche.tag.text = kind.to_upper()
+	fiche.title.text = R.n
+	fiche.desc.text = R.get("desc", D.B[R.ids[0]].desc if R.ids.size() else "")
+	var names: Array = R.ids.map(func(k): return D.B[k].name)
+	if R.ids.size():
+		_fiche_line("Débloque", ", ".join(R.ids.map(func(k): return "%s (%d or)" % [D.B[k].name, D.B[k].cost])))
+	for ln in G.research_lines(id, names):
+		if ln[0] != "À bâtir":
+			_fiche_line(ln[0], ln[1])
+	if R.get("repeat", false) and R.has("max"):
+		_fiche_line("Rang", "%d sur %d" % [G.research_rank(id), R.max])
+	var nx: Array = _next_of(id).filter(func(k): return D.RESEARCH[k].branch == R.branch).map(func(k): return D.RESEARCH[k].n)
+	if nx.size():
+		_fiche_line("Ouvre ensuite", ", ".join(nx))
+	var b: Button = fiche.btn
+	if st == "done":
+		_fiche_line("État", "Acquise", GREEN)
+		return
+	var cost: int = G.research_cost(id)
+	var rc: int = G.research_rare(id)
+	var ec: int = G.research_epic(id)
+	if st != "held" and st != "busy":
+		var have: Array = ["%d récit%s" % [G.tales, "s" if G.tales > 1 else ""]]
+		if rc > 0:
+			have.append("%d peu commun%s" % [G.rare, "s" if G.rare > 1 else ""])
+		if ec > 0:
+			have.append("%d épique%s" % [G.epic, "s" if G.epic > 1 else ""])
+		_fiche_line("Prix", G.price_text(cost, rc, ec), BLUE if G.research_afford(id) else RED)
+		_fiche_line("En caisse", " + ".join(have))
+		_fiche_line("Durée", "%d s" % roundi(maxf(cost * D.RESEARCH_SEC + (rc + 2 * ec) * D.RESEARCH_RARE_SEC, D.RESEARCH_MIN)))
+	var slot := G.study_slot(id)
+	var cur := G.studying(slot)
+	b.visible = true
+	b.disabled = false
+	if st == "busy":
+		b.text = "Mettre en pause"
+		fiche.warn.text = "L'avancement est gardé : elle se reprend sans repayer."
+	elif st == "held":
+		b.text = "Reprendre · %d %%" % roundi(G.paused[id].t / G.paused[id].len * 100)
+		fiche.warn.text = "Déjà payée." + ("" if cur == "" else " « %s » sera mise en pause." % D.RESEARCH[cur].n)
+	elif st == "ghost" or st == "lock":
+		b.visible = false
+		var lock := G.research_lock(id)
+		fiche.lock.text = (lock + ".") if lock != "" else ""
+	else:
+		b.text = "Rechercher · " + G.price_text(cost, rc, ec)
+		b.disabled = st != "open"
+		fiche.lock.text = _missing(id)
+		if st == "open" and cur != "":
+			fiche.warn.text = "File occupée : « %s » (%d %%) sera mise en pause, sans rien perdre." % [D.RESEARCH[cur].n, roundi(G.study_k(slot) * 100)]
 
 ## Fiche du donjon, ouverte près du clic sur la grotte.
 func show_rank(sp: Vector2) -> void:

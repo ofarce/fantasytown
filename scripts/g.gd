@@ -1281,7 +1281,7 @@ func evict(v) -> void:
 
 ## Modes de test : une maison gratuite à portée du poste b, posée d'office (vrai si réussi).
 func _auto_house(b) -> bool:
-	# loin de la route principale, où les tests posent leurs bâtiments ; puis une route des employés jusqu'au réseau
+	# loin de la route principale et des gisements, où les tests posent leurs bâtiments ; puis une route des employés jusqu'au réseau
 	var best = null
 	var bs := -1e9
 	var r := int(D.HOUSE_R) - 2
@@ -1291,7 +1291,7 @@ func _auto_house(b) -> bool:
 			var d := U.fdist(p, b.pos)
 			var front := p + Vector3(1, 0, D.half_of("maison") + 1)
 			var sc := absf(p.z - U.RZ) - d * 0.3
-			if sc > bs and d <= D.HOUSE_R - 1 and can_place(p, "maison") and (SNET.has(rkey(front)) or can_road(front)):
+			if sc > bs and d <= D.HOUSE_R - 1 and can_place(p, "maison") and not U.on_deposit(p, 8.0) and (SNET.has(rkey(front)) or can_road(front)):
 				bs = sc
 				best = p
 	if best == null:
@@ -2302,6 +2302,27 @@ func _dirt_mat() -> StandardMaterial3D:
 	Style.apply_mat(mat)
 	return mat
 
+## Les follets veulent être tranquilles : une maison ne touche aucune route des héros
+## (ni rampe de pont), sur aucun de ses côtés ; les routes des employés, oui.
+func hero_road_by(p: Vector3, h: float) -> bool:
+	for k in ROADS.keys() + RAMPS.keys():
+		var xz: PackedStringArray = k.split(",")
+		var dx := absf(float(xz[0]) - p.x)
+		var dz := absf(float(xz[1]) - p.z)
+		if (dx < h + 1.01 and dz < h - 0.01) or (dz < h + 1.01 and dx < h - 0.01):
+			return true
+	return false
+
+## Case de route des héros qui longerait une maison des follets.
+func house_by(c: Vector3) -> bool:
+	for b in buildings:
+		if b.id == "maison":
+			var dx := absf(b.pos.x - c.x)
+			var dz := absf(b.pos.z - c.z)
+			if (dx < b.half + 1.01 and dz < b.half - 0.01) or (dz < b.half + 1.01 and dx < b.half - 0.01):
+				return true
+	return false
+
 func can_road(c: Vector3) -> bool:
 	if absf(c.x) > U.TOWN_R - 1 or absf(c.z) > U.TOWN_R - 1 or ROADS.has(rkey(c)) or SROADS.has(rkey(c)):
 		return false
@@ -2316,11 +2337,18 @@ func can_road(c: Vector3) -> bool:
 	return true
 
 var road_last = null  # dernière case tracée pendant un glisser
+var _calm_msg := 0  # pas de rappel « follets tranquilles » à chaque case d'un glisser
 
 ## Les chemins de terre se posent case par case (1×1), gratuitement.
 func add_road(c: Vector3) -> void:
 	# un pont reste tel quel : la route passe dessus
 	if BRIDGES.has(rkey(c)):
+		return
+	# les follets veulent être tranquilles
+	if house_by(c):
+		if Time.get_ticks_msec() > _calm_msg:
+			_calm_msg = Time.get_ticks_msec() + 4000
+			message("Les follets veulent être tranquilles : pas de route des héros contre leur maison (une route des employés, oui).")
 		return
 	# une route des héros remplace la route des employés tracée là
 	if SROADS.has(rkey(c)):
@@ -2377,6 +2405,20 @@ func link_entry(b) -> bool:
 		return b.entry_linked()
 	_lay_staff_path(Nav.cell_pos(b.entry_k), false)
 	return b.entry_linked()
+
+## Modes de test : une maison dont la route des employés vient d'être recouverte en retrace une.
+func _relink_houses() -> void:
+	for h in buildings:
+		if h.id != "maison" or linked_staff(h.pos, h.half):
+			continue
+		for d in [Vector3(1, 0, h.half + 1), Vector3(-1, 0, -h.half - 1), Vector3(h.half + 1, 0, 1), Vector3(-h.half - 1, 0, -1)]:
+			var c: Vector3 = h.pos + d
+			if (SNET.has(rkey(c)) or can_road(c)) and _lay_staff_path(c, true):
+				break
+		h.connected = linked_staff(h.pos, h.half)
+		h.door_pos = road_door(h.pos, h.half)
+		if h.door_pos == null:
+			h.door_pos = staff_door_of(h.pos, h.half)
 
 ## Retire les routes des employés sous l'emprise d'un bâtiment (modes de test).
 func _clear_staff(p: Vector3, h: int) -> void:
@@ -2620,6 +2662,8 @@ func bridge_why(c: Vector3) -> String:
 	for s in [c + d, c - d]:
 		if not can_road(s) or RAMPS.has(rkey(s)) or CANALS.has(rkey(s)):
 			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route, ni ru)."
+		if house_by(s):
+			return "Les follets veulent être tranquilles : pas de rampe de pont contre leur maison."
 	if gold < D.BRIDGE_COST:
 		return "Pas assez d'or (%d)." % D.BRIDGE_COST
 	return ""
@@ -2960,6 +3004,8 @@ func can_place(p: Vector3, id: String) -> bool:
 			return false
 	if U.fdist(p, cave.entrance) < 2.5:
 		return false
+	if id == "maison" and hero_road_by(p, h):
+		return false
 	return true
 
 func quarries() -> Array:
@@ -3003,7 +3049,7 @@ func paint_hover(c: Vector3) -> void:
 	foot.scale = Vector3(2, 1, 2)
 	foot.position = Vector3(c.x, 0.1, c.z)
 	if m == "route" or m == "route_emp":
-		foot.material_override = ghost_ok_m if can_road(c) or (m == "route" and SROADS.has(rkey(c)) and not BRIDGES.has(rkey(c))) else ghost_bad_m
+		foot.material_override = ghost_ok_m if (can_road(c) or (m == "route" and SROADS.has(rkey(c)) and not BRIDGES.has(rkey(c)))) and not (m == "route" and house_by(c)) else ghost_bad_m
 	elif m == "canal":
 		foot.material_override = ghost_ok_m if CANALS.has(rkey(c)) or (Canal.can_place(c) and gold >= D.CANAL_COST) else ghost_bad_m
 	elif m == "tourniquet":
@@ -3191,6 +3237,8 @@ func try_place() -> void:
 			why = "Des bains sans eau ? À bâtir au bord d'un lac."
 		elif not Chaland.covered(ghost_pos, build_mode):
 			why = Chaland.why(build_mode, ghost_pos)
+		elif build_mode == "maison" and hero_road_by(ghost_pos, D.half_of(build_mode)):
+			why = "Les follets veulent être tranquilles : leur maison ne touche aucune route des héros. Reliez-la par une route des employés."
 		message(why)
 		return
 	var id := build_mode
@@ -3214,6 +3262,14 @@ func try_place() -> void:
 	buildings.append(nb)
 	Fx.sfx("build", nb.pos)
 	compute_net()
+	if auto_entry:
+		_relink_houses()
+		# un follet qui marchait sur la route des employés recouverte en sort
+		for v in vills:
+			if absf(v.g.position.x - nb.pos.x) < nb.half and absf(v.g.position.z - nb.pos.z) < nb.half:
+				var q := nearest_road(v.g.position)
+				v.g.position = Vector3(q.x, v.g.position.y, q.z)
+				v.g.set_meta("nav", {})
 	if not nb.connected and D.STAFF_SOLE.has(id):
 		message("%s n'est relié à aucune route des employés : les feux follets n'y entreront pas. Les routes des héros ne comptent pas (touche E)." % D.B[id].name, 5)
 	elif not nb.connected and not D.WALLISH.has(id) and not D.DECOR.has(id):

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écrans de recherche, cinq pistes</title>
+<meta name="claude:search" content="Planche de conception pour l'arbre de recherche d'un jeu de gestion médiéval-fantastique. Elle montre l'écran actuel et ses défauts, puis cinq maquettes pour le rendre plus lisible : cartes refaites, voies en colonnes, fiche de détail, guidage du prochain achat, pages sur mesure pour les héros et le donjon. Style registre de parchemin et d'encre, avec les portraits 3D des bâtiments.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&family=Kalam:wght@400;700&display=swap">
+<style>
+/* Registre du jeu : papier, encre, prix à la plume en bleu, rouge réservé à ce qui bloque. Page en colonne, maquettes 1400 px mises à l'échelle. */
+:root{color-scheme:light;--bg:#e9dcbd;--paper:#fbf4e2;--paper2:#efe5cb;--ink:#2b1d12;--mute:#6f5a44;--line:#cdb88f;--red:#a8261c;--blue:#1f4f8f;--green:#3f7a2c;--gold:#c98a12;--busy:#e07a1a;
+--d:Alegreya,Georgia,serif;--b:"Alegreya Sans",system-ui,sans-serif;--n:Kalam,cursive}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--b);overflow-x:clip}
+.wrap{max-width:1440px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--d);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:800}h2{font-size:clamp(26px,3.2vw,36px);font-weight:800}h3{font-size:20px}
+p{max-width:70ch;margin:.5em 0}.lead{color:var(--mute);font-size:19px}
+header{padding:32px 0 14px}
+nav{background:var(--bg);border-block:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav .wrap{display:flex;gap:6px 22px;overflow-x:auto;padding-block:10px;white-space:nowrap}
+nav a{color:var(--ink);text-underline-offset:4px}a:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+html{scroll-padding-top:56px}
+section{padding:36px 0;border-top:1px solid var(--line)}section:first-of-type{border-top:0}
+.num{font-family:var(--n);font-weight:700;color:var(--red);font-size:1.15em;margin-right:.35em}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin-top:16px}
+.shots figure{margin:0}.shots img{display:block;width:100%;border:1px solid var(--line);border-radius:6px}
+figcaption{color:var(--mute);font-size:15px;margin-top:6px}
+ol.def{margin:18px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 28px;counter-reset:d}
+ol.def li{counter-increment:d;border-top:2px solid var(--line);padding-top:8px}
+ol.def li::before{content:counter(d);font-family:var(--n);font-weight:700;color:var(--red);font-size:20px;margin-right:8px}
+ol.def b{font-family:var(--d)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 30px;margin-top:14px}
+.two h3{font-size:17px;border-bottom:2px solid var(--ink);padding-bottom:3px;margin-bottom:6px}
+.two ul{margin:0;padding-left:1.1em}.two li{margin:.25em 0}
+.mock{margin-top:18px;border:3px solid #5a3a22;border-radius:10px;overflow:hidden;background:var(--paper);box-shadow:0 6px 18px #2b1d1233}
+.stage{width:1400px;transform-origin:0 0;position:relative;background:linear-gradient(120deg,#fbf4e2,#f3e8cc);font-family:var(--d);color:var(--ink)}
+table{border-collapse:collapse;width:100%;margin-top:16px;background:var(--paper);border:1px solid var(--line)}
+th,td{text-align:left;padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}th{font-family:var(--d);border-top:0;background:var(--paper2)}
+.tw{overflow-x:auto}
+.reco{background:var(--paper);border-left:6px solid var(--red);padding:14px 18px;margin-top:18px;border-radius:0 8px 8px 0}
+
+/* ---- maquettes ---- */
+.hd{height:64px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line)}
+.hd .t{font-weight:800;font-size:34px;margin-right:14px}
+.tab{position:relative;border:2px solid var(--ink);border-radius:8px;padding:5px 26px;font-size:19px;font-weight:700;background:#fffaf0}
+.tab.on{border-color:var(--red);color:var(--red)}
+.tab .bd{position:absolute;top:-10px;right:-10px;background:var(--blue);color:#fff;font:700 15px/22px var(--n);min-width:22px;height:22px;border-radius:11px;text-align:center;padding:0 5px}
+.wal{margin-left:auto;display:flex;gap:16px;align-items:center;font:700 22px var(--n)}
+.wal span{display:flex;gap:5px;align-items:center}
+.ic{width:20px;height:16px;flex:none}
+.c{position:absolute;width:116px;height:128px;background:#fffaf0;border:2.5px solid var(--ink);border-radius:8px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.c img{width:78px;height:56px;object-fit:contain;margin-top:5px;flex:none}
+.c .nm{font-weight:700;font-size:15px;line-height:1.04;text-align:center;padding:0 5px;flex:1;display:grid;place-items:center;text-wrap:balance}
+.c .ft{width:100%;height:28px;flex:none;border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:5px;font:700 19px var(--n);color:var(--blue);background:#f6ecd2}
+.c.done{background:var(--paper2);border:1.5px solid #b7a27a}.c.done .nm{color:var(--mute)}.c.done img{filter:saturate(.75)}
+.c.done .ft{background:none;border:0;color:var(--green);font:700 13px var(--b)}
+.c.no .ft{color:var(--red)}.c.no{border-color:#8b7860}
+.c.busy{border:3px solid var(--busy);background:#fff3d6}
+.c.busy .ft{padding:0 8px;color:var(--ink);font-size:15px;gap:6px}
+.bar{flex:1;height:9px;border:1.5px solid var(--ink);border-radius:5px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:var(--busy)}
+.pip{display:flex;gap:3px}.pip i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink)}.pip i.f{background:var(--ink)}
+.c .rk{position:absolute;top:4px;left:5px}
+.c.ghost{background:none;border:2px dashed #a8946e}.c.ghost img{filter:grayscale(1) opacity(.45)}.c.ghost .nm{color:#8b7860}.c.ghost .ft{background:none;border:0;font:500 12.5px var(--b);color:#8b7860}
+.c.sel{outline:4px solid var(--red);outline-offset:2px}
+.c.dim{opacity:.38}
+svg.ln{position:absolute;left:0;top:0;pointer-events:none}
+.med{position:absolute;width:62px;height:62px;border-radius:50%;background:var(--paper2);border:1.5px solid #b7a27a;display:grid;place-items:center}
+.med img{width:48px;height:40px;object-fit:contain}
+.med::after{content:"✓";position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font:700 13px/20px var(--b);text-align:center}
+.medn{position:absolute;width:116px;text-align:center;font-size:12.5px;color:var(--mute);line-height:1.05;z-index:1}.medn span{background:#f7eed8;padding:0 3px}
+.lane{position:absolute;top:78px;width:220px}
+.lane h4{margin:0;font-size:18px;font-weight:800;padding:5px 10px;border-radius:6px 6px 0 0;color:#fff;display:flex;justify-content:space-between;align-items:baseline}
+.lane h4 small{font:700 15px var(--n);opacity:.9}
+.lane .body{border:1px solid var(--line);border-top:0;background:#f7eed6;padding:8px 8px 4px;border-radius:0 0 6px 6px;height:452px}
+.r{position:relative;height:52px;margin-bottom:10px;display:flex;align-items:center;gap:6px;background:#fffaf0;border:2px solid var(--ink);border-radius:7px;padding:0 8px 0 4px}
+.r img{width:40px;height:36px;object-fit:contain;flex:none}.r .p .ic{width:16px}.r .nm .pip{margin-top:4px}
+.r .nm{flex:1;font-weight:700;font-size:14px;line-height:1.05}
+.r .p{font:700 16px var(--n);color:var(--blue);display:flex;align-items:center;gap:2px;white-space:nowrap}
+.r:not(:last-child)::after{content:"";position:absolute;left:23px;bottom:-12px;height:10px;border-left:2px solid var(--ink)}
+.r.done{background:var(--paper2);border:1.5px solid #b7a27a}.r.done .nm{color:var(--mute)}.r.done .p{color:var(--green);font:700 16px var(--b)}
+.r.no .p{color:var(--red)}
+.r.lock{background:none;border:1.5px dashed #a8946e}.r.lock .nm,.r.lock .p{color:#8b7860}.r.lock img{filter:grayscale(1) opacity(.5)}
+.r.busy{border:3px solid var(--busy);background:#fff3d6}
+.band{position:absolute;left:18px;right:18px;top:592px;height:186px;border:1px solid var(--line);border-radius:6px;background:#f7eed6;padding:10px 14px}
+.band h4{margin:0 0 8px;font-size:18px;font-weight:800}
+.gs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.g{background:#fffaf0;border:2px solid var(--ink);border-radius:7px;padding:8px 10px;display:grid;grid-template-columns:54px 1fr;gap:2px 8px;align-items:center}
+.g img{width:54px;height:44px;object-fit:contain;grid-row:span 2}
+.g b{font-size:16px;line-height:1.05}.g .ef{font:500 13.5px var(--b);color:var(--mute)}
+.g .row{grid-column:span 2;display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.g .pip i{width:11px;height:11px}
+.btn{font:700 17px var(--n);color:#fff;background:var(--red);border-radius:6px;padding:1px 12px;display:inline-flex;gap:5px;align-items:center}
+.btn.off{background:none;color:var(--red);border:1.5px solid var(--red)}
+.fiche{position:absolute;right:0;top:64px;bottom:0;width:392px;border-left:3px double #5a3a22;background:#f7eed6;padding:16px 20px;font-family:var(--b)}
+.fiche img.big{display:block;width:210px;height:150px;object-fit:contain;margin:0 auto}
+.fiche h4{font:800 30px/1.05 var(--d);margin:4px 0 2px}
+.fiche .tag{font:700 13px var(--b);color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.fiche p{font-size:16px;line-height:1.35;margin:8px 0}
+.fiche dl{margin:10px 0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15.5px;border-block:1px solid var(--line);padding-block:10px}
+.fiche dt{font-weight:700;color:var(--mute)}.fiche dd{margin:0}
+.fiche .pn{font:700 20px var(--n);color:var(--blue)}
+.fiche .go{display:flex;justify-content:center;gap:8px;align-items:center;font:800 22px var(--d);color:#fff;background:var(--red);border-radius:8px;padding:9px;margin-top:10px}
+.fiche .warn{font-size:14.5px;color:var(--mute);margin-top:8px;text-align:center}
+.slots{position:absolute;left:18px;top:74px;display:flex;gap:14px}
+.slot{width:330px;border:2px solid var(--ink);border-radius:8px;background:#fffaf0;padding:5px 12px;font-family:var(--b);font-size:15px}
+.slot b{font-family:var(--d);font-size:16px}.slot .bar{flex:none;margin-top:3px}.slot.free{border-style:dashed}
+.tip{position:absolute;background:var(--ink);color:#fbf4e2;font:500 14px/1.3 var(--b);padding:7px 11px;border-radius:6px;width:240px}
+.leg{position:absolute;left:18px;bottom:12px;display:flex;gap:22px;font:500 14.5px var(--b);color:var(--mute);align-items:center}
+.leg span{display:flex;gap:6px;align-items:center}.leg i{display:inline-block;width:18px;height:18px;border-radius:4px}
+.half{position:absolute;top:0;bottom:0;width:700px}.half+.half{border-left:3px double #5a3a22}
+.half h5{margin:0;position:absolute;left:18px;top:12px;font:800 26px var(--d)}
+.half h5 small{font:500 15px var(--b);color:var(--mute);margin-left:10px}
+.cl{position:absolute;width:168px;height:104px;border:2.5px solid var(--ink);border-radius:10px;background:#fffaf0;border-top:10px solid var(--k);text-align:center;padding-top:2px}
+.cl b{font-size:20px}.cl .ch{display:flex;justify-content:center;align-items:center;gap:2px;font-size:13px;color:var(--mute)}.cl .ch img{width:40px;height:32px;object-fit:contain}
+.cl .ft{font:700 17px var(--n);color:var(--blue);display:flex;justify-content:center;gap:4px;align-items:center}
+.cl.done{background:var(--paper2)}.cl.done .ft{color:var(--green);font:700 13px var(--b)}
+.hy{position:absolute;width:156px;height:52px;border:2px solid var(--ink);border-radius:26px;background:#fffaf0;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;font-size:14.5px;font-weight:700;line-height:1;z-index:1}
+.hy i{width:34px;height:34px;border-radius:50%;flex:none;border:1.5px solid var(--ink)}
+.hy small{display:block;font:700 14px var(--n);color:var(--blue);margin-top:2px}
+.hy.lock{border-style:dashed;border-color:#a8946e;color:#8b7860;background:#f7eed8}.hy.lock small{font:500 11.5px var(--b);color:#8b7860}
+.lv{position:absolute;left:14px;right:14px;height:92px;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 8px;border:1px solid #0002}
+.lv .who{width:186px;display:flex;align-items:center;gap:6px;flex:none}.lv .who img{width:58px;height:58px;object-fit:contain}
+.lv .who b{font:700 20px var(--n);display:block;line-height:1}.lv .who span{font-size:14px;line-height:1.05;display:block}
+.a{flex:1;height:74px;border:2px solid var(--ink);border-radius:7px;background:#fffaf0;display:grid;grid-template-columns:50px 1fr;align-items:center;gap:0 4px;padding:2px 6px 2px 2px;color:var(--ink)}
+.a img{width:50px;height:44px;object-fit:contain;grid-row:span 2}
+.a b{font-size:14px;line-height:1.02;align-self:end}
+.a .k{font:500 12px var(--b);color:var(--mute);display:flex;justify-content:space-between;align-items:center;align-self:start}
+.a .k em{font:700 16px var(--n);color:var(--blue);display:flex;gap:3px;align-items:center}
+.a.done{background:var(--paper2);border:1.5px solid #b7a27a}.a.done .k em{color:var(--green);font:700 12px var(--b)}
+.a.no .k em{color:var(--red)}
+.a.lock{background:#fff2;border:1.5px dashed #fff8;color:#fffc}.a.lock img{filter:grayscale(1) brightness(1.4) opacity(.5)}.a.lock .k{color:#fffb}
+.a.void{border:0;background:none}
+</style></head><body>
+<header><div class="wrap">
+<h1>Écrans de recherche : cinq pistes pour mieux lire l'arbre</h1>
+<p class="lead">Rien n'est implémenté. Chaque maquette reprend la même partie en cours (branche Ville, 9 récits en caisse, Fripier à l'étude), avec les portraits du jeu, pour comparer à données égales.</p>
+</div></header>
+<nav><div class="wrap"><a href="#actuel">Aujourd'hui</a><a href="#p1">1 · Cartes refaites</a><a href="#p2">2 · Voies en colonnes</a><a href="#p3">3 · Fiche de détail</a><a href="#p4">4 · Le fil du prochain achat</a><a href="#p5">5 · Une page, une forme</a><a href="#bilan">Bilan</a></div></nav>
+
+<main class="wrap">
+<section id="actuel">
+<h2>Aujourd'hui</h2>
+<p>Captures du jeu (<code>--tree=… --treetout</code>). L'arbre fonctionne, mais sept choses gênent la lecture.</p>
+<div class="shots">
+<figure><img src="actuel_ville.jpg" alt="Page Ville de l'arbre actuel, toutes recherches acquises"><figcaption>Ville : 50 recherches, un seul bloc vert.</figcaption></figure>
+<figure><img src="actuel_heros.jpg" alt="Page Héros de l'arbre actuel"><figcaption>Héros : cinq grandes cartes, les six classes avancées sous l'écran.</figcaption></figure>
+<figure><img src="actuel_donjon.jpg" alt="Page Donjon de l'arbre actuel"><figcaption>Donjon : la moitié gauche n'est qu'un paragraphe.</figcaption></figure>
+</div>
+<ol class="def">
+<li><b>Le prix est la plus petite ligne.</b> Corps 11, sans icône de récit, alors que c'est la première question du joueur.</li>
+<li><b>L'état ne se lit pas.</b> Acquis vert, possible crème, trop cher crème aussi. Rien ne distingue ce que je peux payer maintenant.</li>
+<li><b>Les liens sont des rails.</b> Trait doré de 8 px partagé par les huit filles de la Ferme, et des traits qui passent sous les cartes.</li>
+<li><b>Ça déborde.</b> Trois portraits sortent de la carte (Étages, Agrandir les niveaux), des noms sont coupés (Clocher enterré, Lame de mithril).</li>
+<li><b>Tout est mélangé.</b> Bâtiments, améliorations à rangs et objets de légende sur la même grille, sans titre de voie.</li>
+<li><b>L'explication est dans l'infobulle.</b> Effet, durée, suite, mise en pause de la recherche en cours : rien n'est à l'écran.</li>
+<li><b>La place est mal employée.</b> Vide à gauche du Donjon, cartes Héros aux deux tiers vides, défilement partout.</li>
+</ol>
+</section>
+
+<section id="p1">
+<h2><span class="num">1</span>Cartes refaites</h2>
+<p class="lead">On garde l'arbre et sa grille. On redessine la carte et les liens. La retouche la moins chère.</p>
+<div class="mock"><div class="stage" id="m1" style="height:830px"></div></div>
+<div class="two">
+<div><h3>Ce qui change</h3><ul>
+<li>Pied de carte réservé au prix : icône de récit et nombre à la plume en bleu, corps 19. Rouge s'il manque des récits.</li>
+<li>Acquis : papier terne et coche, la carte recule. Le vert plein disparaît, l'œil va sur ce qui reste.</li>
+<li>En cours : bord orange et barre dans le pied. Rangs : pastilles pleines et vides au lieu d'une phrase.</li>
+<li>Un seul portrait par carte, cadré. Nom ajusté par <code>Registre.fit</code>, deux lignes au plus.</li>
+<li>Liens à l'encre de 2,5 px : pleins depuis un acquis, pointillés sinon.</li>
+</ul></div>
+<div><h3>Limites</h3><ul>
+<li>La grille reste large : la Ferme a toujours huit filles sur un même rail.</li>
+<li>Le détail reste dans l'infobulle.</li>
+<li>Touche <code>_tree_grid</code>, <code>render_tree</code> et <code>_draw_links</code> ; aucune donnée à changer.</li>
+</ul></div></div>
+</section>
+
+<section id="p2">
+<h2><span class="num">2</span>Voies en colonnes</h2>
+<p class="lead">La Ville devient six voies titrées qui se lisent de haut en bas, et les améliorations à rangs quittent l'arbre pour un bandeau de jauges.</p>
+<div class="mock"><div class="stage" id="m2" style="height:796px"></div></div>
+<div class="two">
+<div><h3>Ce qui change</h3><ul>
+<li>Une colonne par voie, à la couleur de son signet de construction. Compteur d'avancement dans le titre.</li>
+<li>Lignes larges : portrait, nom court (celui de la barre de construction), prix à droite. Plus de nom coupé.</li>
+<li>La suite de chaque voie est visible, grisée et en pointillés : on sait vers quoi on va.</li>
+<li>Transporteurs I à V : une seule ligne à cinq pastilles. Étages, Rendement, Vitesse, Courant : des jauges à part.</li>
+<li>Toute la Ville tient sans défilement. Les objets de légende iraient dans un quatrième signet.</li>
+</ul></div>
+<div><h3>Limites</h3><ul>
+<li>Les préalables croisés (Couvre-feu demande Tour et Prison, Consignes demande Transporteurs II et Entrepôt) se disent en texte, plus par un trait.</li>
+<li>Il faut donner une voie à chaque recherche dans <code>D.RESEARCH</code> à la place de <code>pos</code>.</li>
+<li>Montrer la suite rompt la règle actuelle « n'apparaît qu'une fois ses préalables acquis ».</li>
+</ul></div></div>
+</section>
+
+<section id="p3">
+<h2><span class="num">3</span>Fiche de détail</h2>
+<p class="lead">Un clic sélectionne, la fiche à droite explique, un bouton lance. Les cartes rétrécissent, l'arbre tient à l'écran.</p>
+<div class="mock"><div class="stage" id="m3" style="height:830px"></div></div>
+<div class="two">
+<div><h3>Ce qui change</h3><ul>
+<li>Fiche fixe : grand portrait, effet, ce que ça débloque (avec le prix de pose), ce que ça ouvre ensuite.</li>
+<li>Le prix est mis en face de la caisse : « 8 sur vos 9 ». La durée est enfin écrite.</li>
+<li>La mise en pause de la recherche en cours est annoncée avant le clic, pas découverte après.</li>
+<li>Cartes de 92 px : portrait, nom, pastille de prix. Six rangées visibles au lieu de quatre et demie.</li>
+<li>Double clic ou Entrée : lancer sans passer par le bouton.</li>
+</ul></div>
+<div><h3>Limites</h3><ul>
+<li>Un clic de plus pour qui connaît déjà l'arbre (d'où le double clic).</li>
+<li>La fiche prend 390 px : l'arbre perd un quart de sa largeur.</li>
+<li>Réutilise <code>G.research_lines</code> et <code>G.building_promise</code>, déjà écrits pour les bannières.</li>
+</ul></div></div>
+</section>
+
+<section id="p4">
+<h2><span class="num">4</span>Le fil du prochain achat</h2>
+<p class="lead">L'écran répond d'abord à « que puis-je lancer maintenant ? ». Le passé se réduit, le possible grossit, la suite se devine.</p>
+<div class="mock"><div class="stage" id="m4" style="height:860px"></div></div>
+<div class="two">
+<div><h3>Ce qui change</h3><ul>
+<li>Les deux files en tête, avec leur barre : on voit d'un coup d'œil que celle des Héros est libre.</li>
+<li>Pastille bleue sur chaque signet : nombre de recherches payables dans la branche.</li>
+<li>Acquis réduits en médaillons. Seules les recherches possibles sont de vraies cartes.</li>
+<li>Un cran d'avance en silhouette pointillée : « après Fripier ».</li>
+<li>Au survol, le chemin des préalables s'encre en rouge et les autres liens pâlissent.</li>
+</ul></div>
+<div><h3>Limites</h3><ul>
+<li>Les médaillons perdent leur nom en clair (petit, sous le médaillon).</li>
+<li>Deux tailles de nœuds : les liens doivent viser des ancres différentes.</li>
+<li>Se combine bien avec la piste 1 (même carte) et la piste 3 (fiche à la place de l'infobulle).</li>
+</ul></div></div>
+</section>
+
+<section id="p5">
+<h2><span class="num">5</span>Une page, une forme</h2>
+<p class="lead">Les trois branches n'ont pas la même logique : autant leur donner chacune sa mise en page. Ici Héros et Donjon, côte à côte.</p>
+<div class="mock"><div class="stage" id="m5" style="height:800px"></div></div>
+<div class="two">
+<div><h3>Ce qui change</h3><ul>
+<li>Héros en rosace : quatre classes aux coins, chaque classe avancée posée sur le trait qui relie ses deux parents. Les onze recherches tiennent à l'écran, sans défilement.</li>
+<li>Carte de classe resserrée : bandeau à la couleur de la classe, chaîne en trois portraits, prix.</li>
+<li>Donjon en coupe : une strate par niveau, de plus en plus sombre. Monstre et nom du niveau à gauche, ses trois accès alignés par type.</li>
+<li>Le paragraphe d'explication du Donjon disparaît : la coupe le dit.</li>
+</ul></div>
+<div><h3>Limites</h3><ul>
+<li>Trois mises en page à maintenir au lieu d'une grille.</li>
+<li>La rosace ne tient que tant qu'il y a quatre classes de base.</li>
+<li>Dix niveaux en coupe : le Donjon défile encore (sept strates visibles).</li>
+</ul></div></div>
+</section>
+
+<section id="bilan">
+<h2>Bilan</h2>
+<div class="tw"><table>
+<tr><th>Piste</th><th>Règle surtout</th><th>Effort</th><th>Change les données</th></tr>
+<tr><td>1 · Cartes refaites</td><td>Prix, états, débordements, liens (défauts 1 à 4)</td><td>Petit</td><td>Non</td></tr>
+<tr><td>2 · Voies en colonnes</td><td>Mélange et défilement de la Ville (5, 7)</td><td>Moyen</td><td>Oui : une voie par recherche</td></tr>
+<tr><td>3 · Fiche de détail</td><td>Explications cachées (6)</td><td>Moyen</td><td>Non</td></tr>
+<tr><td>4 · Le fil du prochain achat</td><td>États et files (2, 6)</td><td>Moyen</td><td>Non</td></tr>
+<tr><td>5 · Une page, une forme</td><td>Place perdue en Héros et Donjon (7)</td><td>Gros</td><td>Non, mais trois mises en page</td></tr>
+</table></div>
+<div class="reco"><h3>Mon conseil</h3>
+<p>Commencer par la 1, qui corrige quatre défauts sur sept sans rien déplacer, et lui ajouter de la 4 les deux files en tête et les pastilles sur les signets. La 3 vient ensuite si l'infobulle ne suffit plus. La 2 et la 5 sont des refontes : à choisir page par page, la coupe du Donjon étant celle qui rapporte le plus.</p></div>
+</section>
+</main>
+
+<script>
+const R='<svg class="ic" viewBox="0 0 20 16"><path d="M1 2.5C4 1 7.5 1 10 3c2.5-2 6-2 9-.5V14c-3-1.5-6.5-1.5-9 .5-2.5-2-6-2-9-.5z" fill="#fffaf0" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 3v11.5" stroke="currentColor" stroke-width="1.4"/></svg>';
+const RR=R.replace('#fffaf0','#c9a6f0'), RE=R.replace('#fffaf0','#f2c230');
+const im=k=>`<img src="img/${k}.webp" alt="">`;
+const pips=(n,m)=>'<span class="pip">'+Array.from({length:m},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('')+'</span>';
+const price=o=>`${R}${o.cost}`+(o.rare?` ${RR}${o.rare}`:'');
+const HAVE=9;
+// Branche Ville, partie en cours. st : done, busy, open, next (un cran d'avance)
+const V={
+taverne:{n:'Taverne',pos:[0,1],req:[],st:'done'},champ:{n:"Champ d'orge",pos:[0,3],req:[],st:'done'},maison:{n:'Maison des follets',pos:[0,5],req:[],st:'done'},
+boutique:{n:'Boutique',img:'echoppe',pos:[1,0],req:['taverne'],st:'done'},ferme:{n:'Ferme',pos:[1,1],req:['taverne'],st:'done'},brasserie:{n:'Brasserie',pos:[1,3],req:['champ'],st:'done'},
+etages:{n:'Étages',img:'maison',pos:[1,5],req:['maison'],st:'open',cost:8,rk:[1,4]},
+comptoir:{n:'Comptoir commercial',pos:[2,0],req:['ferme'],st:'done'},auberge:{n:'Auberge',pos:[2,1],req:['ferme'],st:'done'},poste:{n:'Poste de garde',pos:[2,2],req:['ferme'],st:'done'},
+pause:{n:'Buvette du personnel',img:'buvette',pos:[2,3],req:['ferme'],st:'done'},entrepot:{n:'Entrepôt',pos:[2,4],req:['ferme'],st:'open',cost:8},
+proprete:{n:'Cabane du balayeur',img:'balayeur',pos:[2,5],req:['ferme'],st:'done'},transport:{n:'Transporteurs',img:'champ',pos:[2,6],req:['ferme'],st:'done'},
+rendement:{n:'Rendement',img:'fonderie',pos:[2,8],req:['ferme'],st:'open',cost:10,rk:[1,10]},
+fripier:{n:'Fripier',pos:[3,0],req:['comptoir'],st:'busy',k:79},guilde:{n:'Guilde des aventuriers',pos:[3,1],req:['auberge'],st:'open',cost:10},
+carriere:{n:'Carrière',pos:[3,2],req:['poste'],st:'open',cost:6},vitesse:{n:'Transporteurs rapides',img:'brasserie',pos:[3,3],req:['transport'],st:'open',cost:4,rk:[0,10]},
+prime:{n:'Prime de pénibilité',img:'buvette',pos:[3,4],req:['transport'],st:'open',cost:10,rare:1},fleurs:{n:'Parterre de fleurs',pos:[3,5],req:['proprete'],st:'open',cost:2},
+transport_2:{n:'Transporteurs II',img:'champ',pos:[3,6],req:['transport'],st:'open',cost:12},balai:{n:'Balais de taverne',img:'balayeur',pos:[3,7],req:['proprete'],st:'open',cost:6},
+canaux:{n:'Rus enchantés',img:'fonderie',pos:[4,3],req:['transport'],st:'open',cost:8},ponts:{n:'Ponts',img:'embarcadere',pos:[4,4],req:['transport'],st:'open',cost:8},
+ecurie:{n:'Écurie',pos:[4,0],req:['fripier'],st:'next',after:'Fripier'},arene:{n:'Place des Bagarres',pos:[4,1],req:['guilde'],st:'next',after:'Guilde'},
+tour:{n:'Tour de garde',pos:[4,2],req:['carriere'],st:'next',after:'Carrière'},lampion:{n:'Réverbère',pos:[4,5],req:['fleurs'],st:'next',after:'Fleurs'},
+transport_3:{n:'Transporteurs III',img:'champ',pos:[4,6],req:['transport_2'],st:'next',after:'Transp. II'}};
+for(const k in V){V[k].id=k;V[k].img??=k;V[k].ok=V[k].st=='open'&&V[k].cost<=HAVE&&!V[k].rare}
+
+function head(on,badges){const t=['Héros','Ville','Donjon'];
+ return `<div class="hd"><span class="t">Arbre de recherche</span>`+t.map((x,i)=>`<span class="tab ${x==on?'on':''}">${x}${badges?`<span class="bd">${badges[i]}</span>`:''}</span>`).join('')+
+ `<span class="wal"><span>${R}9</span><span>${RR}0</span><span style="color:var(--gold)">● 133</span></span><span class="tab" style="padding:5px 12px">×</span></div>`}
+function card(o,x,y,w,h,extra=''){let cls=o.st=='next'?'ghost':o.st, ft='';
+ if(o.st=='done')ft='✓ acquis';else if(o.st=='busy')ft=`<span class="bar"><i style="width:${o.k}%"></i></span>${o.k} %`;
+ else if(o.st=='next')ft='après '+o.after;else{ft=price(o);if(!o.ok)cls+=' no'}
+ return `<div class="c ${cls} ${extra}" style="left:${x}px;top:${y}px;${w?`width:${w}px;height:${h}px`:''}">${o.rk?`<span class="rk">${pips(o.rk[0],Math.min(o.rk[1],5))}</span>`:''}${im(o.img)}<span class="nm">${o.n}</span><span class="ft">${ft}</span></div>`}
+function links(ns,geo,W,H,hot){let s='';
+ for(const o of ns)for(const r of o.req){const p=V[r];if(!geo[r])continue;const a=geo[r],b=geo[o.id],my=b.t-13;
+  const on=hot&&hot.includes(o.id)&&hot.includes(r), solid=p.st=='done';
+  s+=`<path d="M${a.cx} ${a.b}V${my}H${b.cx}V${b.t}" fill="none" stroke="${on?'#a8261c':solid?'#2b1d12':'#a8946e'}" stroke-width="${on?5:2.5}" ${solid||on?'':'stroke-dasharray="5 5"'} opacity="${hot&&!on?.45:1}"/>`}
+ return `<svg class="ln" width="${W}" height="${H}">${s}</svg>`}
+
+// 1 : cartes refaites, même grille
+(()=>{const ns=Object.values(V).filter(o=>o.st!='next'),px=(1400-36-116)/8,py=150,geo={};let h='';
+ for(const o of ns){const x=18+o.pos[1]*px,y=82+o.pos[0]*py;geo[o.id]={cx:x+58,t:y,b:y+128};h+=card(o,x,y)}
+ m1.innerHTML=head('Ville')+links(ns,geo,1400,830)+h})();
+
+// 2 : voies
+(()=>{const L=[['Vivres et négoce','#b0562a',[['taverne','Taverne','d'],['ferme','Ferme','d'],['echoppe','Boutique','d'],['comptoir','Comptoir','d'],['fripier','Fripier','b'],['ecurie','Écurie','l',12,1],['bains','Bains','l',10,1]]],
+ ['Accueil des héros','#2f5f9a',[['auberge','Auberge','d'],['guilde','Guilde','n',10],['arene','Bagarres','l',12,1],['camp','Camp','l',15,2]]],
+ ['Garde','#4a4a7a',[['poste','Poste de garde','d'],['carriere','Carrière','o',6],['poste','Prison','o',6],['tour','Tour de garde','l',10,1],['muraille','Muraille','l',10,1],['porte','Porte','l',5,1],['poste','Couvre-feu','l',8,1]]],
+ ['Personnel','#a04a78',[['champ','Champ d’orge','d'],['brasserie','Brasserie','d'],['maison','Maison des follets','d'],['buvette','Buvette','d'],['buvette','Prime','n',10,1]]],
+ ['Transport','#2a7f8f',[['champ','Transporteurs<br>'+pips(1,5),'p',12],['entrepot','Entrepôt','o',8],['fonderie','Rus enchantés','o',8],['embarcadere','Ponts','o',8],['entrepot','Consignes','l',12,2],['entrepot','Entrepôt spé.','l',10]]],
+ ['Propreté et décor','#4f7f2f',[['balayeur','Balayeur','d'],['balayeur','Balais de taverne','o',6],['fleurs','Fleurs','o',2],['lampion','Réverbère','l',2],['fontaine','Fontaine','l',3],['kiosque','Estrade','l',4],['statue','Statue','l',4]]]];
+ let h=head('Ville');L.forEach(([t,c,rs],i)=>{const d=rs.filter(r=>r[2]=='d').length;
+  h+=`<div class="lane" style="left:${18+i*228.8}px"><h4 style="background:${c}">${t}<small>${d}/${rs.length}</small></h4><div class="body">`+rs.map(([g,n,s,co,ra])=>{
+   const p=s=='d'?'✓':s=='b'?'79 %':s=='p'?R+co:price({cost:co,rare:ra});
+   return `<div class="r ${{d:'done',b:'busy',l:'lock',n:'no',o:'',p:'no'}[s]}">${im(g)}<span class="nm">${n}</span><span class="p">${p}</span></div>`}).join('')+`</div></div>`});
+ const G=[['maison','Étages','Niveau 2 permis · suivant : niveau 3',1,4,8,1],['ferme','Rendement','+10 % de production · suivant : +20 %',1,10,10,0],['brasserie','Transporteurs rapides','+10 % de vitesse par rang',0,10,4,1],['fonderie','Courant des rus','+25 % de débit · après Rus enchantés',0,5,6,-1]];
+ h+=`<div class="band"><h4>Améliorations à rangs <span style="font:500 15px var(--b);color:var(--mute)">· chaque rang coûte plus cher que le précédent</span></h4><div class="gs">`+G.map(([g,n,e,r,m,c,ok])=>
+  `<div class="g">${im(g)}<b>${n}</b><span class="ef">${e}</span><div class="row">${pips(r,m)}${ok<0?'<span class="ef">verrouillé</span>':`<span class="btn ${ok?'':'off'}">${R}${c}</span>`}</div></div>`).join('')+`</div></div>`;
+ m2.innerHTML=h})();
+
+// 3 : fiche de détail
+(()=>{const ns=Object.values(V).filter(o=>o.st!='next'),px=(990-92)/8,py=122,geo={};let h='';
+ for(const o of ns){const x=14+o.pos[1]*px,y=84+o.pos[0]*py;geo[o.id]={cx:x+46,t:y,b:y+100};h+=card(o,x,y,92,100,o.id=='entrepot'?'sel':'')}
+ const f=`<div class="fiche"><img class="big" src="img/entrepot.webp" alt=""><div class="tag">Bâtiment · voie Transport</div><h4>Entrepôt</h4>
+ <p>Un hangar relié par les routes des employés : le surplus des producteurs y attend preneur, et un atelier peut se bâtir loin de son fournisseur.</p>
+ <dl><dt>Débloque</dt><dd>Entrepôt, 3×3, <span class="pn" style="font-size:17px">70</span> or à la pose, sans employé</dd>
+ <dt>Ouvre ensuite</dt><dd>Consignes de livraison (avec Transporteurs II)</dd>
+ <dt>Prix</dt><dd><span class="pn">${R} 8</span> sur vos 9 récits</dd><dt>Durée</dt><dd>24 secondes</dd></dl>
+ <div class="go">Rechercher ${R} 8</div><div class="warn">File Ville occupée : le Fripier (79 %) sera mis en pause, sans rien perdre.</div></div>`;
+ m3.innerHTML=head('Ville')+links(ns,geo,1000,830)+h+f;
+ m3.querySelectorAll('.c .nm').forEach(e=>e.style.fontSize='13px');m3.querySelectorAll('.c img').forEach(e=>{e.style.width='60px';e.style.height='42px'});m3.querySelectorAll('.c .ft').forEach(e=>{e.style.height='23px';e.style.fontSize='16px'})})();
+
+// 4 : le fil du prochain achat
+(()=>{const ns=Object.values(V),px=(1400-36-116)/8,py=128,geo={},hot=['taverne','ferme','poste','carriere'];let h='';
+ for(const o of ns){const x=18+o.pos[1]*px,y=158+o.pos[0]*py;
+  if(o.st=='done'){geo[o.id]={cx:x+58,t:y+6,b:y+68};h+=`<div class="med" style="left:${x+27}px;top:${y+6}px;${hot.includes(o.id)?'border:3px solid var(--red)':''}">${im(o.img)}</div><div class="medn" style="left:${x}px;top:${y+74}px"><span>${o.n}</span></div>`}
+  else{geo[o.id]={cx:x+58,t:y,b:y+112};h+=card(o,x,y,116,112,o.id=='carriere'?'sel':'')}}
+ const s=`<div class="slots"><div class="slot free"><b>File Héros : libre</b><br>2 classes à l'étude possible</div><div class="slot"><b>File Ville et Donjon : Fripier</b><div style="display:flex;gap:8px;align-items:center"><span class="bar" style="flex:1"><i style="width:79%"></i></span>79 %</div></div></div>`;
+ const tip=`<div class="tip" style="left:${18+2*px+128}px;top:${158+3*py+8}px"><b>Carrière</b> · 6 récits, 18 s<br>La pierre des fortifications.<br>Chemin : Taverne, Ferme, Poste de garde.<br>Ouvre : Tour de garde.</div>`;
+ const leg=`<div class="leg"><span><i style="border-radius:50%;background:var(--paper2);border:1.5px solid #b7a27a"></i>acquis</span><span><i style="border:2.5px solid var(--ink);background:#fffaf0"></i>possible, prix bleu si payable, rouge sinon</span><span><i style="border:3px solid var(--busy);background:#fff3d6"></i>à l'étude</span><span><i style="border:2px dashed #a8946e"></i>un cran plus loin</span><span><i style="background:var(--red);height:5px"></i>chemin de la recherche survolée</span></div>`;
+ m4.innerHTML=head('Ville',[2,8,1])+s+links(ns,geo,1400,860,hot)+h+tip+leg})();
+
+// 5 : Héros en rosace, Donjon en coupe
+(()=>{const X=[56,476],Y=[96,560],C={g:['Guerrier','#f0602a',0,0,['fonderie','forgeron','mine'],'d'],r:['Ranger','#5cc05a',1,0,['scierie','archerie','bucheron'],'d'],
+ m:['Magicien','#a66cf0',0,1,['mandragore','alambic','echoppe'],'o'],p:['Prêtre','#e8d9a0',1,1,['rucher','ciergerie','temple'],'o']};
+ const ctr=k=>[X[C[k][2]]+84,Y[C[k][3]]+52];let s='',h='';
+ const HY=[['Arbalétrier','g','r',.5,'#1f9aa0','20','6'],['Lame-sort','g','m',.5,'#3a6ad8'],['Traqueur','r','p',.5,'#8a2a2a'],['Nécromancien','m','p',.5,'#5a2a7a'],['Paladin','g','p',.28,'#f2c230'],['Druide','r','m',.28,'#6a9a2a']];
+ for(const [n,a,b,t,col,co,ra] of HY){const A=ctr(a),B=ctr(b),x=A[0]+(B[0]-A[0])*t,y=A[1]+(B[1]-A[1])*t;
+  s+=`<path d="M${A[0]} ${A[1]}L${B[0]} ${B[1]}" stroke="${co?'#2b1d12':'#a8946e'}" stroke-width="2.5" ${co?'':'stroke-dasharray="5 5"'}/>`;
+  h+=`<div class="hy ${co?'':'lock'}" style="left:${x-78}px;top:${y-26}px"><i style="background:linear-gradient(90deg,${C[a][1]} 50%,${C[b][1]} 50%);box-shadow:inset 0 0 0 5px ${col}"></i><span>${n}<small>${co?`${R}${co} ${RR}${ra}`:'après '+(C[a][5]=='d'?C[b][0]:C[a][0])}</small></span></div>`}
+ for(const k in C){const [n,col,i,j,ch,st]=C[k];h+=`<div class="cl ${st=='d'?'done':''}" style="left:${X[i]}px;top:${Y[j]}px;--k:${col}"><b>${n}</b><div class="ch">${ch.map(im).join('→')}</div><div class="ft">${st=='d'?'✓ en ville':`${R}10 ${RR}5`}</div></div>`}
+ const left=`<div class="half" style="left:0"><h5>Héros <small>4 classes, 6 classes avancées entre leurs parents</small></h5><svg class="ln" width="700" height="800">${s}</svg>${h}
+  <div class="leg" style="bottom:22px">${R} récits <span style="margin-left:8px">${RR} peu communs</span><span>pointillé : il manque un parent</span></div></div>`;
+ const F=[['slime','1','Le Marais des slimes',[['gueule','La grotte','Entrée naturelle','d']]],['rat','2','Le Royaume des rats',[['rats','Trappe de la fromagerie','Accès unique','d']]],
+ ['chauve','3','Le Repaire des chauves-souris',[['clocher','Clocher enterré','Prudent','d'],['puits','Monte-seau','Express','o',5],['plongeoir','Saut de l’ange','Casse-cou','o',5]]],
+ ['squelette','4','La Nécropole',[['crypte','Mausolée','Prudent','n',15],['corbillard','Corbillard sur rails','Express','l'],['tombe','Tombe fraîche','Casse-cou','l']]],
+ ['ogre','5','Le Réfectoire des ogres',[['ogres','Grand portail','Prudent','l'],['monteplats','Monte-plats','Express','l'],['marmite','La Marmite','Casse-cou','l']]],
+ ['demon','6','La Fournaise des démons',[['faille','Escalier de basalte','Prudent','l'],['ascenseur','Ascenseur infernal','Express','l'],['toboggan','Toboggan de lave','Casse-cou','l']]],
+ ['poisson','7','Le Lac noir',[['embarcadere','Embarcadère','Prudent','l'],['cloche','Cloche de plongée','Express','l'],['plongeon','Grand plongeoir','Casse-cou','l']]]];
+ const bg=['#e9dcb8','#dccda4','#c9b78c','#a8946e','#86704f','#665238','#4a3a28'];
+ const right=`<div class="half" style="left:700px"><h5>Donjon <small>en coupe : une strate par niveau</small></h5>`+F.map(([m,n,t,acc],i)=>
+  `<div class="lv" style="top:${56+i*104}px;background:${bg[i]};color:${i>3?'#fbf4e2':'var(--ink)'}"><div class="who">${im('mon_'+m)}<div><b>Niv. ${n}</b><span>${t}</span></div></div>`+
+  [0,1,2].map(j=>{const a=acc[j];if(!a)return '<div class="a void"></div>';const [g,nm,k,st,co]=a;
+   return `<div class="a ${{d:'done',o:'',n:'no',l:'lock'}[st]}">${im(g)}<b>${nm}</b><span class="k">${k}<em>${st=='d'?'✓':st=='l'?'':R+co}</em></span></div>`}).join('')+`</div>`).join('')+`</div>`;
+ m5.innerHTML=left+right})();
+
+function fit(){document.querySelectorAll('.mock').forEach(m=>{const s=m.firstElementChild,k=m.clientWidth/1400;s.style.transform=`scale(${k})`;m.style.height=s.offsetHeight*k+'px'})}
+addEventListener('resize',fit);fit();document.fonts?.ready.then(fit);
+</script>
+</body></html>
