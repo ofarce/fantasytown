@@ -14,21 +14,27 @@ const GREEN := Color("#3f7a34")
 const BROWN := Color("#7a5630")
 const VIOLET := Color("#6b4a96")
 const OCRE := Color("#b5791a")
-const TRAY_H := 118
+## largeur de la tranche de signets, collée au bord gauche
+const TR_W := 56
 ## marge de l'interface au bord de l'écran, et largeur de la fiche
 const EDGE := 20
 const INFO_W := 330
 const HOVER_W := 340
-## catégories de la barre de construction (« garde » : recrutement, pas un bâtiment)
+## catégories du menu de construction : un signet par catégorie sur la tranche gauche (« floors » : volet rangé par niveau du donjon)
 const CATS := [
-	{"name": "Ville", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "boutique", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
+	{"name": "Voirie", "col": "#6b5a45", "icon": "route", "ids": ["route", "route_emp", "pont", "canal", "tourniquet", "demolir"]},
+	{"name": "Accueil", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "boutique", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
-	{"name": "Artisanat", "col": "#8b4a20", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "carriere"]},
-	{"name": "Mystique", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe", "rucher", "ciergerie", "temple"]},
-	{"name": "Donjon", "col": "#39404e", "icon": "crypte", "ids": ["rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite",
+	{"name": "Guerrier", "col": "#b8571c", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron"]},
+	{"name": "Ranger", "col": "#3d7a3a", "icon": "archerie", "ids": ["bucheron", "scierie", "archerie"]},
+	{"name": "Magicien", "col": "#54348a", "icon": "echoppe", "ids": ["mandragore", "alambic", "echoppe"]},
+	{"name": "Prêtre", "col": "#857b62", "icon": "temple", "ids": ["rucher", "ciergerie", "temple"]},
+	{"name": "Hybrides", "col": "#8b4a20", "icon": "arbaleterie", "ids": ["arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre"]},
+	{"name": "Légende", "col": "#a8801a", "icon": "lg_lame", "ids": ["lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro"]},
+	{"name": "Donjon", "col": "#39404e", "icon": "crypte", "floors": true, "ids": ["rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite",
 		"faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe",
 		"escalier", "wyverne", "gueule"]},
-	{"name": "Défense", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "prison"]},
+	{"name": "Garde", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "prison", "carriere"]},
 	{"name": "Décor", "col": "#2c6a7c", "icon": "fleurs", "ids": ["fleurs", "lampion", "fontaine", "statue", "kiosque"]},
 ]
 ## noms courts des cartes (le nom complet est dans la fiche au survol)
@@ -132,7 +138,6 @@ var info_tiles: HBoxContainer
 var info_rows: VBoxContainer
 var info_meter: ColorRect
 var info_small: Label
-var bottom_box: HBoxContainer
 var toast_l: Label
 var toast_p: PanelContainer
 var gold_chip: Control
@@ -151,15 +156,23 @@ var cal: Control
 var cal_day := 0
 var cal_flip := 0.0
 var info_alert: Label
-var card_scroll: ScrollContainer
 var s_gold_cap: Label
 var cave_toggle: Button
 ## fiche du donjon (rang, expérience, note), ouverte d'un clic sur la grotte
 var rank_panel: PanelContainer
 var rank_note: Label
-var cat := 0
-var cat_rows: Array = []
+## menu de construction : signets de la tranche (`tab_btns`), un volet par catégorie (`volets`), catégorie ouverte `cat` (-1 : aucune),
+## épinglée d'un clic `pin` ; lignes du volet Donjon (`floor_rows`)
+var cat := -1
+var pin := -1
+var tranche: VBoxContainer
 var tab_btns: Array = []
+var volets: Array = []
+var floor_rows: Array = []
+var res_btn: Button
+var volet_t := 0.0
+var mute_rect := Rect2()
+var hover_y := 0.0
 var cards := {}
 var mode_l: Label
 var shown_mode := "?"
@@ -854,7 +867,7 @@ func _build_info() -> void:
 	info = panel()
 	info.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	info.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	info.offset_left = EDGE
+	info.offset_left = TR_W + 10
 	info.offset_bottom = -14
 	info.custom_minimum_size.x = INFO_W
 	info.visible = false
@@ -1046,91 +1059,95 @@ func _render_opts(b) -> void:
 ## Barre de construction : outils (route, démolir) à gauche, puis les bâtiments de la
 ## catégorie choisie par les onglets. Les cartes sont créées une fois, puis mises à jour.
 func _build_bottom() -> void:
-	var left := EDGE + INFO_W + 20
-	var p := panel(Vector2(8, 2))
-	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	p.offset_left = left
-	p.offset_right = -EDGE
-	p.offset_bottom = -14
-	p.offset_top = -14 - TRAY_H
-	add_child(p)
-	bottom_box = HBoxContainer.new()
-	bottom_box.add_theme_constant_override("separation", 4)
-	p.add_child(bottom_box)
-	for id in ["route", "route_emp", "pont", "canal", "tourniquet", "demolir", "recherche"]:
-		bottom_box.add_child(_make_card(id))
-	var sep := ColorRect.new()
-	sep.color = Color(WOOD, 0.3)
-	sep.custom_minimum_size.x = 2
-	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom_box.add_child(sep)
-	# une catégorie trop longue défile à la molette
-	card_scroll = ScrollContainer.new()
-	card_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	bottom_box.add_child(card_scroll)
-	var rows := HBoxContainer.new()
-	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 0)
-	card_scroll.add_child(rows)
-	for ct in CATS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
-		for id in ct.ids:
-			row.add_child(_make_card(id))
-		rows.add_child(row)
-		cat_rows.append(row)
-	hint_l = lbl("Rien à bâtir pour l'instant : ouvrez l'arbre de recherche et dépensez votre premier récit.", 16, Color(INK, 0.75))
-	hint_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rows.add_child(hint_l)
-	# signets posés sur le bord supérieur de la page
-	var tabs := HBoxContainer.new()
-	tabs.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tabs.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	tabs.offset_left = left + 16
-	tabs.offset_right = -EDGE - 10
-	tabs.offset_bottom = -(14 + TRAY_H)
-	tabs.add_theme_constant_override("separation", 5)
-	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(tabs)
+	# tranche : un signet par catégorie, collé au bord gauche ; son volet s'ouvre au survol
+	tranche = VBoxContainer.new()
+	tranche.position = Vector2(0, 96)
+	tranche.add_theme_constant_override("separation", 3)
+	tranche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tranche)
 	for i in CATS.size():
-		var b := Button.new()
-		b.text = CATS[i].name
-		b.icon = bicon(CATS[i].icon)
-		b.add_theme_constant_override("icon_max_width", 30)
-		b.tooltip_text = "Raccourci : %d" % (i + 1)
-		b.focus_mode = Control.FOCUS_NONE
-		b.size_flags_vertical = Control.SIZE_SHRINK_END
-		b.add_theme_font_override("font", Registre.txt)
-		b.add_theme_font_size_override("font_size", 17)
-		b.add_theme_constant_override("h_separation", 6)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-			b.add_theme_color_override(c, Color("#fff5df"))
-		b.pressed.connect(set_cat.bind(i))
-		tabs.add_child(b)
+		var ct: Dictionary = CATS[i]
+		var b := _tranche_btn(Color(ct.col))
+		b.icon = bicon(ct.icon)
+		b.pressed.connect(_on_tab.bind(i))
+		tranche.add_child(b)
 		tab_btns.append(b)
-	mode_l = lbl("", 13, Color.WHITE)
-	mode_l.add_theme_color_override("font_outline_color", WOOD)
-	mode_l.add_theme_constant_override("outline_size", 6)
-	mode_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mode_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mode_l.clip_text = true
-	_gap(tabs, 4)
-	tabs.add_child(mode_l)
-	var help := Button.new()
+		var p := panel(Vector2(8, 6))
+		p.visible = false
+		add_child(p)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		p.add_child(v)
+		var head := HBoxContainer.new()
+		var t := lbl(ct.name, 22, Color(ct.col).darkened(0.2), Registre.tit)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(t)
+		if i < 9:
+			head.add_child(lbl("touche %d" % (i + 1), 12, Color(INK, 0.6)))
+		v.add_child(head)
+		if ct.get("floors", false):
+			# le donjon se range par niveau : numéro, monstre, puis les accès de ce niveau
+			for fi in range(1, D.FLOORS.size()):
+				var f: Dictionary = D.FLOORS[fi]
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 2)
+				var n := lbl(str(fi + 1), 21, INK, Registre.num)
+				n.custom_minimum_size.x = 26
+				n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				row.add_child(n)
+				var mr := _mon_rect(f.mon)
+				mr.custom_minimum_size = Vector2(42, 34)
+				mr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				mr.tooltip_text = "Niveau %d, %s" % [fi + 1, f.n]
+				row.add_child(mr)
+				for id in f.acc:
+					row.add_child(_make_card(id, true))
+				v.add_child(row)
+				floor_rows.append({"row": row, "ids": f.acc})
+		else:
+			var g := GridContainer.new()
+			g.columns = 3
+			g.add_theme_constant_override("h_separation", 2)
+			g.add_theme_constant_override("v_separation", 2)
+			for id in ct.ids:
+				g.add_child(_make_card(id))
+			v.add_child(g)
+		volets.append(p)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 10
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tranche.add_child(gap)
+	res_btn = _tranche_btn(Registre.CUIR)
+	res_btn.icon = bicon("recherche")
+	res_btn.pressed.connect(toggle_tree)
+	res_btn.mouse_entered.connect(_hover_show.bind("recherche", res_btn))
+	res_btn.mouse_exited.connect(_hover_hide.bind("recherche"))
+	tranche.add_child(res_btn)
+	var help := _tranche_btn(Color("#4a3a2c"))
 	help.text = "?"
-	help.custom_minimum_size = Vector2(34, 34)
-	help.focus_mode = Control.FOCUS_NONE
-	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	help.add_theme_font_size_override("font_size", 20)
-	style_button(help)
-	for k in ["normal", "hover", "pressed"]:
-		help.get_theme_stylebox(k).set_corner_radius_all(17)
+	help.add_theme_font_override("font", Registre.num)
+	help.add_theme_font_size_override("font_size", 22)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		help.add_theme_color_override(c, Color("#fff5df"))
 	help.mouse_entered.connect(_hover_show.bind("aide", help))
 	help.mouse_exited.connect(_hover_hide.bind("aide"))
-	tabs.add_child(help)
+	tranche.add_child(help)
+	# ligne du bas : ce qu'on a en main, ou l'invitation à chercher
+	var line := HBoxContainer.new()
+	line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	line.offset_left = TR_W + 10 + INFO_W + 20
+	line.offset_right = -EDGE - 360
+	line.offset_bottom = -12
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(line)
+	mode_l = lbl("", 15, Color.WHITE)
+	hint_l = lbl("Rien à bâtir pour l'instant : ouvrez l'arbre de recherche et dépensez votre premier récit.", 16, Color.WHITE)
+	for l in [mode_l, hint_l]:
+		l.add_theme_color_override("font_outline_color", WOOD)
+		l.add_theme_constant_override("outline_size", 6)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(l)
 	# fiche au survol d'une carte
 	hover = panel(Vector2(11, 7))
 	hover.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -1159,21 +1176,91 @@ func _build_bottom() -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = HOVER_W - 36
 		hv.add_child(l)
-	set_cat(0)
+	set_cat(-1)
 
+## Signet de la tranche : icône seule, arrondi côté ville.
+func _tranche_btn(col: Color) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(TR_W - 8, 40)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.focus_mode = Control.FOCUS_NONE
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 32)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_tranche_style(b, col, false)
+	return b
+
+func _tranche_style(b: Button, col: Color, on: bool) -> void:
+	b.custom_minimum_size.x = TR_W if on else TR_W - 8
+	var c := col.lightened(0.14) if on else col
+	b.add_theme_stylebox_override("normal", Registre.tranche(c))
+	b.add_theme_stylebox_override("pressed", Registre.tranche(c))
+	b.add_theme_stylebox_override("hover", Registre.tranche(col.lightened(0.14)))
+
+## Catégorie d'un bâtiment ou d'un outil (-1 : aucune).
+func cat_of(id: String) -> int:
+	for i in CATS.size():
+		if CATS[i].ids.has(id):
+			return i
+	return -1
+
+## Ouvre le volet de la catégorie `i` (-1 : aucun).
 func set_cat(i: int) -> void:
 	cat = i
-	for j in cat_rows.size():
-		cat_rows[j].visible = j == i
-		var b: Button = tab_btns[j]
-		var on := j == i
-		var col := Color(CATS[j].col)
-		b.custom_minimum_size.y = 46 if on else 37
-		b.add_theme_stylebox_override("normal", Registre.signet(col))
-		b.add_theme_stylebox_override("pressed", Registre.signet(col))
-		b.add_theme_stylebox_override("hover", Registre.signet(col.lightened(0.12)))
-	if card_scroll != null:
-		card_scroll.scroll_horizontal = 0
+	for j in volets.size():
+		volets[j].visible = j == i
+		_tranche_style(tab_btns[j], Color(CATS[j].col), j == i)
+	if hover != null and hover_id != "" and hover_id != "aide" and hover_id != "recherche":
+		hover_id = ""
+		hover.visible = false
+	if i >= 0:
+		_place_volet()
+
+## Le volet se pose à côté de son signet, à la taille de son contenu, sans sortir de l'écran.
+func _place_volet() -> void:
+	var p: PanelContainer = volets[cat]
+	p.reset_size()
+	var h := get_viewport().get_visible_rect().size.y
+	var sz := p.get_combined_minimum_size()
+	p.position = Vector2(TR_W + 6, clampf(tab_btns[cat].global_position.y - 34, 86, maxf(86, h - sz.y - 14)))
+
+## Clic sur un signet : épingle son volet (il reste ouvert), un second clic le libère.
+func _on_tab(i: int) -> void:
+	pin = -1 if pin == i else i
+	mute_rect = Rect2()
+	set_cat(i)
+
+## Survol : le volet s'ouvre sous le signet survolé, reste tant que la souris est dessus, puis se referme (sauf épinglé).
+func _step_volet(real: float) -> void:
+	if tranche == null or hover == null:
+		return
+	tranche.visible = G.started and not G.over
+	if not tranche.visible or ov.visible or tree.visible:
+		if cat != -1:
+			set_cat(-1)
+		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		return
+	var mp := get_viewport().get_mouse_position()
+	var want := -2
+	for j in tab_btns.size():
+		if tab_btns[j].visible and tab_btns[j].get_global_rect().grow(1.5).has_point(mp):
+			want = j
+	# le volet vient de servir : il ne se rouvre pas tant que la souris n'a pas quitté sa place
+	if mute_rect.has_area():
+		if want == -2 and mute_rect.has_point(mp):
+			return
+		mute_rect = Rect2()
+	if want == -2 and cat >= 0 and volets[cat].get_global_rect().grow(12).merge(tab_btns[cat].get_global_rect()).has_point(mp):
+		want = cat
+	if want == -2:
+		volet_t += real
+		if volet_t > 0.3 and cat != pin:
+			set_cat(pin)
+	else:
+		volet_t = 0
+		if want != cat:
+			set_cat(want)
 
 func _build_overlays() -> void:
 	toast_p = PanelContainer.new()
@@ -1488,10 +1575,13 @@ func reward_open() -> bool:
 func _fly_cards(ids: Array) -> void:
 	if ids.is_empty() or G.over:
 		return
-	for i in CATS.size():
-		if CATS[i].ids.has(ids[0]):
-			set_cat(i)
-			break
+	var ci := cat_of(ids[0])
+	if ci >= 0:
+		pin = ci
+		set_cat(ci)
+		get_tree().create_timer(4.0).timeout.connect(func():
+			if pin == ci:
+				pin = -1)
 	render_build()
 	await get_tree().process_frame
 	var srcs := {}
@@ -1502,8 +1592,6 @@ func _fly_cards(ids: Array) -> void:
 		var c: Button = cards[id].b
 		if not c.is_visible_in_tree():
 			continue
-		if card_scroll.is_ancestor_of(c):
-			card_scroll.ensure_control_visible(c)
 		var from: Vector2
 		var sz := Vector2(118, 84)
 		if srcs.has(id) and reward_p.modulate.a > 0.2:
@@ -2441,20 +2529,21 @@ func set_stars(r: int) -> void:
 		stars.text = "★".repeat(r) + "☆".repeat(5 - r)
 
 ## ----------------------------------------------------------- barre de construction
-func _make_card(id: String) -> Button:
+func _make_card(id: String, mini: bool = false) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(86, 0)
+	b.custom_minimum_size = Vector2(74, 58) if mini else Vector2(88, 98)
 	b.focus_mode = Control.FOCUS_NONE
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", -2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(bicon_rect(id, Vector2(78, 54)))
-	var nm: String = SHORT[id] if SHORT.has(id) else D.B[id].name
-	var t := _center_lbl(nm, 14)
-	t.add_theme_font_size_override("font_size", Registre.fit(Registre.txt, nm, 84, 17))
-	v.add_child(t)
+	v.add_child(bicon_rect(id, Vector2(62, 38) if mini else Vector2(78, 54)))
+	if not mini:
+		var nm: String = SHORT[id] if SHORT.has(id) else D.B[id].name
+		var t := _center_lbl(nm, 14)
+		t.add_theme_font_size_override("font_size", Registre.fit(Registre.txt, nm, 84, 17))
+		v.add_child(t)
 	var c := HBoxContainer.new()
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_theme_constant_override("separation", 3)
@@ -2494,7 +2583,7 @@ func _card_info(id: String) -> Dictionary:
 	match id:
 		"aide":
 			r.name = "Commandes"
-			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à %d : catégories · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nF7 : sauvegarder · F8 : charger · G : qualité graphique · M : son · F11 : plein écran" % CATS.size()
+			r.desc = "Clic gauche : choisir, poser\nGlisser : sélectionner les gardes, tracer routes et murailles\nClic droit : annuler, déplacer les gardes\nClic droit maintenu : pivoter la caméra\nClic du milieu maintenu : déplacer la caméra · Molette : zoom\nZQSD / WASD / flèches : caméra\n1 à 9 : volets du menu (clic sur un signet : l'épingler) · R : route · E : route des employés · B : pont · C : canal · X : démolir · T : recherche\nAlt maintenu : indications des bâtiments\nTAB : aventuriers et doléances · P ou Échap : pause · Échap : annuler en cours\nF7 : sauvegarder · F8 : charger · G : qualité graphique · M : son · F11 : plein écran"
 			return r
 		"route":
 			r.name = "Route"
@@ -2557,7 +2646,11 @@ func _card_info(id: String) -> Dictionary:
 
 func _hover_show(id: String, b: Control) -> void:
 	hover_id = id
-	var x := clampf(b.global_position.x + b.size.x / 2 - HOVER_W / 2.0, 12, get_viewport().get_visible_rect().size.x - HOVER_W - 12)
+	var gr := b.get_global_rect()
+	var x := gr.end.x + 10
+	if cat >= 0 and volets[cat].is_ancestor_of(b):
+		x = volets[cat].get_global_rect().end.x + 8
+	hover_y = gr.position.y
 	hover.offset_left = x
 	hover.offset_right = x + HOVER_W
 	_hover_fill()
@@ -2584,8 +2677,10 @@ func _hover_fill() -> void:
 	h_note.visible = inf.note != ""
 	h_why.text = inf.why
 	h_why.visible = inf.why != ""
-	# ancrée en bas : la fiche repousse vers le haut selon son contenu
-	hover.offset_bottom = -(14 + TRAY_H + 52)
+	# à la hauteur de la carte survolée, sans sortir de l'écran (ancrée en bas, elle pousse vers le haut)
+	var vh := get_viewport().get_visible_rect().size.y
+	var hh := maxf(hover.size.y, hover.get_combined_minimum_size().y)
+	hover.offset_bottom = clampf(hover_y, 86, maxf(86, vh - hh - 14)) + hh - vh
 	hover.offset_top = hover.offset_bottom
 
 func render_build() -> void:
@@ -2594,9 +2689,6 @@ func render_build() -> void:
 	var m: String = G.build_mode
 	if m != shown_mode:
 		shown_mode = m
-		for i in CATS.size():
-			if CATS[i].ids.has(m) and i != cat:
-				set_cat(i)
 		if m == "":
 			mode_l.text = ""
 		else:
@@ -2611,14 +2703,18 @@ func render_build() -> void:
 		if any and first_cat < 0:
 			first_cat = i
 	hint_l.visible = first_cat < 0
-	if first_cat >= 0 and not tab_btns[cat].visible:
-		set_cat(first_cat)
+	if pin >= 0 and not tab_btns[pin].visible:
+		pin = -1
+	if cat >= 0 and not tab_btns[cat].visible:
+		set_cat(-1)
+	for fr in floor_rows:
+		fr.row.visible = fr.ids.any(func(x): return G.bld_known(x))
 	var todo: bool = D.RESEARCH.keys().any(func(r): return G.can_research(r) and G.research_rank(r) == 0)
 	for id in cards:
 		var c: Dictionary = cards[id]
 		var inf := _card_info(id)
 		var b: Button = c.b
-		var on := 1 if m == id or (id == "recherche" and todo) else 0
+		var on := 1 if m == id else 0
 		b.visible = G.bld_known(id)
 		b.disabled = inf.why != ""
 		if c.on != on:
@@ -2629,6 +2725,9 @@ func render_build() -> void:
 			c.gold.add_theme_color_override("font_color", RED if G.gold < inf.gold else BLUE)
 		if c.stone != null:
 			c.stone.add_theme_color_override("font_color", RED if st < inf.stone else BLUE)
+	_tranche_style(res_btn, RED if todo else Registre.CUIR, tree.visible)
+	if cat >= 0:
+		_place_volet()
 	if hover_id != "":
 		_hover_fill()
 
@@ -2639,6 +2738,10 @@ func _on_bld(id: String) -> void:
 		G.cancel_build()
 	else:
 		G.start_build(id)
+		# le bâtiment est en main : le volet se referme, sauf s'il est épinglé
+		if cat >= 0 and cat != pin:
+			mute_rect = volets[cat].get_global_rect().grow(12)
+			set_cat(pin)
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
@@ -2650,9 +2753,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if ov.visible or tree.visible:
 		return
 	match k.physical_keycode:
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			if tab_btns[k.physical_keycode - KEY_1].visible:
-				set_cat(k.physical_keycode - KEY_1)
+				_on_tab(k.physical_keycode - KEY_1)
 		KEY_R:
 			if G.ghost != null and not Site.FIXED.has(G.build_mode):
 				G.rotate_ghost(-1 if k.shift_pressed else 1)
@@ -3475,6 +3578,7 @@ func step(real: float) -> void:
 		if reward_p.modulate.a <= 0:
 			reward_p.visible = false
 	_step_new(real)
+	_step_volet(real)
 	_step_harvest()
 
 ## Badge « Nouveau ! » des cartes jamais posées, et onglet qui pulse tant qu'il en cache une.

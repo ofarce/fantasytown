@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquettes : le ruban de construction, cinq rangements</title>
+<!-- ruban.html?p=0..10 (0 : ruban actuel), a..e (refontes), f1..f5 (base retenue ; &r=1 : colonne repliée) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Alegreya:wght@500;700;800&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:1600px;height:900px;overflow:hidden}
+#s{position:relative;width:1600px;height:900px;overflow:hidden;background:url(img/bg.jpg) 0 0/1600px 900px;font:700 18px/1.2 Alegreya,serif;color:#33241c;--neg:#b3261a;--price:#2c4a7c}
+.i{display:inline-block;flex:none}.i svg{display:block;width:100%;height:100%}img{display:block;object-fit:contain}.f{display:flex;align-items:center}.sp{flex:1}
+.pn{position:absolute;background:linear-gradient(100deg,#f8efd8,#f4e8cb 60%,#e8d8b2);border:7px solid #6a2019;border-radius:9px;box-shadow:0 5px 12px #0008,inset 0 0 0 1px #3d100c,inset 0 0 9px #8a6a3a66}
+.pn:before{content:"";position:absolute;inset:-5px;border:1.5px dashed #e0a860;border-radius:7px;pointer-events:none}
+.in{position:relative;z-index:1}
+.tl{left:20px;top:16px;width:470px;height:64px}.tc{left:560px;top:16px;width:510px;height:64px}
+.tl .in,.tc .in{height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.rt{right:20px;top:16px;width:326px}.rt .in{padding:16px;background:linear-gradient(90deg,#0000 39px,#c9564a88 39px 41px,#0000 41px) 0 96px/100% 358px no-repeat}
+.fo{left:20px;top:676px;width:330px;height:206px}.fo .in{padding:15px 18px}
+.tr{left:370px;top:var(--top,768px);width:1210px;height:calc(886px - var(--top,768px))}
+.tr>.in{height:100%;display:flex;align-items:flex-end;gap:4px;padding:0 14px 6px}.clip>.in{overflow:hidden}
+.tabs{position:absolute;left:390px;bottom:calc(900px - var(--top,768px));display:flex;align-items:flex-end;gap:5px}
+.tab{height:37px;padding:0 13px;display:flex;align-items:center;gap:6px;font-size:17px;color:#fff5df;border-radius:6px 6px 0 0;text-shadow:0 1px 2px #0008}.tab img{width:30px;height:25px}.tab.on{height:45px}
+h2{font:700 30px/1 Alegreya,serif}.n{font-family:Kalam,cursive;font-weight:700}.neg{color:var(--neg)}
+.r{gap:6px;font-size:23px}.r small{font-size:17px}
+.it{position:relative;flex:none;width:84px;text-align:center;font-size:15px;line-height:1.1;white-space:nowrap}.it img{width:78px;height:58px;margin:0 auto}.it>.i{display:block;margin:0 auto 2px}.it s{display:block;text-decoration:none;font:700 18px/1.15 Kalam;color:var(--price)}
+.pop{justify-content:space-between;margin:10px 0 9px}.pop .f{gap:3px}
+.lv{height:36px;gap:7px;font-size:16.5px;white-space:nowrap;border-bottom:1px solid #8fa9c9}.lv .no{width:22px;flex:none;font-size:18px}.lv img{width:30px;height:28px}.lv.on{background:#b3261a1c}
+.bt{gap:7px;padding:3px 0 10px}.btn{flex:1;text-align:center;white-space:nowrap;font-size:16px;line-height:1;padding:9px 4px;border:2.5px solid #33241c;border-radius:5px;background:#fff8}.btn.m{border-color:#b3261a;color:#b3261a}
+.pay{font-size:18px;line-height:1.35;padding-top:8px;border-top:3px double #33241c}
+.spd{gap:9px}.spd span{opacity:.6}.spd .on{opacity:1;width:38px;height:38px;display:grid;place-items:center;border:3px solid #b3261a;border-radius:50%;color:#b3261a}
+.g{width:104px;height:13px;border:2px solid #33241c}.g b{display:block;height:100%;width:17%;background:#b3261a}
+.al{position:absolute;right:16px;top:17px;color:#b3261a;font:700 19px Kalam;transform:rotate(-5deg);white-space:nowrap}
+.sep{flex:none;align-self:stretch;width:2px;margin:10px 5px;background:#33241c4d}
+/* outils réduits (commun aux cinq pistes) */
+.tools{flex:none;display:grid;grid-template-columns:repeat(4,44px);gap:5px;align-self:center}
+.tools span{height:44px;border:2px solid #33241c;border-radius:5px;background:#fff8;display:grid;place-items:center;position:relative}.tools .i{width:32px;height:32px}
+.tools kbd{position:absolute;right:2px;bottom:-1px;font:700 12px Kalam;color:#33241c}
+/* annotations de la planche */
+.note{position:absolute;z-index:9;font:700 21px/1.15 Kalam;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000,0 2px 6px #000;white-space:nowrap}
+.fade{position:absolute;right:0;top:0;bottom:0;width:90px;z-index:2;background:linear-gradient(90deg,#f4e8cb00,#e8d8b2)}
+.cap{font:500 15px/1 Alegreya;letter-spacing:.08em;text-transform:uppercase;color:#33241cb0;white-space:nowrap}
+/* 1 sous-signets */
+.sub{position:absolute;z-index:2;left:226px;top:5px;display:flex;gap:4px}.sub span{font-size:17px;padding:3px 14px 4px;border-radius:0 0 7px 7px;border:2px solid #33241c55;border-top:0;color:#33241cb0}.sub .on{background:#8b4a20;border-color:#8b4a20;color:#fff5df}.sub small{font:700 14px Kalam;opacity:.8;margin-left:5px}
+/* 2 piles */
+.pile{flex:none;width:104px;margin-right:10px}.pile .it{width:104px}.pile .st{position:relative;width:80px;height:56px;margin:0 auto 4px}
+.pile .st i{position:absolute;inset:0;background:#fbf4e2;border:2px solid #33241c;border-radius:5px;box-shadow:0 1px 2px #0004}.pile .st i:nth-child(1){transform:rotate(-7deg) translate(-5px,1px)}.pile .st i:nth-child(2){transform:rotate(5deg) translate(5px,0)}
+.pile .st img{position:absolute;inset:2px 3px;width:74px;height:52px}.pile .st b{position:absolute;right:-11px;top:-4px;width:26px;height:26px;border-radius:50%;background:#b3261a;color:#fff5df;font:700 17px/26px Kalam;text-align:center;z-index:2}
+.pile.on .st i:last-of-type{background:#ffe9a8}
+.fan{position:absolute;z-index:8;background:#fbf4e2;border:2px solid #33241c;border-radius:6px;box-shadow:0 8px 18px #000a;padding:9px 12px 8px;display:flex;align-items:center;gap:2px}
+.fan:after{content:"";position:absolute;left:var(--tx,60px);bottom:-13px;width:22px;height:22px;background:#fbf4e2;border:solid #33241c;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fan .ar{font:700 26px Kalam;color:#8b4a20;margin:0 2px 26px}.fan .cap{position:absolute;left:12px;top:-24px;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000}
+/* 3 casier */
+.cas{left:370px;top:344px;width:880px;height:408px;border-bottom:0;border-radius:9px 9px 0 0;box-shadow:0 -3px 12px #0006,inset 0 0 0 1px #3d100c}.cas:before{border-bottom:0}.grid{position:absolute;inset:12px 16px 0;display:grid;grid-template-columns:3fr 3fr 1fr;grid-template-rows:auto auto;gap:6px 22px;align-content:start}
+.grp{border-top:2px solid #33241c;padding-top:5px}.grp .cap{display:flex;justify-content:space-between;margin-bottom:3px}.grp .row{display:flex;gap:2px}.grp.w{grid-column:1/3}
+.line{position:absolute;left:14px;right:14px;bottom:118px;border-top:3px double #33241c}
+/* 4 épingles et recherche */
+.pin{position:relative}.pin kbd{position:absolute;left:2px;top:6px;width:22px;height:22px;border-radius:50%;background:#33241c;color:#fff5df;font:700 15px/22px Kalam;z-index:2}
+.pin.vide img{visibility:hidden}.pin.vide:before{content:"";position:absolute;left:8px;right:8px;top:8px;height:56px;border:2px dashed #33241c66;border-radius:5px}
+.all{flex:none;white-space:nowrap;align-self:center;margin-left:auto;padding:10px 16px;border:2.5px solid #b3261a;color:#b3261a;border-radius:5px;background:#fff8;text-align:center;font-size:18px;line-height:1.15}.all small{display:block;font:700 15px Kalam;color:#33241c}
+.dim{position:absolute;inset:0;background:#1a0f0a66;z-index:6}
+.cat{left:505px;top:196px;width:640px;z-index:7}.cat .in{padding:16px 20px 14px}
+.q{display:flex;align-items:center;gap:10px;border:2.5px solid #33241c;border-radius:5px;background:#fffdf4;padding:7px 12px;font:700 24px Kalam}.q u{text-decoration:none;border-right:3px solid #b3261a;padding-right:2px}.q .cap{margin-left:auto}
+.fil{display:flex;gap:6px;margin:10px 0 6px}.fil span{font-size:15px;padding:2px 10px;border-radius:99px;border:2px solid #33241c55;color:#33241cb0}.fil .on{background:#33241c;color:#fff5df;border-color:#33241c}
+.res{display:flex;align-items:center;gap:12px;padding:3px 8px;border-bottom:1px solid #8fa9c9;font-size:19px}.res img{width:66px;height:48px}.res em{font:500 15px Alegreya;color:#33241cb0;font-style:normal}.res s{text-decoration:none;font:700 20px Kalam;color:var(--price);width:54px;text-align:right}.res .st{font-size:22px;color:#33241c55}.res .st.y{color:#c9941a}
+.res.on{background:#b3261a1c;outline:2px solid #b3261a;border-radius:4px}.res mark{background:#ffe07a;color:inherit}
+.keys{margin-top:10px;font:500 15px Alegreya;color:#33241cb0;display:flex;gap:18px}
+/* 5 ruban qui conseille */
+.sec{flex:none;display:flex;flex-direction:column;justify-content:flex-end;height:100%}.sec .cap{margin:0 0 3px 6px}.sec .row{display:flex;gap:4px}.sec.need .cap{color:#b3261a}
+.why{display:block;font:700 14px/1.05 Kalam;color:#b3261a;white-space:nowrap}.need .it{width:104px}.need .it s{display:none}
+
+/* 6 roue */
+.p6 .tr{width:236px}.fan.nt:after{display:none}.fan.nt{padding:5px 8px}
+/* 7 deux rangs */
+.rows{display:flex;flex-direction:column;gap:5px;align-self:center}.rows .row{display:flex;gap:3px}
+.mi{flex:none;width:70px;text-align:center}.mi img{width:64px;height:46px;margin:0 auto}.mi s{display:block;text-decoration:none;font:700 16px/1 Kalam;color:var(--price)}.mi.on{background:#ffe9a8;outline:2px solid #33241c;border-radius:5px}
+.tip{font-size:17px;line-height:1.25;white-space:nowrap;display:block}.tip em{font:500 15px Alegreya;font-style:normal;color:#33241cb0}.tip .n{color:var(--price);font-size:19px}
+/* 8 loupe */
+.dock{display:flex;align-items:flex-end;gap:2px;align-self:flex-end;padding-bottom:24px}.dk{position:relative;flex:none}.dk img{width:100%;height:auto;aspect-ratio:9/7}
+.dk b{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:17px}.dk b s{text-decoration:none;font:700 18px Kalam;color:var(--price);margin-left:4px}
+/* 9 */
+.why.ok{color:#2f6b4a}.why.ink{color:#33241c}
+/* 10 */
+.t10{gap:3px}.t10 .tab{padding:0 9px;font-size:15px}.t10 .tab.on{padding:0 11px;font-size:17px}
+/* refontes de toute l'interface */
+.pad>.in{padding:12px 16px;height:100%}.r{white-space:nowrap}.cz .r{font-size:20px}.cz .r small{font-size:15px}.scr>.gc{margin-right:10px}.vt.l .tab.on{padding-left:26px}.vt.l .tab:not(.on){filter:brightness(.82)}.pad2>.in{padding:12px;height:100%}
+.slim>.in{padding:0 14px;height:100%;display:flex;align-items:center;gap:14px}.slim .r{font-size:20px}.slim .r small{font-size:15px}
+.vt{position:absolute;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.vt .tab,.vt .tab.on{height:42px;border-radius:0 6px 6px 0;padding:0 9px}.vt .tab.on{padding-right:16px}
+.vt.l{align-items:flex-end}.vt.l .tab,.vt.l .tab.on{border-radius:6px 0 0 6px}
+.g3{display:grid;grid-template-columns:repeat(3,84px);gap:2px}.g4{display:grid;grid-template-columns:repeat(4,84px);gap:2px}
+.scr{position:relative;overflow:hidden}.scr:after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(#f4e8cb00,#f1e3c2)}
+.rail{position:absolute;right:0;top:0;width:4px;height:100%;background:#33241c1f;border-radius:3px}.rail:after{content:"";position:absolute;inset:0 0 45% 0;background:#6a2019;border-radius:3px}
+.gc{margin:6px 0 2px;border-top:2px solid #33241c;padding-top:3px;display:flex;justify-content:space-between}
+.chip{width:44px;height:40px;border-radius:5px;display:grid;place-items:center;flex:none}.chip img{width:36px;height:30px}.chip.on{outline:3px solid #ffd96a;outline-offset:-1px;box-shadow:0 0 0 2px #33241c}
+.fr{position:relative;display:block;flex:none;width:40px;height:40px;border-bottom:3px solid #8fa9c9}.fr img{width:34px;height:30px;margin:5px auto 0}.fr b{position:absolute;left:-1px;top:-4px;font-size:14px}.fr.on{border-color:#b3261a;background:#b3261a1c}
+.cl{display:flex;align-items:center;gap:6px;height:25px;font-size:16px;padding:0 6px;border-left:6px solid var(--c);white-space:nowrap}.cl img{width:26px;height:20px}.cl .i{margin:0 2px}.cl.on{background:var(--c);color:#fff5df}.cl .n{margin-left:auto;font-size:15px}
+.it.s{width:80px;font-size:14.5px}.it.s img{width:60px;height:42px}.it.s s{font-size:16px}.it.hov{background:#ffe9a8;outline:2px solid #33241c;border-radius:5px}
+.spine{align-self:stretch;width:9px;margin:0 10px;border:solid #33241c55;border-width:0 1px;background:linear-gradient(90deg,#0002,#0000 40%,#0000 60%,#0002)}
+.dots{display:flex;gap:6px;align-items:center}.dots i{width:9px;height:9px;border-radius:50%;border:2px solid #33241c}.dots i.on{background:#33241c}
+
+/* base retenue : bandeau, colonne repliable à gauche, signets par classe (f1 à f5, &r=1 : repliée) */
+.vt.f{gap:3px}.vt.f .tab,.vt.f .tab.on{height:40px}.vt.f .tab.pli{height:30px;background:#6a2019;font:700 20px Kalam;padding:0 13px}
+.ln{display:flex;align-items:center;gap:8px;height:50px;border-bottom:1px solid #8fa9c9;font-size:17px;white-space:nowrap;margin-right:8px}.ln img{width:56px;height:42px;flex:none}.ln small{display:block;font:700 13.5px/1 Kalam;color:#33241c99}.ln small.neg{color:#b3261a}.ln s{text-decoration:none;font:700 19px Kalam;color:var(--price);margin-left:auto}
+.rl{height:60px;margin-bottom:1px;text-align:center;font-size:13px;line-height:1;border-left:5px solid var(--c);padding-top:4px}.rl img,.rl .i{width:46px;height:36px;margin:0 auto 2px;display:block}.rl.on{background:var(--c);color:#fff5df}
+.dw{height:30px;margin-top:3px}.dw.cl .n{font-size:16px}
+.fl{display:flex;align-items:center;gap:2px;height:65px;border-bottom:1px solid #8fa9c9}.fl.on{background:#b3261a1c}.fl .lb{width:64px;flex:none;display:flex;align-items:center;gap:2px}.fl .lb b{font-size:19px;width:20px}.fl .lb img{width:40px;height:36px}.fl .mi{width:70px}
+</style></head><body><div id="s"></div>
+<script src="icons.js"></script>
+<script>
+const p=new URLSearchParams(location.search).get('p')||'0',S=document.getElementById('s');
+const B={taverne:['Taverne',50],auberge:['Auberge',120],temple:['Temple',115],boutique:['Boutique',50],mine:['Mine de fer',90],fonderie:['Fonderie',110],ecurie:['Écurie',165],forgeron:['Forge',100],arbaleterie:['Arbalèterie',140],fourbisseur:['Fourbisseur',160],serre:['Serre',150],tonnelier:['Pieux',140],funebre:['Funèbre',170],lg_lame:['Forge-étoile',260],lg_arba:['Horlogerie',240],lg_druide:['Bosquet',250],lg_traqueur:['Spectres',240],lg_paladin:['Jugement',270],lg_necro:['Observatoire',260],forge_benie:['Forge bénie',150],bucheron:['Bûcheron',70],scierie:['Scierie',90],mandragore:['Mandragores',90],alambic:['Alambic',130],rucher:['Rucher',90],ciergerie:['Ciergerie',115],carriere:['Carrière',120],archerie:['Archerie',90],echoppe:['Enchanteur',115],comptoir:['Comptoir',45],bains:['Bains',110],fripier:['Fripier',105],tour:['Tour',180],muraille:['Muraille',4],porte:['Porte',15],poste:['Gardes',150],prison:['Prison',120],ferme:['Ferme',30],champ:["Champ d'orge",60],brasserie:['Brasserie',120],guilde:['Guilde',150],rats:['Fromagerie',90],clocher:['Clocher',120],puits:['Monte-seau',150],plongeoir:['Saut',75],crypte:['Mausolée',210],corbillard:['Corbillard',255],tombe:['Tombe',120],ogres:['Portail',330],monteplats:['Monte-plats',390],marmite:['Marmite',195],faille:['Basalte',525],ascenseur:['Ascenseur',630],toboggan:['Toboggan',315],embarcadere:['Barque',750],cloche:['Cloche',900],plongeon:['Plongeoir',450],galerie:['Galerie',975],wagonnet:['Wagonnet',1170],tyrolienne:['Tyrolienne',585],bibliotheque:['Passage',1200],portail:['Runes',1440],trappe:['Trappe',720],escalier:['Escalier',1500],wyverne:['Wyverne',1800],gueule:['Gueule',900],arene:['Bagarres',180],camp:['Entraînement',210],maison:['Maison',40],entrepot:['Entrepôt',70],buvette:['Buvette',105],balayeur:['Balayeur',90],fleurs:['Fleurs',10],lampion:['Réverbère',15],fontaine:['Fontaine',90],statue:['Statue',135],kiosque:['Barde',110]};
+const DON=['rats','clocher','puits','plongeoir','crypte','corbillard','tombe','ogres','monteplats','marmite','faille','ascenseur','toboggan','embarcadere','cloche','plongeon','galerie','wagonnet','tyrolienne','bibliotheque','portail','trappe','escalier','wyverne','gueule'];
+const ART=['mine','fonderie','forgeron','bucheron','scierie','archerie','arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre','lg_lame','lg_arba','lg_druide','lg_traqueur','lg_paladin','lg_necro','carriere'];
+const CATS=[['taverne','Ville','#2f6b4a'],['ferme','Vivres','#8a6414'],['forgeron','Artisanat','#8b4a20'],['echoppe','Mystique','#54348a'],['crypte','Donjon','#39404e'],['tour','Défense','#a5301f'],['fleurs','Décor','#2c6a7c']];
+const FL=[['slime','Le Marais des slimes'],['rat','Le Royaume des rats'],['chauve','Les chauves-souris'],['squelette','La Nécropole'],['ogre','Le Réfectoire des ogres'],['demon','La Fournaise des démons'],['poisson','Le Lac noir'],['golem','La Forge des golems'],['grimoire','La Bibliothèque interdite'],['dragonnet',"L'Antre du dragon"]];
+const K='#33241c',sv=d=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+Object.assign(IC,{route_emp:sv('<path d="M3 20L9 4h6l6 16z" fill="#7fae6a"/><path d="M12 7v2M12 12v2M12 17v2"/>'),pont:sv('<path d="M2 17h20M4 17v-3a8 8 0 0116 0v3" fill="#d9b98a"/><path d="M8 17v-6M12 17V9M16 17v-6"/>'),canal:sv('<rect x="3" y="5" width="18" height="14" rx="2" fill="#d6c7a4"/><path d="M6 10c2-2 4 2 6 0s4 2 6 0M6 15c2-2 4 2 6 0s4 2 6 0" stroke="#2c6a9c"/>'),tourniquet:sv('<circle cx="12" cy="12" r="9" fill="#9cc4de"/><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="2" fill="#33241c"/>'),loupe:sv('<circle cx="10" cy="10" r="6" fill="#fffdf4"/><path d="M15 15l6 6" stroke-width="3"/>')});
+const ic=(k,w=26,h=w)=>`<span class="i" style="width:${w}px;height:${h}px">${IC[k]}</span>`;
+const im=n=>`<img src="img/${n}.png" alt="">`;
+const it=(id,x='',cls='')=>`<div class="it ${cls}">${x}${im('b_'+id)}${B[id][0]}<s>${B[id][1]}</s></div>`;
+const pn=(c,h,st='')=>`<div class="pn ${c}" style="${st}"><div class="in">${h}</div></div>`;
+const r=(k,v,s='')=>`<div class="f r">${ic(k)}<span class="n">${v}${s?` <small class="neg">${s}</small>`:''}</span></div>`;
+const TOOLS=[['route','R'],['route_emp','E'],['pont','B'],['canal','C'],['tourniquet',''],['demolir','X'],['recherche','T']];
+const toolsB=`<div class="tools">${TOOLS.map(t=>`<span>${ic(t[0],32)}<kbd>${t[1]}</kbd></span>`).join('')}</div>`,tools=toolsB+`<div class="sep"></div>`;
+const bigTools=[['route','Route','gratuit'],['route_emp','Employés','gratuit'],['pont','Pont','40'],['canal','Canal','3'],['tourniquet','Tourniquet','15'],['demolir','Démolir','rendu'],['recherche','Recherche','T']].map(t=>`<div class="it">${ic(t[0],62,56)}${t[1]}<s>${t[2]}</s></div>`).join('')+'<div class="sep"></div>';
+const tabs=on=>`<div class="tabs">${CATS.map((c,i)=>`<div class="tab${i==on?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${c[1]}</div>`).join('')}</div>`;
+const pile=(id,nm,n,on)=>`<div class="pile${on?' on':''}"><div class="it"><div class="st"><i></i><i></i><i></i>${im('b_'+id)}<b>${n}</b></div>${nm}<s>${n} bâtiments</s></div></div>`;
+let ty=768,tray='',extra='';
+if(p==='0'){tray=bigTools+ART.map(i=>it(i)).join('')+'<div class="fade"></div>';
+ extra=tabs(2)+`<div class="note" style="right:26px;top:716px">13 bâtiments hors du cadre, à la molette  →</div>`}
+if(p==='1'){ty=738;
+ tray=tools+['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'].map(i=>it(i)).join('')+`<div class="sub">${[['Guerrier',3],['Ranger',3],['Hybrides',6],['Légende',6],['Pierre',1]].map((s,i)=>`<span class="${i==2?'on':''}">${s[0]}<small>${s[1]}</small></span>`).join('')}</div>`;
+ extra=tabs(2)+`<div class="note" style="left:1232px;top:704px">un second rang, par filière</div>`}
+if(p==='2'){tray=tools+pile('forgeron','Guerrier',3,1)+pile('archerie','Ranger',3)+pile('arbaleterie','Hybrides',6)+pile('lg_lame','Légende',6)+it('carriere');
+ extra=tabs(2)+`<div class="fan" style="left:600px;top:636px;--tx:38px"><span class="cap">La filière du guerrier</span>${it('mine')}<span class="ar">→</span>${it('fonderie')}<span class="ar">→</span>${it('forgeron')}</div><div class="note" style="left:1240px;top:726px">19 bâtiments en 5 cartes</div>`}
+if(p==='3'){ty=746;const g=(t,ids,c='')=>`<div class="grp ${c}"><div class="cap"><span>${t}</span><span>${ids.length}</span></div><div class="row">${ids.map(i=>it(i)).join('')}</div></div>`;
+ tray=tools+`<div class="sec"><span class="cap">Derniers posés</span><div class="row">${['maison','forgeron','fonderie','entrepot','scierie','balayeur','champ','lampion'].map(i=>it(i)).join('')}</div></div>`;
+ extra=`<div class="tabs" style="bottom:556px">${CATS.map((c,i)=>`<div class="tab${i==2?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${c[1]}</div>`).join('')}</div><div class="note" style="left:400px;top:254px">le signet ouvre toute la catégorie, rangée par filière</div>`;
+ var inside=`<div class="pn cas">`+`<div class="grid">${g('Guerrier',['mine','fonderie','forgeron'])}${g('Ranger',['bucheron','scierie','archerie'])}${g('Pierre',['carriere'])}${g('Ateliers hybrides',['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'],'w')}<div></div>${g('Ateliers de légende',['lg_lame','lg_arba','lg_druide','lg_traqueur','lg_paladin','lg_necro'],'w')}</div></div>`}
+if(p==='4'){const pins=['taverne','maison','forgeron','fonderie','scierie','entrepot','balayeur'];
+ tray=tools+pins.map((i,k)=>it(i,`<kbd>${k+1}</kbd>`,'pin')).join('')+[8,9].map(k=>`<div class="it pin vide"><kbd>${k}</kbd>${im('b_maison')}libre<s>&nbsp;</s></div>`).join('')+`<div class="all">Catalogue<small>Espace</small></div>`;
+ const res=(id,cat,on,st)=>`<div class="res${on?' on':''}">${im('b_'+id)}<span class="sp">${B[id][0].replace(/^For/,'<mark>For</mark>')} <em>· ${cat}</em></span><s>${B[id][1]}</s><span class="st${st?' y':''}">★</span></div>`;
+ extra=`<div class="dim"></div>`+pn('cat',`<div class="q">${ic('loupe',28)}<u>for</u><span class="cap">3 sur 77</span></div><div class="fil">${['Tout','Ville','Vivres','Artisanat','Mystique','Donjon','Défense','Décor'].map((x,i)=>`<span class="${i?'':'on'}">${x}</span>`).join('')}</div>${res('forgeron','Artisanat, guerrier',1,1)}${res('forge_benie','Artisanat, paladin')}${res('lg_lame','Artisanat, légende')}<div class="keys"><span>Entrée : prendre en main</span><span>↑ ↓ : choisir</span><span>★ ou 1 à 9 : épingler</span></div>`)+`<div class="note" style="left:505px;top:156px">Espace, trois lettres, Entrée</div>`}
+if(p==='5'){ty=746;const nd=(id,w)=>`<div class="it">${im('b_'+id)}${B[id][0]}<span class="why">${w}</span></div>`;
+ tray=tools+`<div class="sec need"><span class="cap">La ville réclame</span><div class="row">${nd('forgeron','12 rayons vides')}${nd('maison','3 postes sans lit')}${nd('balayeur','5 pieds sales')}${nd('scierie','archerie à sec')}</div></div><div class="sep"></div><div class="sec"><span class="cap">Derniers posés</span><div class="row">${['fonderie','entrepot','champ','lampion'].map(i=>it(i)).join('')}</div></div><div class="all">Catalogue<small>Espace</small></div>`;
+ extra=`<div class="note" style="left:610px;top:702px">les doléances choisissent les cartes</div><div class="note" style="left:60px;top:636px">Q sur un bâtiment : le même en main</div>`}
+const mi=(id,on)=>`<div class="mi${on?' on':''}">${im('b_'+id)}<s>${B[id][1]}</s></div>`;
+const tabsAt=(on,st)=>`<div class="tabs" style="${st}">${CATS.map((c,i)=>`<div class="tab${i==on?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${c[1]}</div>`).join('')}</div>`;
+let foT='Forge',custom='';
+if(p==='6'){S.classList.add('p6');const cx=790,cy=452,R=Math.PI/180,pt=(r,a)=>[cx+r*Math.cos(a*R),cy+r*Math.sin(a*R)];
+ const seg=(r0,r1,a0,a1,fill,st)=>{const [x0,y0]=pt(r1,a0),[x1,y1]=pt(r1,a1),[x2,y2]=pt(r0,a1),[x3,y3]=pt(r0,a0);return `<path d="M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z" fill="${fill}" stroke="${st||'#33241c'}" stroke-width="${st?4:2.5}"/>`};
+ const w=360/7;let svg='',h='';
+ CATS.forEach((c,i)=>{const a=-90+i*w;svg+=seg(62,138,a-w/2+1,a+w/2-1,c[2],i==2?'#ffd96a':'');const [x,y]=pt(100,a);h+=`<img src="img/b_${c[0]}.png" style="position:absolute;left:${x-26}px;top:${y-21}px;width:52px;height:42px">`});
+ const a0=-90+2*w-75;['Guerrier','Ranger','Hybrides','Légende','Pierre'].forEach((t,i)=>{const a=a0+i*30;svg+=seg(144,216,a+1,a+29,i?'#fbf4e2':'#ffe9a8');const [x,y]=pt(180,a+15);h+=`<span style="position:absolute;left:${x-40}px;top:${y-10}px;width:80px;text-align:center;font-size:15px">${t}</span>`});
+ ['mine','fonderie','forgeron'].forEach((id,i)=>{const [x,y]=pt(330,a0+15+(i-1)*24);h+=`<div class="fan nt" style="left:${x-50}px;top:${y-52}px">${it(id)}</div>`});
+ h+=`<span style="position:absolute;left:${cx-40}px;top:${cy-13}px;width:80px;text-align:center;font-size:21px">Bâtir</span>`;
+ tray=toolsB;
+ extra=`<svg style="position:absolute;inset:0;z-index:7;filter:drop-shadow(0 6px 10px #000b)" width="1600" height="900"><circle cx="${cx}" cy="${cy}" r="56" fill="#fbf4e2" stroke="#33241c" stroke-width="2.5"/>${svg}</svg><div style="position:absolute;inset:0;z-index:8">${h}</div><div class="note" style="left:630px;top:806px">Espace maintenu : la roue s'ouvre sous le curseur</div><div class="note" style="left:630px;top:836px">catégorie, filière, bâtiment : un seul geste, on relâche</div>`}
+if(p==='7'){ty=722;tray=tools+`<div class="rows"><div class="row">${DON.slice(0,13).map((d,i)=>mi(d,i==8)).join('')}</div><div class="row">${DON.slice(13).map(d=>mi(d)).join('')}</div></div>`;
+ extra=tabs(4)+`<div class="fan" style="left:1090px;top:598px;--tx:112px"><span class="tip">Monte-plats <span class="n">390</span><br><em>Niveau 5, Le Réfectoire des ogres</em></span></div><div class="note" style="left:1240px;top:686px">25 accès, aucun caché</div>`}
+if(p==='8'){const f=8;tray=tools+`<div class="dock">${DON.map((id,i)=>`<div class="dk" style="width:${(30+52*Math.exp(-((i-f)**2)/3)).toFixed(1)}px">${im('b_'+id)}${i==f?`<b>${B[id][0]}<s>${B[id][1]}</s></b>`:''}</div>`).join('')}</div>`;
+ extra=tabs(4)+`<div class="note" style="left:1236px;top:728px">elles grossissent sous le curseur</div>`}
+if(p==='9'){ty=746;foT='Fonderie';const nd=(id,w,c='')=>`<div class="it">${im('b_'+id)}${B[id][0]}<span class="why ${c}">${w}</span></div>`,sc=(t,h,c='')=>`<div class="sec need"><span class="cap"${c}>${t}</span><div class="row">${h}</div></div>`;
+ tray=tools+sc('Elle reçoit de',nd('mine','aucune à portée'))+'<div class="sep"></div>'+sc('Elle livre à',nd('forgeron','1 à portée','ok')+nd('arbaleterie','à bâtir','ink')+nd('forge_benie','à bâtir','ink')+nd('fourbisseur','à bâtir','ink'),' style="color:#33241cb0"')+'<div class="sep"></div>'+sc('Il lui manque',nd('maison','aucun lit libre'))+`<div class="all">Catalogue<small>Espace</small></div>`;
+ extra=`<div class="note" style="left:600px;top:702px">la fonderie est sélectionnée : le ruban montre sa chaîne</div>`}
+if(p==='10'){const T=[['taverne','Accueil','#2f6b4a'],['ferme','Vivres','#8a6414'],['forgeron','Guerrier','#b8571c'],['archerie','Ranger','#3d7a3a'],['echoppe','Magicien','#54348a'],['temple','Prêtre','#857b62'],['arbaleterie','Hybrides','#8b4a20'],['lg_lame','Légende','#a8801a'],['rats','Niv. 2 à 4','#39404e'],['ogres','Niv. 5 à 7','#39404e'],['galerie','Niv. 8 à 10','#39404e'],['tour','Garde','#a5301f'],['fleurs','Décor','#2c6a7c']];
+ tray=tools+['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'].map(i=>it(i)).join('');
+ extra=`<div class="tabs t10">${T.map((c,i)=>`<div class="tab${i==6?' on':''}" style="background:${c[2]}">${i==6?im('b_'+c[0]):''}${c[1]}</div>`).join('')}</div><div class="note" style="left:900px;top:680px">13 signets fins, jamais plus de 9 cartes chacun</div>`}
+/* ---- refontes de toute l'interface ---- */
+const RS=[r('gold','2395','−343'),r('beer','989'),r('food','102','−67'),r('stone','6')];
+const POP=[['rep',20],['tale',0],['rare',0],['vil',30],['adv',67]].map(x=>`<span class="f n">${ic(x[0],21)}${x[1]}</span>`);
+const SPD=`<div class="f spd"><span>II</span><span class="on">x1</span><span>x2</span><span>x3</span></div>`;
+const TL=pn('tl',RS.join('')),TC=pn('tc',`<div class="f" style="gap:7px">${ic('sun',30)}Grand beau</div><div class="f" style="gap:7px">${ic('threat',26)}<div class="g"><b></b></div></div>${SPD}`);
+const RT=pn('rt',`<h2>La Grotte Rentable</h2><div class="f pop">${POP.join('')}</div>${FL.map((f,i)=>`<div class="f lv${i==9?' on':''}"><span class="n no">${i+1}</span><span class="sp">${f[1]}</span>${im('m_'+f[0])}<span class="n">2/3</span></div>`).join('')}<div class="f bt"><div class="btn m">+ Monstre 800</div><div class="btn">Entraîner 625</div></div><div class="pay"><div class="f"><span class="sp">Dernière paie</span><span class="n neg">− 343</span></div><div class="f"><span class="sp">Impôt du Baron</span><span class="n neg">− 28</span></div></div>`);
+const G=(t,ids,c)=>`<div class="cap gc"><span>${t}</span><span>${ids.length}</span></div><div class="${c}">${ids.map(i=>it(i)).join('')}</div>`;
+const GA=c=>G('Guerrier',['mine','fonderie','forgeron'],c)+G('Ranger',['bucheron','scierie','archerie'],c)+G('Ateliers hybrides',['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'],c)+G('Ateliers de légende',['lg_lame','lg_arba','lg_druide','lg_traqueur','lg_paladin','lg_necro'],c);
+const CN=[14,3,19,6,25,5,5];
+const cl=(on)=>`<div class="cl" style="--c:#6b5a45">${ic('route',22)}Voirie<span class="n">7</span></div>`+CATS.map((c,i)=>`<div class="cl${i==on?' on':''}" style="--c:${c[2]}">${im('b_'+c[0])}${c[1]}<span class="n">${CN[i]}</span></div>`).join('');
+if(p==='a'){custom=
+ pn('pad cz',`<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:5px 10px">${RS.join('')}</div>`,'left:20px;top:16px;width:300px;height:98px')+
+ pn('pad2',`<div class="f" style="height:34px"><h2 class="sp">Bâtir</h2><span class="cap">Artisanat · 19</span></div><div class="scr" style="height:582px">${GA('g3')}<div class="rail"></div></div><div style="display:flex;justify-content:center;margin-top:9px">${toolsB}</div>`,'left:20px;top:128px;width:300px;height:756px')+
+ `<div class="vt" style="left:320px;top:172px">${CATS.map((c,i)=>`<div class="tab${i==2?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${i==2?c[1]:''}</div>`).join('')}</div>`+TC+RT+
+ pn('pad',`<div class="f" style="gap:24px;height:100%"><div><h2>Forge</h2><span class="n neg" style="font-size:19px">rayon vide</span></div><div class="sp" style="line-height:1.4">Ginette travaille, moral 81 %<br>Lingots <span class="n neg">0 / 12</span> · Épées <span class="n neg">0 / 6</span> · Niveau <span class="n">1</span> sur <span class="n">5</span></div><div class="btn m" style="flex:none;padding:12px 16px">Agrandir · 100 or</div></div>`,'left:440px;top:786px;width:740px;height:98px')+
+ `<div class="note" style="left:386px;top:178px">les signets passent sur la tranche</div><div class="note" style="left:340px;top:560px">la liste défile de haut en bas,<br>comme partout ailleurs</div>`}
+if(p==='b'){custom=TL+TC+
+ pn('pad',`<h2>La Grotte Rentable</h2><div class="f pop">${POP.join('')}</div><div class="f" style="gap:5px;margin:2px 0 4px;justify-content:space-between">${CATS.map((c,i)=>`<span class="chip${i==2?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}</span>`).join('')}</div><div class="scr" style="height:578px">${GA('g4')}<div class="rail"></div></div><div style="display:flex;justify-content:center;margin-top:9px">${toolsB}</div>`,'right:20px;top:16px;width:400px;height:868px')+
+ `<div class="vt l" style="right:420px;top:104px">${[['crypte','Donjon','#39404e'],['forgeron','Bâtir','#8b4a20'],['boutique','Fiche','#2c4a7c'],['balayeur','Doléances','#a5301f'],['guilde','Héros','#2f6b4a']].map((c,i)=>`<div class="tab${i==1?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${c[1]}</div>`).join('')}</div>`+
+ `<div class="note" style="left:770px;top:330px">un seul registre, cinq signets</div><div class="note" style="left:60px;top:820px">tout le bas de l'écran est rendu à la ville</div>`}
+if(p==='c'){const sv2='<div class="sep" style="margin:10px 2px"></div>';custom=
+ pn('slim',RS.join('')+sv2+`<div class="f" style="gap:6px">${ic('sun',28)}Grand beau</div>`+sv2+POP.join('')+sv2+FL.map((f,i)=>`<span class="fr${i==9?' on':''}"><b class="n">${i+1}</b>${im('m_'+f[0])}</span>`).join('')+'<span class="sp"></span>'+SPD,'left:20px;top:14px;width:1560px;height:62px')+
+ tabsAt(2,'left:352px;bottom:154px')+
+ `<div class="pn tr" style="left:20px;top:746px;width:1560px;height:140px"><div class="in"><div style="width:286px;align-self:center;font-size:15.5px;line-height:1.3"><div class="f"><h2 style="font-size:26px" class="sp">Forge</h2><span class="n neg" style="font-size:18px">rayon vide</span></div>Ginette travaille, moral 81 %<br>Lingots <span class="n neg">0 / 12</span> · Épées <span class="n neg">0 / 6</span><div class="btn m" style="padding:6px;margin-top:5px;font-size:15px">Agrandir · 100 or</div></div><div class="sep"></div>${tools}${pile('forgeron','Guerrier',3)+pile('archerie','Ranger',3)+pile('arbaleterie','Hybrides',6)+pile('lg_lame','Légende',6)+it('carriere')}<div class="sep"></div><div class="sec"><span class="cap">Derniers posés</span><div class="row">${['maison','fonderie','entrepot','scierie','champ'].map(i=>it(i)).join('')}</div></div></div></div>`+
+ `<div class="note" style="left:1010px;top:86px">les dix niveaux en frise, la colonne s'ouvre au clic</div><div class="note" style="left:900px;top:668px">un plateau de toute la largeur : fiche, outils, piles, récents</div>`}
+if(p==='d'){const GB=(t,ids,hv)=>`<div><div class="cap gc" style="margin-top:0"><span>${t}</span><span>${ids.length}</span></div><div class="f">${ids.map(i=>it(i,'','s'+(i==hv?' hov':''))).join('')}</div></div>`;custom=TL+TC+
+ pn('pad2',FL.map((f,i)=>`<div class="f lv${i==9?' on':''}" style="height:40px;gap:5px"><span class="n no">${i+1}</span>${im('m_'+f[0])}</div>`).join(''),'right:20px;top:16px;width:92px')+
+ `<div class="tabs" style="left:40px;bottom:260px;gap:6px">${[['Bâtir','#6a2019'],['Gérer','#2c4a7c'],['Donjon','#39404e']].map((c,i)=>`<div class="tab${i?'':' on'}" style="background:${c[1]};font-size:20px;padding:0 20px">${c[0]}</div>`).join('')}</div>`+
+ pn('pad',`<div class="f" style="height:100%;align-items:stretch;gap:6px"><div style="width:172px;flex:none">${cl(2)}</div><div class="sep" style="margin:0 6px"></div><div class="sp" style="display:flex;flex-direction:column;justify-content:space-between"><div class="f" style="gap:18px;align-items:flex-start">${GB('Guerrier',['mine','fonderie','forgeron'])+GB('Ranger',['bucheron','scierie','archerie'])+GB('Pierre',['carriere'])}</div><div class="f" style="gap:18px;align-items:flex-start">${GB('Ateliers hybrides',['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'],'forge_benie')+GB('Ateliers de légende',['lg_lame','lg_arba','lg_druide','lg_traqueur','lg_paladin','lg_necro'])}</div></div><div class="sep" style="margin:0 6px"></div><div style="width:296px;flex:none;font-size:16px;line-height:1.3"><div class="f"><h2 style="font-size:27px" class="sp">Forge bénie</h2><span class="n" style="color:var(--price);font-size:24px">150</span></div><p style="margin:6px 0">Un lingot et un cierge par marteau béni. Ouvre la promotion en paladin.</p><p class="n" style="color:#2f6b4a">une fonderie à portée</p><p class="n neg">aucune ciergerie à portée</p></div></div>`,'left:20px;top:640px;width:1560px;height:246px')+
+ `<div class="note" style="left:400px;top:600px">mode Bâtir : le plateau s'agrandit, le donjon se replie à droite</div><div class="note" style="left:1150px;top:560px">la place d'expliquer<br>ce qu'on va poser</div>`}
+if(p==='e'){custom=
+ pn('slim',RS.slice(0,3).join(''),'left:20px;top:14px;width:382px;height:52px')+
+ pn('slim',`<div class="f sp" style="gap:6px">${ic('sun',26)}Grand beau</div>${SPD}`,'left:640px;top:14px;width:330px;height:52px')+
+ pn('slim',POP.slice(0,1).concat(POP.slice(3)).join('')+`<span class="sp"></span><span style="font-size:17px">Donjon</span><span class="n" style="font-size:18px">10 niv.</span>`,'right:20px;top:14px;width:336px;height:52px')+
+ pn('pad',`<div class="f" style="height:100%;align-items:stretch"><div style="width:168px;flex:none"><h2 style="margin-bottom:10px">Bâtir</h2>${cl(2)}</div><div class="spine"></div><div class="sp"><div class="cap" style="margin-bottom:4px">Artisanat · page 1 sur 3</div><div class="g3">${['mine','fonderie','forgeron','bucheron','scierie','archerie','arbaleterie','forge_benie','fourbisseur'].map(i=>it(i)).join('')}</div><div class="f" style="justify-content:space-between;margin-top:8px"><span class="n" style="font-size:22px;opacity:.35">‹</span><span class="dots"><i class="on"></i><i></i><i></i></span><span class="n" style="font-size:22px">›</span></div></div></div>`,'left:20px;top:420px;width:500px;height:376px')+
+ pn('slim',`<span style="color:#b3261a;font-size:21px">Bâtir</span><span class="n" style="font-size:15px">Espace</span>`,'left:20px;top:812px;width:160px;height:72px;border-color:#b3261a')+
+ pn('slim',['maison','fonderie','entrepot','scierie','champ'].map(i=>`<img src="img/b_${i}.png" style="width:46px;height:36px">`).join(''),'left:196px;top:812px;width:324px;height:72px')+
+ `<div class="fan" style="left:800px;top:452px;display:block;--tx:70px"><span class="tip">Forge <span class="n neg" style="color:#b3261a">rayon vide</span><br><em>Lingots 0 / 12 · Épées 0 / 6</em></span><div class="btn m" style="margin-top:6px;font-size:15px;padding:6px 10px">Agrandir · 100 or</div></div>`+
+ `<div class="note" style="left:540px;top:434px">un carnet qu'on ouvre et qu'on referme</div><div class="note" style="left:990px;top:530px">la fiche se pose sur le bâtiment</div><div class="note" style="left:1150px;top:86px">la colonne du donjon tient dans un jeton</div>`}
+/* ---- base retenue : f1 à f5 ---- */
+if(p[0]==='f'){const fold=new URLSearchParams(location.search).get('r')==='1',sv2='<div class="sep" style="margin:10px 2px"></div>';
+ const T=[['taverne','Accueil','#2f6b4a'],['ferme','Vivres','#8a6414'],['forgeron','Guerrier','#b8571c'],['archerie','Ranger','#3d7a3a'],['echoppe','Magicien','#54348a'],['temple','Prêtre','#857b62'],['arbaleterie','Hybrides','#8b4a20'],['lg_lame','Légende','#a8801a'],['crypte','Donjon','#39404e'],['tour','Garde','#a5301f'],['fleurs','Décor','#2c6a7c']],TN=[14,3,3,3,3,3,6,6,25,6,5];
+ const ACC=['taverne','boutique','auberge','bains','fripier','comptoir','guilde','arene','camp','ecurie','maison','entrepot','buvette','balayeur'],HYB=['arbaleterie','forge_benie','fourbisseur','serre','tonnelier','funebre'];
+ const band=pn('slim',RS.join('')+sv2+`<div class="f" style="gap:6px">${ic('sun',28)}Grand beau</div>`+sv2+POP.join('')+sv2+FL.map((f,i)=>`<span class="fr${i==9?' on':''}"><b class="n">${i+1}</b>${im('m_'+f[0])}</span>`).join('')+'<span class="sp"></span>'+SPD,'left:20px;top:14px;width:1560px;height:62px');
+ const fiche=(l,w)=>pn('pad',`<div class="f" style="gap:24px;height:100%"><div><h2>Forge</h2><span class="n neg" style="font-size:19px">rayon vide</span></div><div class="sp" style="line-height:1.4">Ginette travaille, moral 81 %<br>Lingots <span class="n neg">0 / 12</span> · Épées <span class="n neg">0 / 6</span> · Niveau <span class="n">1</span> sur <span class="n">5</span></div><div class="btn m" style="flex:none;padding:12px 16px">Agrandir · 100 or</div></div>`,`left:${l}px;top:786px;width:${w}px;height:98px`);
+ const vt=(on,x,names)=>`<div class="vt f" style="left:${x}px;top:104px"><div class="tab pli">${fold?'›':'‹'}</div>${T.map((c,i)=>`<div class="tab${i==on&&!fold?' on':''}" style="background:${c[2]}">${im('b_'+c[0])}${(i==on&&!fold)||names?c[1]:''}</div>`).join('')}</div>`;
+ const chips=(on,st='')=>`<span class="chip" style="background:#6b5a45;${st}">${ic('route',26)}</span>`+T.map((c,i)=>`<span class="chip${i==on?' on':''}" style="background:${c[2]};${st}">${im('b_'+c[0])}</span>`).join('');
+ const rail=`<div class="pn pad2" style="left:20px;top:92px;width:70px"><div class="in" style="padding:10px 6px;display:flex;flex-direction:column;gap:4px;align-items:center">${chips(-1)}</div></div><div class="vt f" style="left:90px;top:104px"><div class="tab pli">›</div></div>`;
+ const head=(t,c)=>`<div class="f" style="height:34px"><h2 class="sp">Bâtir</h2><span class="cap">${t} · ${c}</span></div>`;
+ const foot=`<div style="display:flex;justify-content:center;margin-top:9px">${toolsB}</div>`;
+ let h='';
+ if(p==='f1'){h=fold?vt(-1,0)+fiche(440,720)+`<div class="note" style="left:70px;top:112px">repliée : il ne reste que la tranche</div>`:
+  pn('pad2',head('Accueil',14)+`<div class="g3" style="height:596px;align-content:start">${ACC.map(i=>it(i)).join('')}</div>`+foot,'left:20px;top:92px;width:300px;height:792px')+vt(0,320)+fiche(460,720)+
+  `<div class="note" style="left:380px;top:108px">‹ replie la colonne</div><div class="note" style="left:440px;top:150px">onze signets sur la tranche, un par classe</div>`}
+ if(p==='f2'){const N={taverne:'2 en ville',boutique:'1 en ville',auberge:'1 en ville',bains:['aucun',1],fripier:'1 en ville',comptoir:['aucun',1],guilde:'1 en ville',arene:'1 en ville',camp:['aucun',1],ecurie:'1 en ville',maison:'6 en ville, 2 lits libres',entrepot:'1 en ville',buvette:['aucune',1],balayeur:'2 en ville'};
+  h=fold?rail+fiche(440,720)+`<div class="note" style="left:140px;top:150px">repliée : un rail de douze icônes</div>`:
+  pn('pad2',`<div style="display:grid;grid-template-columns:repeat(6,38px);gap:4px 2px">${chips(0,'width:38px;height:36px')}</div><div class="cap gc" style="margin-top:9px"><span>Accueil</span><span>14</span></div><div class="scr" style="height:626px">${ACC.map(i=>`<div class="ln">${im('b_'+i)}<span>${B[i][0]}<small${Array.isArray(N[i])?' class="neg"':''}>${Array.isArray(N[i])?N[i][0]:N[i]}</small></span><s>${B[i][1]}</s></div>`).join('')}<div class="rail"></div></div>`,'left:20px;top:92px;width:276px;height:792px')+`<div class="vt f" style="left:296px;top:104px"><div class="tab pli">‹</div></div>`+fiche(440,720)+
+  `<div class="note" style="left:350px;top:150px">les catégories en pastilles, en tête de colonne</div><div class="note" style="left:320px;top:420px">une ligne par bâtiment :<br>son nom, son prix, combien en ville</div>`}
+ if(p==='f3'){const r3=`<div class="pn pad2" style="left:20px;top:92px;width:92px;height:792px"><div class="in" style="padding:10px 8px"><div class="rl" style="--c:#6b5a45">${ic('route',30)}Voirie</div>${T.map((c,i)=>`<div class="rl${i==6&&!fold?' on':''}" style="--c:${c[2]}">${im('b_'+c[0])}${c[1]}</div>`).join('')}</div></div>`;
+  h=fold?r3+fiche(440,720)+`<div class="note" style="left:140px;top:150px">au repos : le rail seul, 92 pixels</div>`:
+  r3+pn('pad2',`<div class="cap" style="display:flex;justify-content:space-between;margin-bottom:4px"><span>Ateliers hybrides</span><span>6</span></div><div class="g3">${HYB.map(i=>it(i)).join('')}</div>`,'left:118px;top:520px;width:296px;height:258px')+fiche(440,720)+
+  `<div class="note" style="left:440px;top:560px">le volet s'ouvre à côté de son icône,<br>à la taille de son contenu,<br>et se referme une fois le bâtiment en main</div>`}
+ if(p==='f4'){const dw=(i,open)=>`<div class="cl dw${open?' on':''}" style="--c:${T[i][2]}">${im('b_'+T[i][0])}${T[i][1]}<span class="n">${open?'–':TN[i]}</span></div>`;
+  h=fold?rail+fiche(440,720)+`<div class="note" style="left:140px;top:150px">repliée : un rail de douze icônes</div>`:
+  pn('pad2',`<div class="f" style="height:34px"><h2 class="sp">Bâtir</h2><span class="cap">77 bâtiments</span></div><div class="cl dw" style="--c:#6b5a45">${ic('route',22)}Voirie<span class="n">7</span></div>`+T.map((c,i)=>dw(i,i==2||i==6)+(i==2?`<div class="g3" style="margin-top:2px">${['mine','fonderie','forgeron'].map(k=>it(k)).join('')}</div>`:i==6?`<div class="g3" style="margin-top:2px">${HYB.map(k=>it(k)).join('')}</div>`:'')).join(''),'left:20px;top:92px;width:300px;height:792px')+`<div class="vt f" style="left:320px;top:104px"><div class="tab pli">‹</div></div>`+fiche(460,720)+
+  `<div class="note" style="left:380px;top:150px">toutes les catégories dans la même colonne</div><div class="note" style="left:340px;top:330px">on ouvre les tiroirs qu'on veut,<br>plusieurs à la fois</div>`}
+ if(p==='f5'){const A=[['rats'],['clocher','puits','plongeoir'],['crypte','corbillard','tombe'],['ogres','monteplats','marmite'],['faille','ascenseur','toboggan'],['embarcadere','cloche','plongeon'],['galerie','wagonnet','tyrolienne'],['bibliotheque','portail','trappe'],['escalier','wyverne','gueule']];
+  h=pn('pad2',head('Donjon','9 niveaux')+A.map((a,i)=>`<div class="fl${i==8?' on':''}"><span class="lb"><b class="n">${i+2}</b>${im('m_'+FL[i+1][0])}</span>${a.map(k=>mi(k)).join('')}</div>`).join('')+foot,'left:20px;top:92px;width:320px;height:792px')+vt(8,340)+fiche(480,720)+
+  `<div class="note" style="left:420px;top:150px">un seul signet Donjon, rangé par niveau</div><div class="note" style="left:1010px;top:86px">un clic sur un portrait de la frise ouvre son étage</div><div class="note" style="left:360px;top:640px">trois accès par ligne,<br>à côté de leur monstre</div>`}
+ custom=band+h}
+S.style.setProperty('--top',ty+'px');
+S.innerHTML=custom||(TL+TC+RT+
+ pn('fo',foT==='Forge'?`<h2>Forge</h2><span class="al">rayon vide</span><div style="line-height:1.4;margin:9px 0 11px">Ginette travaille, moral 81 %<br>Lingots <span class="n neg">0 / 12</span> · Épées <span class="n neg">0 / 6</span><br>Niveau <span class="n">1</span> sur <span class="n">5</span></div><div class="btn m">Agrandir · 100 or</div>`:`<h2>Fonderie</h2><span class="al">sans minerai</span><div style="line-height:1.4;margin:9px 0 11px">Marcel attend, moral 64 %<br>Minerai <span class="n neg">0 / 12</span> · Lingots <span class="n">3 / 12</span><br>Niveau <span class="n">1</span> sur <span class="n">5</span></div><div class="btn m">Agrandir · 110 or</div>`)+
+ (p==='4'?'':extra)+(typeof inside==='string'?inside:'')+`<div class="pn tr${p==='0'?' clip':''}"><div class="in">${tray}</div></div>`+(p==='4'?tabs(-1)+extra:''));
+</script></body></html>

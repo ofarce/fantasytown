@@ -1592,6 +1592,15 @@ func _autotest(real: float) -> void:
 				if OS.get_cmdline_user_args().has("--treebas"):
 					G.hud.render_tree()
 					G.later(0.3, func(): G.hud.tree_boxes[arg.substr(7)].scroll_vertical = 100000)
+			if arg.begins_with("--volet="):
+				# --volet=<bâtiment> : tout est débloqué, le volet de sa catégorie est épinglé et sa fiche affichée
+				var vid := arg.substr(8)
+				for r in D.RESEARCH:
+					G.research[r] = true
+				G.gold = 5000
+				G.hud.render_build()
+				G.hud._on_tab(G.hud.cat_of(vid))
+				G.later(0.3, func(): G.hud._hover_show(vid, G.hud.cards[vid].b))
 			if arg.begins_with("--finrecherche"):
 				# --finrecherche[=id] : bannière de fin d'une recherche (fripier par défaut)
 				var rid: String = arg.substr(15) if arg.length() > 15 else "fripier"
@@ -1654,6 +1663,10 @@ func _autotest(real: float) -> void:
 				_stage_camp()
 			if arg == "--raccords":
 				_stage_raccords()
+			if arg.begins_with("--interdit="):
+				# planche « défense aux héros » : scène des raccords, un objet à chaque jonction (Interdit)
+				_stage_raccords()
+				Interdit.mark_all(arg.substr(11))
 			if arg == "--rus":
 				_stage_rus()
 			if arg.begins_with("--flane"):
@@ -1982,6 +1995,7 @@ func _uitest(real: float) -> void:
 			G.gold = 1000
 			for r in ["ferme", "poste", "carriere", "tour"]:
 				G.do_research(r, true),
+		func(): _click(_btn_center(G.hud.tab_btns[G.hud.cat_of("taverne")])),
 		func(): _click(_btn_center(_bld_btn("taverne"))),
 		func(): _click(cam.unproject_position(Vector3(-14, 0, 6))),
 		func():
@@ -1989,16 +2003,17 @@ func _uitest(real: float) -> void:
 			e.physical_keycode = KEY_ESCAPE
 			e.pressed = true
 			Input.parse_input_event(e),
+		func(): _click(_btn_center(G.hud.tab_btns[G.hud.cat_of("route")])),
 		func(): _click(_btn_center(_bld_btn("route"))),
 		func():
 			_mouse(cam.unproject_position(Vector3(-8, 0, 5)), MOUSE_BUTTON_LEFT, true)
 			for z in [7, 9, 11]:
 				_mouse(cam.unproject_position(Vector3(-8, 0, z)), 0, false)
 			_mouse(cam.unproject_position(Vector3(-8, 0, 11)), MOUSE_BUTTON_LEFT, false),
-		func(): _click(_btn_center(G.hud.tab_btns[4])),
-		func(): _mouse(_btn_center(_bld_btn("tour")), 0, false),
+		func(): _click(_btn_center(G.hud.tab_btns[G.hud.cat_of("champ")])),
+		func(): _mouse(_btn_center(_bld_btn("champ")), 0, false),
 		func(): print("[uitest] onglet=%d fiche='%s' (%s)" % [G.hud.cat, G.hud.h_title.text, G.hud.h_why.text]),
-		func(): _click(_btn_center(G.hud.tab_btns[0])),
+		func(): _click(_btn_center(G.hud.tab_btns[G.hud.cat_of("taverne")])),
 		func(): _click(_btn_center(_bld_btn("taverne"))),
 		func(): _click(cam.unproject_position(Vector3(-4, 0, 10))),
 		func():

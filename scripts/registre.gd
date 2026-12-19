@@ -152,6 +152,20 @@ static func signet(col: Color) -> StyleBoxFlat:
 	s.shadow_size = 3
 	return s
 
+## Signet vertical, sur la tranche gauche de l'écran : arrondi côté ville.
+static func tranche(col: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = col
+	s.corner_radius_top_right = 6
+	s.corner_radius_bottom_right = 6
+	s.content_margin_left = 6
+	s.content_margin_right = 8
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	s.shadow_color = Color(0.08, 0.03, 0.01, 0.35)
+	s.shadow_size = 3
+	return s
+
 ## Ruban de soie qui dépasse sous une page (à brancher sur `draw`).
 static func ruban(c: Control) -> void:
 	var x := c.size.x - 54.0
