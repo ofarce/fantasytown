@@ -2580,6 +2580,7 @@ func compute_net() -> void:
 			Lbl.float_text(b.pos + Vector3(0, 4, 0), "Relié à la route !", "g")
 		b.draw_stock()
 	update_road_mask()
+	Interdit.refresh()
 	assign_jobs()
 	if auto_entry and not _linking:
 		for b in buildings.duplicate():
@@ -3521,6 +3522,7 @@ func update(dt: float, t: float) -> void:
 	for b in buildings.duplicate():
 		b.update(dt)
 	Canal.update(dt)
+	Interdit.update(dt)
 	if prof_on: _lap("bâtiments")
 	if not started or over:
 		return

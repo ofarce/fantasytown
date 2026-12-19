@@ -843,6 +843,53 @@ func _test_bridge() -> void:
 	G.remove_road(spot[1])
 	print("[autotest] pont : le tablier relie un bâtiment par sa rampe %s, rampe inconstructible %s, pont retiré : délié %s" % ["ok" if on else "ERREUR (relié %s, porte %s)" % [b.connected, b.door_pos], "ok" if no_place else "ERREUR", "ok" if off else "ERREUR"])
 
+## Barrières « défense aux héros » : une route des employés qui arrive de front sur la route principale en reçoit une,
+## une case qui la longe non ; elle se lève au passage d'un follet ; route retirée : barrière retirée.
+func _test_barrier() -> void:
+	var s := 1.0 if U.CAVE_POS.z < U.RZ else -1.0
+	var spot = null
+	var x := -U.TOWN_R + 9
+	while x < U.TOWN_R - 9 and spot == null:
+		var cells := [Vector3(x, 0, U.RZ + s * 2), Vector3(x, 0, U.RZ + s * 4), Vector3(x + 2, 0, U.RZ + s * 2)]
+		var free := G.ROADS.has(G.rkey(Vector3(x, 0, U.RZ))) and G.ROADS.has(G.rkey(Vector3(x + 2, 0, U.RZ)))
+		for c in cells:
+			for e in [Vector3.ZERO, Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, s * 2)]:
+				var k := G.rkey(c + e)
+				if G.SROADS.has(k) or (G.ROADS.has(k) and not G.ROADS[k].main) or G.BRIDGES.has(k):
+					free = false
+			if not G.can_road(c):
+				free = false
+		if free:
+			spot = cells
+		x += 2
+	if spot == null:
+		print("[autotest] barrière : ERREUR, aucun emplacement d'essai")
+		return
+	var at := func(c: Vector3) -> bool: return Interdit.bars.has(G.rkey(c))
+	G.add_staff_road(spot[0])
+	var one: bool = at.call(spot[0])
+	G.add_staff_road(spot[1])
+	G.add_staff_road(spot[2])
+	var side_ok: bool = at.call(spot[0]) and not at.call(spot[1]) and not at.call(spot[2])
+	var lift := "pas de follet"
+	if not G.vills.is_empty():
+		var v = G.vills[0]
+		var keep: Vector3 = v.g.global_position
+		var vis: bool = v.g.visible
+		v.g.visible = true
+		v.g.global_position = Interdit.bars[G.rkey(spot[0])].p
+		Interdit.tick = 0.0
+		Interdit.update(0.05)
+		lift = "ok" if Interdit.bars[G.rkey(spot[0])].up else "ERREUR"
+		v.g.global_position = keep
+		v.g.visible = vis
+		Interdit.tick = 0.0
+		Interdit.update(0.05)
+	for c in spot:
+		G.remove_staff_road(c)
+	var gone: bool = not at.call(spot[0])
+	print("[autotest] barrière : posée de front %s, pas le long d'une route %s, levée au passage d'un follet %s, retirée avec la route %s" % ["ok" if one else "ERREUR", "ok" if side_ok else "ERREUR", lift, "ok" if gone else "ERREUR"])
+
 ## Ru enchanté : une brasserie verse ses tonneaux dans un canal qui mène, loin, à une taverne ;
 ## un tourniquet partage le courant ; une route tracée par-dessus couvre le canal sans le couper.
 ## Atelier à deux entrées (arbalèterie) : pose à portée des deux fournisseurs, stock par matière, livraison
@@ -1546,6 +1593,7 @@ func _autotest(real: float) -> void:
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
 		_test_depot()
 		_test_bridge()
+		_test_barrier()
 		_test_field()
 		_test_canal()
 		_test_hybrid()
@@ -1681,9 +1729,8 @@ func _autotest(real: float) -> void:
 			if arg == "--raccords":
 				_stage_raccords()
 			if arg.begins_with("--interdit="):
-				# planche « défense aux héros » : scène des raccords, un objet à chaque jonction (Interdit)
-				_stage_raccords()
-				Interdit.mark_all(arg.substr(11))
+				# planche « défense aux héros » : routes des héros et des employés, un objet à chaque jonction (Interdit)
+				Interdit.stage(arg.substr(11))
 			if arg == "--rus":
 				_stage_rus()
 			if arg.begins_with("--flane"):
