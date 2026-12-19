@@ -1239,6 +1239,13 @@ func update(dt: float) -> void:
 	if id == "kiosque":
 		_play_music(dt)
 	_update_flag()
+	# hors champ : ni lueur, ni fumée, ni drapeau qui bat
+	if not G.seen(pos, 12.0):
+		if Activite.has(id):
+			Activite.step(self, dt)
+		if id == "tour" and is_open():
+			_tower(dt)
+		return
 	if id == "fonderie":
 		var f := 1 + sin(t * 9) * 0.15 + randf() * 0.1 if working else 0.25
 		var gl: MeshInstance3D = g.get_meta("glow")
@@ -1259,16 +1266,20 @@ func update(dt: float) -> void:
 	if g.has_meta("flag"):
 		(g.get_meta("flag") as Node3D).rotation.y = sin(t * 3) * 0.25
 	if id == "tour" and is_open():
-		cd -= dt
-		if cd <= 0:
-			var e = G.nearest_enemy(pos, 11)
-			if e != null:
-				cd = 0.9
-				Fx.shot(pos + Vector3(0, 4.8, 0), e.g.position + Vector3(0, 0.9, 0))
-				e.hit(11)
-				Fx.sfx("arrow", pos)
-			else:
-				cd = 0.25
+		_tower(dt)
+
+## Tour de guet : tire sur l'ennemi le plus proche.
+func _tower(dt: float) -> void:
+	cd -= dt
+	if cd <= 0:
+		var e = G.nearest_enemy(pos, 11)
+		if e != null:
+			cd = 0.9
+			Fx.shot(pos + Vector3(0, 4.8, 0), e.g.position + Vector3(0, 0.9, 0))
+			e.hit(11)
+			Fx.sfx("arrow", pos)
+		else:
+			cd = 0.25
 
 ## Le barde se balance et chante, faux mais fort.
 func _play_music(dt: float) -> void:

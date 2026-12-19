@@ -115,7 +115,16 @@ func _shoot(id: String, m: Node3D) -> void:
 	await RenderingServer.frame_post_draw
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	(get_tex(id) as ImageTexture).set_image(_fit(vp.get_texture().get_image()))
+	# rendu sur son propre fil : l'image peut arriver une image plus tard
+	var img := vp.get_texture().get_image()
+	var tries := 0
+	while (img == null or img.is_empty()) and tries < 6 and is_inside_tree():
+		tries += 1
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		img = vp.get_texture().get_image()
+	if img != null and not img.is_empty():
+		(get_tex(id) as ImageTexture).set_image(_fit(img))
 	m.queue_free()
 
 ## Coins des boîtes englobantes des maillages visibles du modèle.

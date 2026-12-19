@@ -3520,9 +3520,9 @@ func update(dt: float, t: float) -> void:
 			continue
 		a.update(dt + a.lag)
 		a.lag = 0.0
-	# foule à l'écran : gestes moins souvent (Adventurer.update), puis déplacements à 30 par seconde
+	# foule à l'écran : gestes moins souvent (Adventurer.update), puis déplacements à 30 par seconde (dès STATUE_OFF héros en vue)
 	anim_dt = 0.0 if n_seen <= CROWD else (0.05 if n_seen <= CROWD * 3 else (0.07 if n_seen <= CROWD * 6 else 0.1))
-	move_dt = 0.0 if n_seen <= CROWD * 3 else 0.03
+	move_dt = 0.0 if n_seen <= STATUE_OFF else 0.03
 	# figurines d'un bloc (Adventurer._lod) : au-delà de STATUE_ON héros à l'écran (retour sous STATUE_OFF), ou de très loin
 	statues = n_seen > (STATUE_OFF if statues else STATUE_ON) or (cam_ok and far_view) or force_statues
 	lod_left = LOD_USEC
@@ -3532,6 +3532,10 @@ func update(dt: float, t: float) -> void:
 	for v in vills.duplicate():
 		ai += 1
 		if v.lag + dt < LAZY_DT * (0.8 + 0.04 * (ai % 10)) and not (v.g.visible and seen(v.g.position)) and not v.guard():
+			v.lag += dt
+			continue
+		# foule à l'écran : les follets en vue avancent eux aussi 30 fois par seconde au plus
+		if v.lag + dt < move_dt and not v.guard():
 			v.lag += dt
 			continue
 		v.update(dt + v.lag)

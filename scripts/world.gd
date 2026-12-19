@@ -289,6 +289,9 @@ func _instanced_zone(mesh: Mesh, material: Material, list: Array, outline: bool,
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and sm == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	# qualité « Rapide » : un brin d'herbe sur deux (Quality.apply ; les brins sont semés au hasard)
+	if material == grass_mat:
+		mi.add_to_group("veg_herbe")
 	if sm != null:
 		var si := MultiMeshInstance3D.new()
 		si.multimesh = sm
@@ -301,6 +304,8 @@ func _instanced_zone(mesh: Mesh, material: Material, list: Array, outline: bool,
 		ol.material_override = Gfx.outline()
 		ol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ol)
+		# qualité « Rapide » : pas de contour sur la végétation
+		ol.add_to_group("veg_contour")
 
 ## Efface arbres, buissons, fleurs et rochers ancrés dans le rectangle (x0, z0)-(x1, z1).
 func clear_flora(x0: float, z0: float, x1: float, z1: float) -> void:
