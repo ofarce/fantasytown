@@ -133,6 +133,8 @@ func _init(nm: String, tun: int, p: Vector3, intro: String = "", from = null, mb
 
 func spd() -> float:
 	var k := G.haul_fast() if job == null and not magic else (1.3 if guard() else 1.0)
+	if not magic:
+		k *= D.WISP_SPD
 	return speed * k * (1.0 if G.on_road(g.position) else 0.67) * work_k()
 
 ## Variation du moral, consignée avec sa cause (clé de D.STAFF_MOODS). Le balai enchanté ne se plaint jamais.

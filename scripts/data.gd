@@ -202,6 +202,8 @@ const BATH_WATER := 5.0
 const BATH_TIRED := 45.0
 const BATH_REST := 60.0
 const BATH_GAIN := 30.0
+## Vitesse de base des feux follets (employés, gardes, transporteurs ; pas le balai enchanté) : multiplicateur de Villager.speed
+const WISP_SPD := 2.0
 ## Transporteurs rapides : +10 % de vitesse par rang, 10 rangs
 const HAUL_FAST := 0.1
 ## Recherche « Rendement » : +10 % de production pour tous les bâtiments par rang (Building.pace)
@@ -755,6 +757,8 @@ const HERO_SCALE := 0.78
 const APPRENTI_SCALE := 0.64
 ## Héros en marche sur une route : décalage à droite du sens de marche (deux files, cases de 2).
 const LANE := 0.45
+## flâneries au bord des lacs et dans les prés (saynètes hors des routes) : désactivées
+const STROLL := false
 ## Couleur de chaque classe (celle de sa filière chez les follets, Follet.TINT) : tenue, cape, coiffe, insigne.
 const CLASS_COL := {"guerrier": 0xf0602a, "ranger": 0x5cc05a, "magicien": 0xa66cf0, "clerc": 0xf2ead2, "paladin": 0xf2c230, "arbaletrier": 0x1f9aa0, "lamesort": 0x3a6ad8, "druide": 0x6a9a2a, "traqueur": 0x8a2a2a, "necro": 0x5a2a7a}
 ## Tuniques : nuances de la couleur de classe ; toile terne pour les apprentis, qui se fondent dans la foule.
