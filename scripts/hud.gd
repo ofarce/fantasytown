@@ -22,7 +22,7 @@ const INFO_W := 330
 const HOVER_W := 340
 ## catégories du menu de construction : un signet par catégorie sur la tranche gauche (« floors » : volet rangé par niveau du donjon)
 const CATS := [
-	{"name": "Voirie", "col": "#6b5a45", "icon": "route", "ids": ["route", "route_emp", "pont", "canal", "tourniquet", "demolir"]},
+	{"name": "Voirie", "col": "#6b5a45", "icon": "route", "ids": ["route", "route_emp", "pont", "canal", "tourniquet", "ru_pont", "ru_tunnel", "demolir"]},
 	{"name": "Accueil", "col": "#2f6b4a", "icon": "taverne", "ids": ["taverne", "boutique", "auberge", "bains", "fripier", "comptoir", "guilde", "arene", "camp", "ecurie", "maison", "entrepot", "buvette", "balayeur"]},
 	{"name": "Vivres", "col": "#8a6414", "icon": "ferme", "ids": ["ferme", "champ", "brasserie"]},
 	{"name": "Guerrier", "col": "#b8571c", "icon": "forgeron", "ids": ["mine", "fonderie", "forgeron"]},
@@ -41,7 +41,7 @@ const CATS := [
 const SHORT := {"rats": "Fromagerie", "clocher": "Clocher", "puits": "Monte-seau", "plongeoir": "Saut", "crypte": "Mausolée", "corbillard": "Corbillard", "tombe": "Tombe",
 	"ogres": "Portail", "monteplats": "Monte-plats", "marmite": "Marmite", "faille": "Basalte", "ascenseur": "Ascenseur", "toboggan": "Toboggan",
 	"embarcadere": "Barque", "cloche": "Cloche", "plongeon": "Plongeoir", "galerie": "Galerie", "wagonnet": "Wagonnet", "tyrolienne": "Tyrolienne",
-	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "prison": "Prison", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Enchanteur", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde", "arbaleterie": "Arbalèterie", "forge_benie": "Forge bénie", "fourbisseur": "Fourbisseur", "serre": "Serre", "tonnelier": "Pieux", "funebre": "Funèbre", "lg_lame": "Forge-étoile", "lg_arba": "Horlogerie", "lg_druide": "Bosquet", "lg_traqueur": "Spectres", "lg_paladin": "Jugement", "lg_necro": "Observatoire"}
+	"bibliotheque": "Passage", "portail": "Runes", "trappe": "Trappe", "escalier": "Escalier", "wyverne": "Wyverne", "gueule": "Gueule", "recherche": "Recherche", "mandragore": "Mandragores", "alambic": "Alambic", "rucher": "Rucher", "route": "Route", "route_emp": "Employés", "demolir": "Démolir", "prison": "Prison", "guilde": "Guilde", "arene": "Bagarres", "camp": "Entraînement", "echoppe": "Enchanteur", "comptoir": "Comptoir", "tour": "Tour", "poste": "Gardes", "balayeur": "Balayeur", "buvette": "Buvette", "bains": "Bains", "pont": "Pont", "canal": "Canal", "tourniquet": "Tourniquet", "ru_pont": "Pont de ru", "ru_tunnel": "Tunnel de ru", "maison": "Maison", "entrepot": "Entrepôt", "fleurs": "Fleurs", "kiosque": "Barde", "arbaleterie": "Arbalèterie", "forge_benie": "Forge bénie", "fourbisseur": "Fourbisseur", "serre": "Serre", "tonnelier": "Pieux", "funebre": "Funèbre", "lg_lame": "Forge-étoile", "lg_arba": "Horlogerie", "lg_druide": "Bosquet", "lg_traqueur": "Spectres", "lg_paladin": "Jugement", "lg_necro": "Observatoire"}
 
 const VIGNETTE := """
 shader_type canvas_item;
@@ -2790,6 +2790,12 @@ func _card_info(id: String) -> Dictionary:
 			r.desc = "À poser sur un canal : il envoie les chargements tour à tour vers chacune de ses sorties (canaux qui en partent, ou client contre lui)."
 			r.gold = D.TOURNIQUET_COST
 			r.note = "Cliquez de nouveau pour le retirer (prix rendu)."
+		"ru_pont", "ru_tunnel":
+			var pont := id == "ru_pont"
+			r.name = "Pont de ru" if pont else "Tunnel de ru"
+			r.desc = ("Une auge de grès sur piles fait passer un ru au-dessus des routes, des routes des employés et des autres rus ; l'eau y monte par une colonne enchantée." if pont else "Le ru plonge sous terre et ressort plus loin : il passe sous les routes, les routes des employés et les autres rus.") + " Cliquez l'entrée, puis la sortie dans l'axe (%d cases au plus entre les deux) : le courant va de l'une à l'autre. Une même case peut porter un ru, un pont de ru et un tunnel de ru." % D.RU_LINK_MAX
+			r.gold = D.RU_LINK_COST[id]
+			r.note = "Prix par case enjambée (plus le ru de l'entrée et de la sortie), rendu à la démolition."
 		"demolir":
 			r.name = "Démolir"
 			r.desc = "Démolir un bâtiment ou une route. Coût remboursé à 100 %."
@@ -2871,7 +2877,7 @@ func render_build() -> void:
 			mode_l.text = ""
 		else:
 			var nm: String = _card_info(m).name
-			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "cliquez sur une route droite" if m == "pont" else "cliquez sur un canal" if m == "tourniquet" else "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
+			mode_l.text = "%s : %s (Échap : annuler)" % [nm, "cliquez sur une route droite" if m == "pont" else "cliquez sur un canal" if m == "tourniquet" else "cliquez l'entrée puis la sortie" if m == "ru_pont" or m == "ru_tunnel" else "glissez pour tracer" if D.PAINT.has(m) else ("cliquez pour poser" if Site.FIXED.has(m) else "cliquez pour poser · R ou molette : tourner")]
 	var st: int = G.stone_total()
 	# on ne montre que ce que la recherche a débloqué
 	var first_cat := -1

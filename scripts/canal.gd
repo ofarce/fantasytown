@@ -6,6 +6,10 @@ class_name Canal
 ## Tourniquet : case qui envoie les chargements tour à tour vers chacune de ses sorties.
 ## Une route (des héros ou des employés) tracée sur un canal le couvre : le canal passe dessous.
 ## État : G.CANALS (clé de case → {flow, turn, node, items, rot, spin}).
+## Ponts et tunnels de ru (`add_link`) : une entrée et une sortie dans l'axe, jusqu'à D.RU_LINK_MAX cases entre les deux ;
+## les cases enjambées (G.RU_SPAN : case → {sorte → clé du lien}) restent libres : une même case peut porter un ru
+## normal, un pont de ru au-dessus et un tunnel de ru dessous. État : G.RU_LINKS (clé → {kind, a, b, d, n, top, items, node}) ;
+## les cases d'entrée et de sortie sont des cases de canal marquées `link` (clé) et `mouth` ("in" / "out"), courant figé.
 
 const W := 0.55
 const BED := -0.62
@@ -59,6 +63,9 @@ static func put(c: Vector3, d: Vector2i) -> bool:
 	var k := G.rkey(c)
 	if G.CANALS.has(k):
 		var cc: Dictionary = G.CANALS[k]
+		# entrée ou sortie d'un pont ou d'un tunnel de ru : toujours dans l'axe
+		if cc.get("link") != null:
+			return true
 		# sous un pont : le courant ne peut que s'inverser
 		if G.BRIDGES.has(k) and (d.x != 0) != (cc.flow.x != 0):
 			return true
@@ -90,6 +97,8 @@ static func remove(c: Vector3) -> void:
 	if not G.CANALS.has(k):
 		return
 	var cc: Dictionary = G.CANALS[k]
+	if cc.get("link") != null:
+		remove_link(cc.link)
 	for it in cc.items:
 		if is_instance_valid(it.n):
 			it.n.queue_free()
@@ -110,6 +119,9 @@ static func toggle_turn(c: Vector3) -> void:
 	if not cc.turn and G.BRIDGES.has(k):
 		G.message("Pas de tourniquet sous un pont.")
 		return
+	if not cc.turn and cc.get("link") != null:
+		G.message("Pas de tourniquet à l'entrée ni à la sortie d'un pont ou d'un tunnel de ru.")
+		return
 	if cc.turn:
 		cc.turn = false
 		G.gold += D.TOURNIQUET_COST
@@ -128,8 +140,21 @@ static func refresh(c: Vector3) -> void:
 	var cc = G.CANALS.get(G.rkey(c))
 	if cc != null:
 		_draw(cc)
+	# piles du pont de ru, regards du tunnel : seulement sur les cases libres
+	for lk in G.RU_SPAN.get(G.rkey(c), {}).values():
+		if G.RU_LINKS.has(lk):
+			_draw_link(G.RU_LINKS[lk])
 
 static func clear_all() -> void:
+	for lk in G.RU_LINKS:
+		var L: Dictionary = G.RU_LINKS[lk]
+		if is_instance_valid(L.node):
+			L.node.queue_free()
+		for it in L.items:
+			if is_instance_valid(it.n):
+				it.n.queue_free()
+	G.RU_LINKS = {}
+	G.RU_SPAN = {}
 	for k in G.CANALS:
 		var cc: Dictionary = G.CANALS[k]
 		if is_instance_valid(cc.node):
@@ -144,6 +169,8 @@ static func clear_all() -> void:
 static func _open(cc: Dictionary, d: Vector2i) -> bool:
 	var n = G.CANALS.get(G.rkey(cc.c + _v(d)))
 	if n == null:
+		return false
+	if _sealed(cc, d) or _sealed(n, -d):
 		return false
 	return cc.flow == d or n.flow == -d or cc.turn or n.turn
 
@@ -180,14 +207,18 @@ static func _draw(cc: Dictionary) -> void:
 	# courant animé : sens de l'eau passé au shader (immobile sous un tourniquet, qui fait des ronds)
 	wc.set_instance_shader_parameter("flow", Vector2.ZERO if cc.turn else Vector2(cc.flow))
 	var conn := []
+	var seal := Vector2i.ZERO
 	for d in DIRS:
 		if _open(cc, d):
 			conn.append(d)
-	for d in conn:
+		elif _sealed(cc, d):
+			seal = d
+	var L = G.RU_LINKS.get(cc.get("link", ""))
+	for d in conn + ([seal] if seal != Vector2i.ZERO and L != null and L.kind == "ru_tunnel" else []):
 		var a := Vector3(d.x, 0, d.y)
 		var mid := a * (W + 1.0) * 0.5
 		var arm := Gfx.part(root, Gfx.box(absf(d.x) * t + absf(d.y) * W * 2, 0.04, absf(d.y) * t + absf(d.x) * W * 2), 0, mid.x, WY, mid.z, {"mat": wm, "cast": false})
-		arm.set_instance_shader_parameter("flow", Vector2(-d if _inflow(cc, d) else d))
+		arm.set_instance_shader_parameter("flow", Vector2(cc.flow) if d == seal else Vector2(-d if _inflow(cc, d) else d))
 	seed(hash(G.rkey(c)))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -197,6 +228,9 @@ static func _draw(cc: Dictionary) -> void:
 			continue
 		var a := Vector3(d.x, 0, d.y)
 		var lat := Vector3(-d.y, 0, d.x)
+		if d == seal and L != null:
+			_link_end(root, cc, L, a, lat)
+			continue
 		for i in [-1.0, 1.0]:
 			var q: Vector3 = a * (W + t / 2) + lat * i * W / 2
 			_stone(root, q.x, q.z, absf(a.x) * t + absf(lat.x) * W, absf(a.z) * t + absf(lat.z) * W)
@@ -359,8 +393,16 @@ static func _end_of(cc: Dictionary):
 	for i in 400:
 		if cur.turn:
 			return true
+		if cur.get("mouth") == "in" and G.RU_LINKS.has(cur.link):
+			var o = G.CANALS.get(G.rkey(G.RU_LINKS[cur.link].b))
+			if o == null:
+				return null
+			cur = o
+			continue
 		var p: Vector3 = cur.c + _v(cur.flow)
 		var n = G.CANALS.get(G.rkey(p))
+		if n != null and _sealed(n, -cur.flow):
+			return null
 		if n == null:
 			_end_p = p
 			var j := Nav.idx_of(p)
@@ -424,6 +466,8 @@ static func update(dt: float) -> void:
 			limit = it.t - GAP
 		if left:
 			items.remove_at(0)
+	for lk in G.RU_LINKS:
+		_link_step(G.RU_LINKS[lk], step)
 	for k in G.CANALS:
 		for it in G.CANALS[k].items:
 			_place_item(G.CANALS[k], it)
@@ -438,10 +482,18 @@ static func _exit(cc: Dictionary, it: Dictionary) -> bool:
 	if cc.turn:
 		outs = _turn_outs(cc, it)
 	for d in outs:
+		# entrée d'un pont ou d'un tunnel de ru : le chargement y passe s'il y a de la place
+		if _sealed(cc, d):
+			var L = G.RU_LINKS.get(cc.link)
+			if L == null or not _room(L):
+				continue
+			it.t -= 1.0
+			L.items.append(it)
+			return true
 		var p: Vector3 = cc.c + _v(d)
 		var n = G.CANALS.get(G.rkey(p))
 		if n != null:
-			if n.flow == -d and not n.turn:
+			if n.flow == -d and not n.turn or _sealed(n, -d):
 				continue
 			if not _room(n):
 				continue
@@ -473,7 +525,7 @@ static func _turn_outs(cc: Dictionary, it: Dictionary) -> Array:
 			continue
 		var p: Vector3 = cc.c + _v(d)
 		var n = G.CANALS.get(G.rkey(p))
-		if n != null and (n.flow != -d or n.turn):
+		if n != null and (n.flow != -d or n.turn) and not _sealed(n, -d):
 			outs.append(d)
 		elif n == null and (Nav.OCC.get(Nav.idx_of(p)) != null or Nav.ENT.has(Nav.idx_of(p))):
 			outs.append(d)
@@ -517,7 +569,18 @@ static func _place_item(cc: Dictionary, it: Dictionary) -> void:
 	var a: Vector3 = c + _v(it.inn) * 0.5
 	var e: Vector3 = c + _v(it.out) * 0.5
 	var p: Vector3 = a.lerp(c, it.t * 2) if it.t < 0.5 else c.lerp(e, (it.t - 0.5) * 2)
-	n.position = Vector3(p.x, U.height_at(c.x, c.z) + WY, p.z)
+	var y := U.height_at(c.x, c.z) + WY
+	n.visible = true
+	var L = G.RU_LINKS.get(cc.get("link", ""))
+	if L != null:
+		# moitié de case côté lien : le chargement monte au pont de ru ou plonge dans le tunnel
+		var u: float = clampf((it.t - 0.5) * 2 if cc.mouth == "in" else (0.5 - it.t) * 2, 0.0, 1.0)
+		if L.kind == "ru_pont":
+			y = lerpf(y, L.top, smoothstep(0.0, 0.45, u))
+		else:
+			y -= u * 0.5
+			n.visible = u < 0.9
+	n.position = Vector3(p.x, y, p.z)
 	var dv: Vector3 = (c - a) if it.t < 0.5 else (e - c)
 	if dv.length_squared() > 0.001:
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(dv.x, dv.z), 0.2)
@@ -567,3 +630,308 @@ static func _pad(k: String) -> Node3D:
 			for i in 2:
 				Gfx.part(n, Gfx.box(0.3, 0.09, 0.13), 0xd98a3a, 0, y + 0.05 + i * 0.09, 0, {"em": 0x5a2a0a, "emi": 0.2})
 	return n
+
+## ----------------------------------------------------------------- ponts et tunnels de ru
+## Le côté d de la case cc donne-t-il sur son pont ou son tunnel de ru ? (fermé aux rus voisins)
+static func _sealed(cc, d: Vector2i) -> bool:
+	if cc == null or cc.get("link") == null:
+		return false
+	var L = G.RU_LINKS.get(cc.link)
+	if L == null:
+		return false
+	return d == (L.d if cc.mouth == "in" else -L.d)
+
+static func is_mouth(k: String) -> bool:
+	var cc = G.CANALS.get(k)
+	return cc != null and cc.get("link") != null
+
+static func link_name(kind: String) -> String:
+	return "pont de ru" if kind == "ru_pont" else "tunnel de ru"
+
+## Peut-on creuser là l'entrée ou la sortie d'un lien de cette sorte ? (vide si oui)
+static func mouth_why(kind: String, c: Vector3) -> String:
+	var k := G.rkey(c)
+	var cc = G.CANALS.get(k)
+	if cc != null:
+		if cc.get("link") != null:
+			return "Cette case est déjà l'entrée ou la sortie d'un pont ou d'un tunnel de ru."
+		if cc.turn:
+			return "Pas sur un tourniquet."
+		if covered(k) or G.BRIDGES.has(k):
+			return "Pas sous une route ni sous un pont."
+	elif covered(k) or G.BRIDGES.has(k) or not can_place(c):
+		return "L'entrée et la sortie se creusent sur une case libre ou sur un ru (ni route, ni bâtiment, ni eau)."
+	if G.RU_SPAN.get(k, {}).has(kind):
+		return "Un autre %s passe déjà ici." % link_name(kind)
+	return ""
+
+## Une case enjambée (ou traversée par-dessous) par un lien de cette sorte : vide si possible.
+static func span_why(kind: String, s: Vector3) -> String:
+	if absf(s.x) > U.TOWN_R - 1 or absf(s.z) > U.TOWN_R - 1:
+		return "Hors de la ville."
+	var i := Nav.idx_of(s)
+	# plus tard : par-dessus (et sous) les bâtiments
+	if Nav.OCC.get(i) != null or Nav.ENT.has(i):
+		return "Le %s ne passe pas encore %s un bâtiment." % [link_name(kind), "par-dessus" if kind == "ru_pont" else "sous"]
+	if U.fdist(s, U.CAVE_POS) < 9:
+		return "Trop près de la grotte."
+	var k := G.rkey(s)
+	if G.RU_SPAN.get(k, {}).has(kind):
+		return "Un autre %s passe déjà sur ce trajet." % link_name(kind)
+	var cc = G.CANALS.get(k)
+	if cc != null and cc.get("link") != null and G.RU_LINKS.has(cc.link) and G.RU_LINKS[cc.link].kind == kind:
+		return "Un autre %s commence ou finit sur ce trajet." % link_name(kind)
+	if kind == "ru_pont" and (G.BRIDGES.has(k) or G.RAMPS.has(k)):
+		return "Le pont de ru ne passe pas au-dessus d'un pont."
+	return ""
+
+## Nombre de cases entre a et b (dans l'axe), -1 sinon.
+static func _gap(a: Vector3, b: Vector3) -> int:
+	if absf(a.x - b.x) > 0.1 and absf(a.z - b.z) > 0.1:
+		return -1
+	return roundi((absf(b.x - a.x) + absf(b.z - a.z)) / 2.0) - 1
+
+static func link_cost(kind: String, a: Vector3, b: Vector3) -> int:
+	var cost: int = maxi(_gap(a, b), 0) * D.RU_LINK_COST[kind]
+	for c in [a, b]:
+		if not G.CANALS.has(G.rkey(c)):
+			cost += D.CANAL_COST
+	return cost
+
+## Pourquoi on ne peut pas poser ce lien de a à b (vide si on peut).
+static func link_why(kind: String, a: Vector3, b: Vector3, pay := true) -> String:
+	var n := _gap(a, b)
+	if n < 0:
+		return "Le %s va tout droit : la sortie se pose dans l'axe de l'entrée." % link_name(kind)
+	if n < 1:
+		return "Laissez au moins une case entre l'entrée et la sortie."
+	if n > D.RU_LINK_MAX:
+		return "Trop long : %d cases au plus entre l'entrée et la sortie." % D.RU_LINK_MAX
+	for c in [a, b]:
+		var w := mouth_why(kind, c)
+		if w != "":
+			return w
+	var d := _dir_of(b - a)
+	for i in range(1, n + 1):
+		var w := span_why(kind, a + _v(d) * i)
+		if w != "":
+			return w
+	if pay and G.gold < link_cost(kind, a, b):
+		return "Pas assez d'or (%d)." % link_cost(kind, a, b)
+	return ""
+
+## Pose un pont (kind "ru_pont") ou un tunnel de ru ("ru_tunnel") de l'entrée a à la sortie b ; vrai si posé.
+static func add_link(kind: String, a: Vector3, b: Vector3, pay := true) -> bool:
+	a = G.cell_of(a)
+	b = G.cell_of(b)
+	var why := link_why(kind, a, b, pay)
+	if why != "":
+		G.message(why)
+		return false
+	var d := _dir_of(b - a)
+	var n := _gap(a, b)
+	var gold0: int = G.gold
+	if not pay:
+		G.gold += 2 * D.CANAL_COST
+	for c in [a, b]:
+		var cc = G.CANALS.get(G.rkey(c))
+		if cc == null:
+			if not put(c, d):
+				G.gold = gold0
+				return false
+		elif cc.flow != d:
+			cc.flow = d
+	if pay:
+		var cost: int = n * D.RU_LINK_COST[kind]
+		G.gold -= cost
+		G.outgo["bâtiments"] = G.outgo.get("bâtiments", 0) + cost
+	else:
+		G.gold = gold0
+	var key := "%s:%s" % [kind, G.rkey(a)]
+	var top := -INF
+	for i in n + 2:
+		var q: Vector3 = a + _v(d) * i
+		top = maxf(top, U.height_at(q.x, q.z))
+	var L := {"key": key, "kind": kind, "a": a, "b": b, "d": d, "n": n, "top": top + D.RU_PONT_H, "items": [], "node": null}
+	G.RU_LINKS[key] = L
+	G.CANALS[G.rkey(a)].link = key
+	G.CANALS[G.rkey(a)].mouth = "in"
+	G.CANALS[G.rkey(b)].link = key
+	G.CANALS[G.rkey(b)].mouth = "out"
+	for i in range(1, n + 1):
+		var sk := G.rkey(a + _v(d) * i)
+		if not G.RU_SPAN.has(sk):
+			G.RU_SPAN[sk] = {}
+		G.RU_SPAN[sk][kind] = key
+	_draw_link(L)
+	_redraw_around(a)
+	_redraw_around(b)
+	Fx.sfx("build")
+	return true
+
+## Retire le lien (les cases d'entrée et de sortie restent des rus) ; prix rendu.
+static func remove_link(key: String, refund := true) -> void:
+	var L = G.RU_LINKS.get(key)
+	if L == null:
+		return
+	for it in L.items:
+		if is_instance_valid(it.n):
+			it.n.queue_free()
+	if is_instance_valid(L.node):
+		L.node.queue_free()
+	G.RU_LINKS.erase(key)
+	for c in [L.a, L.b]:
+		var cc = G.CANALS.get(G.rkey(c))
+		if cc != null and cc.get("link") == key:
+			cc.erase("link")
+			cc.erase("mouth")
+	for i in range(1, L.n + 1):
+		var sk := G.rkey(L.a + _v(L.d) * i)
+		if G.RU_SPAN.has(sk):
+			G.RU_SPAN[sk].erase(L.kind)
+			if G.RU_SPAN[sk].is_empty():
+				G.RU_SPAN.erase(sk)
+	if refund:
+		G.gold += L.n * D.RU_LINK_COST[L.kind]
+	_redraw_around(L.a)
+	_redraw_around(L.b)
+
+## Lien sous la pioche de démolition en c : entrée ou sortie d'abord, puis pont de ru (dessus) ;
+## le tunnel seulement s'il n'y a plus de ru sur la case (on démolit de haut en bas). "" : aucun.
+static func link_at(c: Vector3) -> String:
+	var k := G.rkey(c)
+	var cc = G.CANALS.get(k)
+	if cc != null and cc.get("link") != null:
+		return cc.link
+	var sp: Dictionary = G.RU_SPAN.get(k, {})
+	if sp.has("ru_pont"):
+		return sp.ru_pont
+	if sp.has("ru_tunnel") and cc == null:
+		return sp.ru_tunnel
+	return ""
+
+## Un lien passe-t-il sous l'emprise (centre p, demi-côté h) ? Les bâtiments ne s'y posent pas encore.
+static func spans(p: Vector3, h: float) -> bool:
+	for k in G.RU_SPAN:
+		var xz: PackedStringArray = k.split(",")
+		if absf(float(xz[0]) - p.x) < h and absf(float(xz[1]) - p.z) < h:
+			return true
+	return false
+
+## Avance les chargements dans le lien (t : de 0 à n cases) ; au bout, ils passent dans la case de sortie.
+static func _link_step(L: Dictionary, step: float) -> void:
+	var items: Array = L.items
+	items.sort_custom(func(a, b): return a.t > b.t)
+	var limit := float(L.n)
+	var left := false
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var nt: float = minf(it.t + step, limit)
+		if nt >= L.n and i == 0:
+			var ex = G.CANALS.get(G.rkey(L.b))
+			if ex != null and _room(ex):
+				it.t = nt - L.n
+				it.inn = -L.d
+				it.out = ex.flow
+				ex.items.append(it)
+				left = true
+				limit = float(L.n)
+				continue
+			nt = float(L.n)
+		it.t = maxf(it.t, nt)
+		limit = it.t - GAP
+	if left:
+		items.remove_at(0)
+	for it in items:
+		var n: Node3D = it.n
+		if not is_instance_valid(n):
+			continue
+		var p: Vector3 = L.a + _v(L.d) * (0.5 + it.t)
+		if L.kind == "ru_pont":
+			n.visible = true
+			n.position = Vector3(p.x, L.top, p.z)
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(L.d.x, L.d.y), 0.2)
+		else:
+			n.visible = false
+			n.position = Vector3(p.x, U.height_at(p.x, p.z) - 1.5, p.z)
+
+## Case enjambée libre (ni route, ni ru, ni pont) : on peut y poser une pile ou un regard.
+static func _free_cell(s: Vector3) -> bool:
+	var k := G.rkey(s)
+	return not (G.ROADS.has(k) or G.SROADS.has(k) or G.CANALS.has(k) or G.BRIDGES.has(k) or G.RAMPS.has(k))
+
+## Bout du lien dans la case d'entrée ou de sortie (côté a, latéral lat).
+static func _link_end(root: Node3D, cc: Dictionary, L: Dictionary, a: Vector3, lat: Vector3) -> void:
+	var gy := U.height_at(cc.c.x, cc.c.z)
+	if L.kind == "ru_tunnel":
+		# fronton de grès au bord de la case, voûte noire où l'eau s'engouffre
+		var q := a * 0.86
+		Gfx.part(root, Gfx.box(absf(lat.x) * 2.0 + absf(a.x) * 0.28, 1.25, absf(lat.z) * 2.0 + absf(a.z) * 0.28), STONE, q.x, BED + 0.62, q.z, {"tex": "stone"})
+		Gfx.part(root, Gfx.box(absf(lat.x) * 2.15 + absf(a.x) * 0.4, 0.12, absf(lat.z) * 2.15 + absf(a.z) * 0.4), CAP, q.x, BED + 1.3, q.z, {"tex": "stone"})
+		var hole := a * 0.7
+		var hy := WY + 0.25
+		Gfx.part(root, Gfx.box(absf(lat.x) * 0.84 + absf(a.x) * 0.06, 0.7, absf(lat.z) * 0.84 + absf(a.z) * 0.06), 0x14121a, hole.x, hy, hole.z, {"outline": false, "cast": false})
+		var arc := Gfx.part(root, Gfx.arc_mesh(0.42, 0.08, PI, 12, 6), CAP, hole.x, hy, hole.z, {"tex": "stone"})
+		arc.rotation.y = atan2(lat.x, lat.z) + PI / 2
+		# clef de voûte : une rune turquoise
+		Gfx.part(root, Gfx.box(0.14, 0.14, 0.14), 0, hole.x, hy + 0.5, hole.z, {"mat": Gfx.glow(Color(0.6, 2.0, 1.8)), "cast": false})
+		return
+	# pont de ru : colonne d'eau enchantée qui monte jusqu'à l'auge, tour de grès derrière
+	var h: float = L.top - gy
+	var col := a * 0.3
+	var wcol := Gfx.part(root, Gfx.cyl(0.33, 0.33, h - WY, 14), 0, col.x, WY + (h - WY) / 2, col.z, {"mat": water_mat(), "cast": false})
+	wcol.set_instance_shader_parameter("flow", Vector2.ZERO)
+	for i in 3:
+		var ry: float = WY + (h - WY) * (0.25 + i * 0.28)
+		var ring := Gfx.part(root, Gfx.arc_mesh(0.42, 0.045, TAU, 20, 6), 0, col.x, ry, col.z, {"mat": Gfx.glow(Color(0.6, 2.0, 1.8)), "cast": false, "outline": false})
+		ring.rotation.x = PI / 2
+	var tw := a * 0.8
+	Gfx.part(root, Gfx.box(absf(lat.x) * 1.6 + absf(a.x) * 0.4, h + 0.3 - BED, absf(lat.z) * 1.6 + absf(a.z) * 0.4), STONE, tw.x, BED + (h + 0.3 - BED) / 2, tw.z, {"tex": "stone"})
+
+## Le pont de ru (auge de grès sur piles, de colonne à colonne) ; le tunnel : regards sur les cases libres.
+static func _draw_link(L: Dictionary) -> void:
+	if is_instance_valid(L.node):
+		L.node.queue_free()
+	var root := Node3D.new()
+	G.world.add_child(root)
+	L.node = root
+	var a: Vector3 = L.a
+	var dv := Vector3(L.d.x, 0, L.d.y)
+	var lat := Vector3(-dv.z, 0, dv.x)
+	if L.kind == "ru_tunnel":
+		for i in range(1, L.n + 1):
+			var s: Vector3 = a + _v(L.d) * i
+			if not _free_cell(s):
+				continue
+			var y := U.height_at(s.x, s.z)
+			Gfx.part(root, Gfx.cyl(0.42, 0.46, 0.14, 12), CAP, s.x, y + 0.05, s.z, {"tex": "stone"})
+			Gfx.part(root, Gfx.cyl(0.3, 0.3, 0.02, 12), 0x2a2830, s.x, y + 0.125, s.z, {"cast": false})
+			for j in 3:
+				var g := Gfx.part(root, Gfx.box(0.56, 0.03, 0.05), 0x6a6460, s.x, y + 0.14, s.z + (j - 1) * 0.15, {"cast": false})
+				g.rotation.y = atan2(lat.x, lat.z) - PI / 2
+			if G.world.has_method("clear_flora"):
+				G.world.clear_flora(s.x - 0.6, s.z - 0.6, s.x + 0.6, s.z + 0.6)
+		return
+	var top: float = L.top
+	var p0: Vector3 = a + dv * 0.8
+	var p1: Vector3 = L.b - dv * 0.8
+	var mid := (p0 + p1) / 2
+	var ln := p0.distance_to(p1)
+	var sx := absf(dv.x) * ln + absf(lat.x) * 1.5
+	var sz := absf(dv.z) * ln + absf(lat.z) * 1.5
+	# fond et bords de l'auge
+	Gfx.part(root, Gfx.box(sx, 0.3, sz), STONE, mid.x, top - 0.35, mid.z, {"tex": "stone"})
+	for i in [-1.0, 1.0]:
+		var e: Vector3 = mid + lat * i * 0.66
+		Gfx.part(root, Gfx.box(absf(dv.x) * ln + absf(lat.x) * 0.2, 0.42, absf(dv.z) * ln + absf(lat.z) * 0.2), CAP, e.x, top - 0.05, e.z, {"tex": "stone"})
+	var wm := Gfx.part(root, Gfx.box(absf(dv.x) * (ln + 0.8) + absf(lat.x) * 1.1, 0.04, absf(dv.z) * (ln + 0.8) + absf(lat.z) * 1.1), 0, mid.x, top - 0.02, mid.z, {"mat": water_mat(), "cast": false})
+	wm.set_instance_shader_parameter("flow", Vector2(L.d))
+	# piles sur les cases libres, arceau sous l'auge partout ailleurs
+	for i in range(1, L.n + 1):
+		var s: Vector3 = a + _v(L.d) * i
+		var y := U.height_at(s.x, s.z)
+		if _free_cell(s):
+			var h: float = top - 0.5 - y
+			Gfx.part(root, Gfx.box(absf(dv.x) * 0.6 + absf(lat.x) * 1.2, h + 0.3, absf(dv.z) * 0.6 + absf(lat.z) * 1.2), STONE, s.x, y - 0.3 + (h + 0.3) / 2, s.z, {"tex": "stone"})
+			if G.world.has_method("clear_flora"):
+				G.world.clear_flora(s.x - 0.8, s.z - 0.8, s.x + 0.8, s.z + 0.8)

@@ -481,6 +481,14 @@ func _process(delta: float) -> void:
 	if autotest and not Save.reloaded:
 		_autotest(real)
 		if test_step > 0 and test_t > 50 and G.advs.size() >= 4 and OS.get_cmdline_user_args().has("--savetest"):
+			# un pont et un tunnel de ru qui se croisent, à retrouver après le chargement
+			var sp = _ru_spot()
+			if sp != null:
+				G.gold += 200
+				G.research["canaux"] = true
+				G.research["ru_liens"] = true
+				Canal.add_link("ru_tunnel", Vector3(sp.x + 3, 0, sp.y + 1), Vector3(sp.x + 11, 0, sp.y + 1))
+				Canal.add_link("ru_pont", Vector3(sp.x + 7, 0, sp.y - 3), Vector3(sp.x + 7, 0, sp.y + 5))
 			Save.expect = _save_expect()
 			print("[savetest] sauvegarde à t=%d s : %s" % [test_t, Save.expect])
 			Save.reloaded = true
@@ -1230,6 +1238,76 @@ func _test_canal() -> void:
 	dp.remove()
 	ab.remove()
 
+## Terrain libre pour les essais de ponts et tunnels de ru (coin x, z ; null : aucun).
+func _ru_spot():
+	var free := func(p: Vector3) -> bool: return Canal.can_place(p) and not G.ROADS.has(G.rkey(p)) and not G.SROADS.has(G.rkey(p))
+	for z in range(-90, 90, 6):
+		for x in range(-90, 60, 6):
+			var ok := true
+			for dx in range(-4, 26, 2):
+				for dz in range(-6, 10, 2):
+					if ok and not free.call(Vector3(x + dx + 1, 0, z + dz + 1)):
+						ok = false
+			if ok:
+				return Vector2i(x, z)
+	return null
+
+## Ponts et tunnels de ru : une brasserie livre une taverne par un tunnel de ru ; sur une case du tunnel
+## passent aussi un ru normal (en travers) et un pont de ru (au-dessus), et une route couvre le tunnel plus loin.
+func _test_ru_links() -> void:
+	G.gold += 800
+	G.research["canaux"] = true
+	G.research["ru_liens"] = true
+	var spot = _ru_spot()
+	if spot == null:
+		print("[autotest] ponts et tunnels de ru : ERREUR, aucun emplacement d'essai")
+		return
+	var x0: int = spot.x
+	var z0: int = spot.y
+	var z := z0 + 1
+	var br := Building.new("brasserie", x0, z0)
+	G.buildings.append(br)
+	br.build_k = 1.0
+	br.out = 6
+	var tv := Building.new("taverne", x0 + 21, z0 + 1)
+	G.buildings.append(tv)
+	tv.build_k = 1.0
+	var inp0: int = tv.inp
+	var E := Vector2i(1, 0)
+	var S := Vector2i(0, 1)
+	# tunnel de x0+3 à x0+11 (trois cases enjambées), puis ru jusqu'à la taverne
+	var tun := Canal.add_link("ru_tunnel", Vector3(x0 + 3, 0, z), Vector3(x0 + 11, 0, z))
+	for x in [x0 + 13, x0 + 15, x0 + 17]:
+		Canal.put(Vector3(x, 0, z), E)
+	# sur la case x0+7 du tunnel : un ru normal en travers et un pont de ru au-dessus
+	var X := x0 + 7
+	for zz in [z - 2, z, z + 2]:
+		Canal.put(Vector3(X, 0, zz), S)
+	var pont := Canal.add_link("ru_pont", Vector3(X, 0, z - 4), Vector3(X, 0, z + 4))
+	# une route couvre le tunnel plus loin
+	G.add_road(Vector3(x0 + 9, 0, z))
+	var k7 := G.rkey(Vector3(X, 0, z))
+	var stack: bool = tun and pont and G.CANALS.has(k7) and G.RU_SPAN.get(k7, {}).has("ru_tunnel") and G.RU_SPAN.get(k7, {}).has("ru_pont") and G.ROADS.has(G.rkey(Vector3(x0 + 9, 0, z)))
+	# un chargement posé à l'entrée du pont de ru doit en ressortir
+	var pin = G.CANALS[G.rkey(Vector3(X, 0, z - 4))]
+	pin.items.append({"k": "beer", "t": 0.0, "inn": -S, "out": S, "n": Canal._pad("beer")})
+	for i in 400:
+		Canal.update(0.1)
+	var got: int = tv.inp - inp0
+	var pex = G.CANALS[G.rkey(Vector3(X, 0, z + 4))]
+	var crossed: bool = pex.items.size() == 1
+	# ni bâtiment sur le trajet, ni sortie dans le désordre
+	var blocked: bool = Canal.spans(Vector3(X, 0, z), 1.0) and Canal.link_why("ru_tunnel", Vector3(x0 + 3, 0, z - 2), Vector3(x0 + 5, 0, z)) != ""
+	print("[autotest] ponts et tunnels de ru : %d tonneaux livrés par le tunnel (attendu 6) %s, ru + pont + tunnel sur une case %s, chargement passé par le pont %s, règles de pose %s" % [got, "ok" if got == 6 else "ERREUR", "ok" if stack else "ERREUR", "ok" if crossed else "ERREUR", "ok" if blocked else "ERREUR"])
+	G.remove_road(Vector3(x0 + 9, 0, z))
+	for lk in G.RU_LINKS.keys():
+		Canal.remove_link(lk)
+	for c in [Vector3(x0 + 3, 0, z), Vector3(x0 + 11, 0, z), Vector3(x0 + 13, 0, z), Vector3(x0 + 15, 0, z), Vector3(x0 + 17, 0, z),
+			Vector3(X, 0, z - 4), Vector3(X, 0, z - 2), Vector3(X, 0, z), Vector3(X, 0, z + 2), Vector3(X, 0, z + 4)]:
+		Canal.remove(c)
+	br.remove()
+	tv.remove()
+
 ## Champ d'orge sur une terre fertile, relié seulement par une route des employés tracée jusqu'à lui.
 func _test_field() -> void:
 	G.gold += 500
@@ -1441,7 +1519,7 @@ func _check_grass() -> void:
 ## --autotest --savetest : sauvegarde la ville de l'autotest, la recharge, puis compare.
 func _save_expect() -> Dictionary:
 	return {"bâtiments": G.buildings.size(), "niveaux": G.buildings.map(func(b): return b.lv).reduce(func(a, b): return a + b, 0),
-		"routes": G.ROADS.size(), "routes employés": G.SROADS.size(), "rus": G.CANALS.size(), "ponts": G.BRIDGES.size(),
+		"routes": G.ROADS.size(), "routes employés": G.SROADS.size(), "rus": G.CANALS.size(), "ponts": G.BRIDGES.size(), "ponts et tunnels de ru": G.RU_LINKS.size(), "cases enjambées": G.RU_SPAN.size(),
 		"recherches": G.research.size(), "récits": G.tales, "monstres (niveau 1)": G.cave.floors[0].m.size(), "rang": G.cave.lvl,
 		"héros": G.advs.size(), "niveaux héros": G.advs.map(func(a): return a.level).reduce(func(x, y): return x + y, 0),
 		"bourses": G.advs.map(func(a): return a.purse).reduce(func(x, y): return x + y, 0), "compagnies": G.parties.size(),
@@ -1471,6 +1549,7 @@ func _autotest(real: float) -> void:
 		test_step = 1
 		if OS.get_cmdline_user_args().has("--canaltest"):
 			_test_canal()
+			_test_ru_links()
 			get_tree().quit()
 			return
 		print("[autotest] prix : taverne %d, ferme %d" % [G.cost_of("taverne"), G.cost_of("ferme")])
@@ -1596,6 +1675,7 @@ func _autotest(real: float) -> void:
 		_test_barrier()
 		_test_field()
 		_test_canal()
+		_test_ru_links()
 		_test_hybrid()
 		_test_lot2()
 		_test_lot3()
@@ -1690,6 +1770,8 @@ func _autotest(real: float) -> void:
 				RuLook.planche(arg.substr(5))
 			if arg.begins_with("--boutique="):
 				BoutLook.planche(arg.substr(11))
+			if arg.begins_with("--mage="):
+				MageLook.planche(arg.substr(7))
 			if arg.begins_with("--activite="):
 				ActLook.planche(arg.substr(11))
 			# portraits des bâtiments et des monstres enregistrés en PNG (planches hors jeu)
@@ -1733,6 +1815,8 @@ func _autotest(real: float) -> void:
 				Interdit.stage(arg.substr(11))
 			if arg == "--rus":
 				_stage_rus()
+			if arg == "--rusliens":
+				_stage_rus(true)
 			if arg.begins_with("--flane"):
 				_stage_stroll(arg.get_slice("=", 1) if arg.contains("=") else "lac")
 			if arg == "--balai":
@@ -2162,7 +2246,9 @@ func _stage_broom() -> void:
 ## Capture de contrôle (« --camp ») : un débutant de chaque classe à l'entraînement, caméra sur le camp.
 ## Capture de contrôle (« --rus ») : une brasserie verse ses tonneaux dans un ru enchanté qui passe sous une allée
 ## (canal couvert), un tourniquet partage le courant entre une taverne et un entrepôt.
-func _stage_rus() -> void:
+## Avec --rusliens : le ru de la taverne passe en tunnel sous l'allée, un pont de ru venu d'un champ d'orge
+## l'enjambe vers l'entrepôt, au-dessus d'une route des employés ; un champ d'orge alimente le pont de ru ; sur une case passent tunnel, ru et pont de ru.
+func _stage_rus(links := false) -> void:
 	var s := 1.0 if U.CAVE_POS.z < U.RZ else -1.0
 	var X := floorf(float(U.RX - 30) / 2) * 2 + 1
 	var Z := U.RZ + s * 10
@@ -2189,6 +2275,28 @@ func _stage_rus() -> void:
 	var dp := Building.new("entrepot", X - 4, Z + s * 10)
 	G.buildings.append(dp)
 	G.compute_net()
+	if links:
+		G.research["ru_liens"] = true
+		tv.remove()
+		tv = Building.new("taverne", X + 13, Z)
+		G.buildings.append(tv)
+		var b2 := Building.new("champ", X - 4, Z - s * 8)
+		G.buildings.append(b2)
+		G.later(7.0, func(): b2.out = 40; b2.draw_stock())
+		G.compute_net()
+		Canal.put(Vector3(X - 8, 0, Z), Vector2i(1, 0))
+		Canal.add_link("ru_tunnel", Vector3(X - 6, 0, Z), Vector3(X + 4, 0, Z))
+		for x in [X + 6, X + 8]:
+			Canal.put(Vector3(x, 0, Z), Vector2i(1, 0))
+		for dz in [0, 2]:
+			Canal.put(Vector3(X - 4, 0, Z + s * dz), Vector2i(0, int(s)))
+		Canal.add_link("ru_pont", Vector3(X - 4, 0, Z - s * 4), Vector3(X - 4, 0, Z + s * 4))
+		Canal.put(Vector3(X - 4, 0, Z + s * 6), Vector2i(0, int(s)))
+		for x in [X - 6, X - 4, X - 2]:
+			G.add_staff_road(Vector3(x, 0, Z - s * 2))
+		G.later(7.0, func(): br.out = 40; br.draw_stock())
+		print("[autotest] --rusliens : tunnel en z = %d de x = %d à %d, pont de ru en x = %d" % [Z, X - 6, X + 4, X - 4])
+		return
 	for i in 7:
 		Canal.put(Vector3(X - 8 + i * 2, 0, Z), Vector2i(1, 0))
 	for i in range(1, 4):

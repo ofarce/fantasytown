@@ -216,6 +216,11 @@ const CANAL_COST := 2
 const TOURNIQUET_COST := 20
 const CANAL_SPD := 0.8
 const CANAL_FEED := 1.0
+## ponts et tunnels de ru (Canal.add_link) : prix par case enjambée (rendu à la démolition), portée
+## (cases entre l'entrée et la sortie), hauteur de l'eau du pont de ru au-dessus du sol le plus haut du trajet
+const RU_LINK_COST := {"ru_pont": 6, "ru_tunnel": 8}
+const RU_LINK_MAX := 6
+const RU_PONT_H := 3.4
 ## recherche « Courant des rus » : +25 % de débit (vitesse et versement) par rang
 const CANAL_FAST := 0.25
 ## zone de chalandise de l'auberge : 15 cases (30 unités)
@@ -345,7 +350,7 @@ const GOODS := {"beer": ["bière", "bières"], "food": ["vivre", "vivres"]}
 const NEEDS_WORKER := ["boutique", "ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "prison", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
 	"puits", "corbillard", "monteplats", "cloche", "wagonnet", "wyverne", "portail"]
 const WALLISH := ["muraille", "porte"]
-const PAINT := ["route", "route_emp", "pont", "canal", "tourniquet", "muraille", "demolir"]
+const PAINT := ["route", "route_emp", "pont", "canal", "tourniquet", "ru_pont", "ru_tunnel", "muraille", "demolir"]
 ## bâtiments à entrée des employés (une case derrière, flèche au sol) : la matière première n'entre que par là,
 ## les héros achètent par la façade
 const STAFF_IN := ["entrepot", "poste", "boutique", "taverne", "brasserie", "fonderie", "forgeron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "alambic", "echoppe", "ciergerie", "temple"]
@@ -562,6 +567,7 @@ const RESEARCH := {
 	"prime": {"branch": "ville", "n": "Prime de pénibilité", "cost": 10, "rare": 1, "ids": [], "icons": ["buvette", "ferme"], "req": ["transport"], "pos": [3, 4], "desc": "+1 or par employé et transporteur à chaque paie. Ils râlent toujours, mais ils restent : le moral remonte bien plus à chaque paie."},
 	"canaux": {"branch": "ville", "n": "Rus enchantés", "cost": 8, "ids": [], "icons": ["fonderie", "forgeron"], "req": ["transport"], "pos": [4, 3], "desc": "Des canaux de grès creusés dans le sol : le courant emporte la production sur des feuilles de nénuphar jusqu'à la porte de service du client, aussi loin qu'il le faut. Outils Canal (le sens du tracé donne celui du courant) et Tourniquet (partage les chargements entre ses sorties). Une route tracée par-dessus couvre le canal."},
 	"debit_ru": {"branch": "ville", "n": "Courant des rus", "cost": 6, "ids": [], "icons": ["canal", "tourniquet"], "repeat": true, "max": 5, "step": true, "req": ["canaux"], "pos": [5, 4], "desc": "+25 % de débit pour les rus enchantés à chaque rang : le courant va plus vite et les producteurs y versent plus souvent. 5 rangs : le prix augmente à chaque rang."},
+	"ru_liens": {"branch": "ville", "n": "Ponts et tunnels de ru", "cost": 10, "ids": [], "icons": ["ru_pont", "ru_tunnel"], "req": ["canaux"], "pos": [7, 4], "desc": "Un ru qui en croise un autre, ou une route, passe dessus ou dessous. Outils Pont de ru (une auge de grès sur piles, l'eau y monte par une colonne enchantée) et Tunnel de ru (le courant plonge sous terre) : cliquez l'entrée puis la sortie, dans l'axe, 6 cases au plus entre les deux. Sur une même case peuvent passer un ru, un pont de ru et un tunnel de ru."},
 	"ponts": {"branch": "ville", "n": "Ponts", "cost": 8, "ids": [], "icons": ["route", "route_emp"], "req": ["transport"], "pos": [4, 4], "desc": "Un pont fait passer une route au-dessus d'une autre, sans carrefour : les follets passent dessous sans croiser les héros (et leurs ivrognes). Outil Pont, à poser sur une route droite."},
 	"consignes": {"branch": "ville", "n": "Consignes de livraison", "cost": 12, "rare": 2, "ids": [], "icons": ["fonderie", "entrepot"], "req": ["transport_2", "entrepot"], "pos": [6, 4], "desc": "Dans la fiche d'un fournisseur qui livre plusieurs ateliers (fonderie, scierie, alambic, ciergerie), choisissez la part de sa production envoyée à chacun : jamais, un peu, autant, beaucoup… Les porteurs s'y tiennent (les rus, eux, coulent où on les trace)."},
 	"entrepot_spe": {"branch": "ville", "n": "Entrepôt spécialisé", "cost": 10, "epic": 1, "ids": [], "icons": ["entrepot"], "req": ["consignes"], "pos": [7, 4], "desc": "Dans la fiche d'un entrepôt, cochez les matières qu'il accepte : il refuse les autres. Réservé à une seule matière, il en tient deux fois plus."},

@@ -25,7 +25,7 @@ static var expect := {}
 static var reloaded := false
 
 ## Variables de G qui ne se sauvent pas (recalculées, ou liées à la scène en cours).
-const G_SKIP := ["ROADS", "NET", "SROADS", "SNET", "BRIDGES", "RAMPS", "CANALS", "PROF", "prof_on", "tick", "anim_dt", "move_dt",
+const G_SKIP := ["ROADS", "NET", "SROADS", "SNET", "BRIDGES", "RAMPS", "CANALS", "RU_LINKS", "RU_SPAN", "ru_from", "PROF", "prof_on", "tick", "anim_dt", "move_dt",
 	"statues", "far_view", "lod_left", "cam_moved", "guard_gap", "build_mode", "ghost_rot", "ghost_ok", "ghost_pos", "painting",
 	"auto_entry", "_linking", "hold_jobs", "road_last", "adv_set", "beer", "overview", "started", "_fr_frame", "_lap_t", "_gt_f", "food_warn",
 	"force_mount", "force_race", "force_renown", "over", "wall_warn", "anims", "timers", "scenes", "brawls", "parties", "enemies",
@@ -105,6 +105,11 @@ static func save(shot: Image = null) -> bool:
 		var cc: Dictionary = G.CANALS[k]
 		canals.append([cc.c, cc.flow, cc.turn])
 	d["canals"] = canals
+	var links := []
+	for lk in G.RU_LINKS:
+		var L: Dictionary = G.RU_LINKS[lk]
+		links.append([L.kind, L.a, L.b])
+	d["ru_links"] = links
 	var bridges := []
 	for k in G.BRIDGES:
 		bridges.append([k, G.BRIDGES[k].axis])
@@ -203,6 +208,8 @@ static func apply() -> void:
 		if c[2]:
 			G.CANALS[G.rkey(c[0])].turn = true
 			Canal._redraw_around(c[0])
+	for l in d.get("ru_links", []):
+		Canal.add_link(l[0], l[1], l[2], false)
 	for br in d.bridges:
 		G.add_bridge(G.cell_of(_cell(br[0])))
 	G.compute_net()

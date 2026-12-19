@@ -874,6 +874,8 @@ func bld_known(id: String) -> bool:
 		return research.has("ponts")
 	if id == "canal" or id == "tourniquet":
 		return research.has("canaux")
+	if id == "ru_pont" or id == "ru_tunnel":
+		return research.has("ru_liens")
 	var r := D.research_of(id)
 	return r == "" or research.has(r)
 
@@ -2173,6 +2175,11 @@ var BRIDGES := {}
 var RAMPS := {}
 ## rus enchantés : case → {c, flow, turn, node, items, rot, spin} (voir Canal)
 var CANALS := {}
+## ponts et tunnels de ru : clé → lien (voir Canal.add_link) ; cases enjambées → {sorte → clé du lien}
+var RU_LINKS := {}
+var RU_SPAN := {}
+## pont ou tunnel de ru en cours de pose : case de l'entrée (null : pas encore cliquée)
+var ru_from = null
 var staff_mm: MultiMesh
 ## matériau des routes des employés (aussi le pavage des cours de service, Building.entry_mark)
 var staff_mat: Material
@@ -2328,6 +2335,9 @@ func can_road(c: Vector3) -> bool:
 		return false
 	# une entrée des employés reste fermée aux héros
 	if Nav.ENT.has(Nav.idx_of(c)):
+		return false
+	# entrée ou sortie d'un pont ou d'un tunnel de ru : on ne la couvre pas
+	if Canal.is_mouth(rkey(c)):
 		return false
 	if U.fdist(c, U.CAVE_POS) < 9 or not U.land_ok(c, 1.0):
 		return false
@@ -2648,6 +2658,10 @@ func bridge_why(c: Vector3) -> String:
 	var ru: bool = CANALS.has(k) and not ROADS.has(k) and not SROADS.has(k)
 	if ru and CANALS[k].turn:
 		return "Pas de pont sur un tourniquet."
+	if Canal.is_mouth(k):
+		return "Pas de pont sur l'entrée ni la sortie d'un pont ou d'un tunnel de ru."
+	if RU_SPAN.get(k, {}).has("ru_pont"):
+		return "Un pont de ru passe déjà au-dessus."
 	if not ru and not ROADS.has(k) and not SROADS.has(k):
 		return "Un pont se pose sur une route ou un ru : la nouvelle route passera par-dessus."
 	var nx := _road_at(c + Vector3(2, 0, 0)) or _road_at(c - Vector3(2, 0, 0))
@@ -2665,6 +2679,8 @@ func bridge_why(c: Vector3) -> String:
 			return "Les deux côtés du pont doivent être libres (ni bâtiment, ni eau, ni route, ni ru)."
 		if house_by(s):
 			return "Les follets veulent être tranquilles : pas de rampe de pont contre leur maison."
+		if RU_SPAN.get(rkey(s), {}).has("ru_pont"):
+			return "Un pont de ru passe au-dessus d'un côté du pont."
 	if gold < D.BRIDGE_COST:
 		return "Pas assez d'or (%d)." % D.BRIDGE_COST
 	return ""
@@ -2842,6 +2858,8 @@ func start_build(id: String) -> void:
 		hud.render_build()
 		var tip: String = {"canal": "Glissez dans le sens du courant : depuis le flanc d'un producteur jusqu'au client (%d or la case). Échap pour finir." % D.CANAL_COST,
 			"tourniquet": "Cliquez sur un canal pour y poser un tourniquet (%d or) : il partage les chargements entre ses sorties." % D.TOURNIQUET_COST,
+			"ru_pont": "Cliquez l'entrée du pont de ru, puis sa sortie dans l'axe (%d cases au plus entre les deux, %d or la case). Le courant va de l'entrée vers la sortie." % [D.RU_LINK_MAX, D.RU_LINK_COST.ru_pont],
+			"ru_tunnel": "Cliquez l'entrée du tunnel de ru, puis sa sortie dans l'axe (%d cases au plus entre les deux, %d or la case). Le courant va de l'entrée vers la sortie." % [D.RU_LINK_MAX, D.RU_LINK_COST.ru_tunnel],
 			"pont": "Cliquez sur une route droite (%d or) : un pont l'enjambe, puis tracez une autre route par-dessus, dans l'autre sens. Pas de carrefour : les follets passent dessous sans croiser les héros. Échap pour finir." % D.BRIDGE_COST,
 			"muraille": "Cliquez ou glissez pour bâtir la muraille (4 or + 1 pierre par bloc). Pensez aux portes ! Échap pour finir.",
 			"demolir": "Cliquez sur un bâtiment ou une route pour le démolir : remboursé à 100 %. Glissez pour démolir plusieurs routes. Échap pour finir."}.get(id, "")
@@ -2939,6 +2957,7 @@ func cancel_build() -> void:
 	Chaland.follow("", null)
 	foot.visible = false
 	build_mode = ""
+	ru_from = null
 	grid.visible = false
 	painting = false
 	if hud: hud.render_build()
@@ -2974,6 +2993,9 @@ func can_place(p: Vector3, id: String) -> bool:
 		var cp: Vector3 = CANALS[k].c
 		if absf(cp.x - p.x) < h and absf(cp.z - p.z) < h:
 			return false
+	# pas encore de bâtiment sur un pont ou un tunnel de ru
+	if Canal.spans(p, h):
+		return false
 	if near_tavern(p, id):
 		return false
 	if D.DEPOSIT.has(id) and not U.near_deposit(p, h, D.DEPOSIT[id]):
@@ -3055,6 +3077,16 @@ func paint_hover(c: Vector3) -> void:
 		foot.material_override = ghost_ok_m if CANALS.has(rkey(c)) or (Canal.can_place(c) and gold >= D.CANAL_COST) else ghost_bad_m
 	elif m == "tourniquet":
 		foot.material_override = ghost_ok_m if CANALS.has(rkey(c)) else ghost_bad_m
+	elif m == "ru_pont" or m == "ru_tunnel":
+		if ru_from == null or ru_from == c:
+			foot.material_override = ghost_ok_m if Canal.mouth_why(m, c) == "" else ghost_bad_m
+		else:
+			# de l'entrée au curseur : vert si le lien se pose
+			var a: Vector3 = ru_from
+			foot.position = Vector3((a.x + c.x) / 2, 0.1, (a.z + c.z) / 2)
+			if absf(a.x - c.x) < 0.1 or absf(a.z - c.z) < 0.1:
+				foot.scale = Vector3(absf(c.x - a.x) + 2, 1, absf(c.z - a.z) + 2)
+			foot.material_override = ghost_ok_m if Canal.link_why(m, a, c) == "" else ghost_bad_m
 	elif m == "pont":
 		foot.material_override = ghost_ok_m if can_bridge(c) else ghost_bad_m
 	elif m == "muraille":
@@ -3070,6 +3102,8 @@ func paint_hover(c: Vector3) -> void:
 			foot.position = Vector3(b.pos.x, 0.12, b.pos.z)
 			foot.material_override = ghost_warn_m if (b.id == "taverne" and count_b("taverne") <= 1) else ghost_bad_m
 		elif r != null and not r.main:
+			foot.material_override = ghost_bad_m
+		elif CANALS.has(rkey(c)) or Canal.link_at(c) != "":
 			foot.material_override = ghost_bad_m
 		else:
 			foot.visible = false
@@ -3114,6 +3148,21 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 		if not dragging:
 			Canal.toggle_turn(c)
 		return
+	if m == "ru_pont" or m == "ru_tunnel":
+		if dragging:
+			return
+		if ru_from == null:
+			var why := Canal.mouth_why(m, c)
+			if why != "":
+				message(why)
+				return
+			ru_from = c
+			message("Entrée posée : cliquez la sortie, dans l'axe (%d cases au plus entre les deux). Échap : annuler." % D.RU_LINK_MAX, 5)
+		elif ru_from == c:
+			ru_from = null
+		elif Canal.add_link(m, ru_from, c):
+			ru_from = null
+		return
 	if m == "muraille":
 		if not can_place(c, "muraille"):
 			return
@@ -3150,6 +3199,12 @@ func paint_at(c: Vector3, dragging: bool) -> void:
 			return
 		remove_road(c)
 		return
+	# pont ou tunnel de ru : l'entrée ou la sortie, puis le pont (au-dessus), le ru, enfin le tunnel (dessous)
+	if b == null:
+		var lk := Canal.link_at(c)
+		if lk != "":
+			Canal.remove_link(lk)
+			return
 	if b == null and CANALS.has(rkey(c)):
 		Canal.remove(c)
 
