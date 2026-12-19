@@ -1487,7 +1487,7 @@ func decide(fin: bool = true) -> void:
 		service(gu)
 		return
 	# un détour par le lac ou les prés, avant de descendre (ou de repartir)
-	if stroll_cd <= 0 and not riding() and randf() < 0.3:
+	if D.STROLL and stroll_cd <= 0 and not riding() and randf() < 0.3:
 		var sp: Dictionary = G.stroll_spot(self)
 		stroll_cd = U.rnd(40, 80)
 		if not sp.is_empty():

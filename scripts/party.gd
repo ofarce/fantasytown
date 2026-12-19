@@ -172,7 +172,7 @@ func next() -> void:
 			go("service", cp, U.pick(["Un petit échauffement au camp, la compagnie !", "Tout le monde au camp : on révise les bases.", "Avant la grotte : les mannequins !"]))
 			return
 	# la compagnie s'offre un détour au bord de l'eau ou dans les prés
-	if stroll_cd <= 0 and not ms.any(func(m): return m.riding()) and randf() < 0.3:
+	if D.STROLL and stroll_cd <= 0 and not ms.any(func(m): return m.riding()) and randf() < 0.3:
 		stroll_cd = U.rnd(40, 80)
 		var sp: Dictionary = G.stroll_spot(ms[0], false)
 		if not sp.is_empty():
