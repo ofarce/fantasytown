@@ -687,6 +687,26 @@ const ACCESS_GAP := 14.0
 
 const FIRST := ["Gérard", "Kevin", "Brunehilde", "Jean-Michel", "Sigismond", "Ginette", "Bertrand", "Raoul", "Josiane", "Thibault", "Gertrude", "Ulrich", "Maryse", "Enguerrand", "Paulette", "Dédé"]
 const TITLES := ["le Presque Brave", "Fendeur de Rats", "l'Optimiste", "Trois-Orteils", "le Moyen", "au Seau", "la Téméraire", "Sans-Peur (sauf le noir)", "le Bien Coiffé", "Mange-Tartes", "le Pas Pressé", "Brise-Cruches"]
+## Noms des feux follets nés en ville (un héros reconverti garde le sien, le balai a sa liste) :
+## prénom de lumière ou nom populaire du follet, nom de famille tiré du folklore ou d'une bête lumineuse,
+## parfois un surnom qui fait le bruit de la flamme.
+const WISP_FIRST := ["Lucien", "Lucette", "Luce", "Lucie", "Claire", "Clarisse", "Clarence", "Hélène", "Aurèle", "Aurore",
+	"Phébus", "Elliot", "Nour", "Lumière", "Flavie", "Fifolet", "Flambette", "Follaton", "Lumerotte", "Fiolet"]
+const WISP_LAST := ["Fifolet", "Flambette", "Follaton", "Lumerotte", "Fouillot", "Fiolet", "Feu-Errant", "Fol-Fanal",
+	"Luciole", "Lampyre", "Ver-Luisant", "Noctiluque", "Phosphore", "Luisette", "Lampyrin"]
+const WISP_NICK := ["Pfff", "Fsss", "Pouf", "Crépit", "Flip", "Grézi", "Pchit", "Frrt"]
+const WISP_NICK_P := 0.3
+
+## Nom d'un feu follet : « Clarisse Lampyre », « Phébus « Pouf » Fouillot ».
+static func wisp_name() -> String:
+	var a: String = U.pick(WISP_FIRST)
+	var b: String = U.pick(WISP_LAST)
+	while b == a:
+		b = U.pick(WISP_LAST)
+	if randf() < WISP_NICK_P:
+		return "%s « %s » %s" % [a, U.pick(WISP_NICK), b]
+	return "%s %s" % [a, b]
+
 const TUNICS := [0xd94b3d, 0x3f7fd6, 0xf2b63a, 0x55a84a, 0x9a5cc6, 0xf08a3c, 0x2fb5a8]
 const FACTIONS := ["les Gobelins de la Colline Moisie", "les Rats Susceptibles", "les Orcs du Lundi Matin", "les Trolls Mal Lunés", "les Squelettes en Grève"]
 const HORSE_NAMES := ["Tornade", "Biscotte", "Pégase (qui ne vole pas)", "Caramel", "Fulgur", "Patate", "Éclair", "Grisou"]

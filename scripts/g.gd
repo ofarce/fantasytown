@@ -1557,7 +1557,7 @@ func assign_jobs() -> void:
 			# la maison posée d'office a relancé assign_jobs (compute_net) : le poste est peut-être déjà pourvu
 			if vills.has(b.worker):
 				continue
-			var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je prends le poste à : %s !" % b.d.name)
+			var v := add_villager(D.wisp_name(), U.pick(D.TUNICS), h.door(), "Je prends le poste à : %s !" % b.d.name)
 			v.home = h
 			v.job = b
 			v.state = "toWork"
@@ -1582,7 +1582,7 @@ func _assign_helpers(b) -> void:
 		b.helpers = b.helpers.filter(func(x): return vills.has(x) and not x.gone)
 		if b.helpers.size() >= b.staff_need():
 			return
-		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je viens prêter main-forte à : %s !" % b.d.name)
+		var v := add_villager(D.wisp_name(), U.pick(D.TUNICS), h.door(), "Je viens prêter main-forte à : %s !" % b.d.name)
 		v.home = h
 		v.job = b
 		v.helper = true
@@ -1631,7 +1631,7 @@ func _assign_haulers(b) -> void:
 		b.haulers = haulers_of(b)
 		if b.haulers.size() >= haul_n():
 			return
-		var v := add_villager("%s %s" % [U.pick(D.FIRST), U.pick(D.TITLES)], U.pick(D.TUNICS), h.door(), "Je livre pour : %s !" % b.d.name)
+		var v := add_villager(D.wisp_name(), U.pick(D.TUNICS), h.door(), "Je livre pour : %s !" % b.d.name)
 		v.home = h
 		v.post = b
 		b.haulers.append(v)
