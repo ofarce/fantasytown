@@ -14,8 +14,8 @@ extends RefCounted
 ##   - les coups de zone touchent tout ce qui est dans `G.enemies` et dans `Attaque.extra`
 ##     (y ranger un boss ou ses sbires s'ils ne sont pas dans `G.enemies`).
 ##   - `Attaque.drill(heros, point)` : le même enchaînement, à blanc (camp d'entraînement).
-## Planche animée : `--shot=img.png --nohud --seed=0 --attaques --cam=60,60,9 --shotat=24`
-## (un héros de chaque classe devant un mannequin ; `--attaques=necro` : une seule classe, de près).
+## Planche animée : `--shot=img.png --nohud --seed=0 --attaques --cam=60,60,13 --shotat=24 --fixed-fps 30`
+## (un héros de chaque classe devant un mannequin ; `--attaques=necro --cam=60,60,6` : une seule classe, de près).
 
 ## portée (`reach`), distance sous laquelle on recule (`near`, 0 : jamais), cadence en secondes (`cd`),
 ## enchaînement (`seq`, repris en boucle)
@@ -80,6 +80,10 @@ static func ranged(a) -> bool:
 static func alive(f) -> bool:
 	return f != null and f.hp > 0 and is_instance_valid(f.g)
 
+## Distance de `p` au bord de `f` (un boss a un rayon de corps `body` : on le frappe depuis son bord).
+static func gap(f, p: Vector3) -> float:
+	return U.fdist(f.g.position, p) - (f.body if "body" in f else 0.0)
+
 static func foes() -> Array:
 	return G.enemies + extra if extra.size() else G.enemies
 
@@ -93,7 +97,7 @@ static func step(a, foe, dt: float) -> bool:
 		# geste en cours (ou recharge) : on ne bouge pas, on suit la cible des yeux
 		U.face(a.g, fp)
 		return false
-	var d := U.fdist(fp, me)
+	var d := gap(foe, me)
 	if d > pr.reach:
 		Nav.move_to(a.g, fp, a.speed * 1.2, dt, true)
 		return true
@@ -148,7 +152,7 @@ static func _release(a, foe, id: String, dry: bool) -> void:
 		return
 	var m: Dictionary = COUPS[id]
 	var seen: bool = a.g.visible and a.on_screen
-	var to := _aim(foe)
+	var to := _aim(foe, a.g.position)
 	var fwd: Vector3 = (to - a.g.position) * Vector3(1, 0, 1)
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3(0, 0, 1)
 	var from: Vector3 = a.g.position + Vector3(0, 1.2, 0) + fwd * 0.45
@@ -159,7 +163,7 @@ static func _release(a, foe, id: String, dry: bool) -> void:
 			var ts := [foe]
 			if m.has("multi") and not dry:
 				for f in foes():
-					if ts.size() < m.multi and f != foe and alive(f) and U.fdist(f.g.position, foe.g.position) < 5.0:
+					if ts.size() < m.multi and f != foe and alive(f) and gap(f, foe.g.position) < 5.0:
 						ts.append(f)
 			if seen:
 				Fx.sfx("zap" if m.has("col") else "arrow", from)
@@ -181,7 +185,7 @@ static func _release(a, foe, id: String, dry: bool) -> void:
 				if dry:
 					return
 				for f in foes():
-					if f != foe and alive(f) and _seg_dist(f.g.position, a.g.position, end) < 0.9:
+					if f != foe and alive(f) and _seg_dist(f.g.position, a.g.position, end) < 0.9 + (f.body if "body" in f else 0.0):
 						_hurt(f, a.dmg() * m.k * ZONE_K, a, m))
 		"ciel":
 			if seen:
@@ -207,7 +211,7 @@ static func _release(a, foe, id: String, dry: bool) -> void:
 			if dry:
 				return
 			for f in foes():
-				if alive(f) and U.fdist(f.g.position, a.g.position) < m.zone:
+				if alive(f) and gap(f, a.g.position) < m.zone:
 					_hurt(f, a.dmg() * m.k, a, m)
 			_heal(a, a.max_hp * m.heal, seen)
 		"soin":
@@ -231,7 +235,7 @@ static func _release(a, foe, id: String, dry: bool) -> void:
 static func _impact(a, foe, m: Dictionary, dry: bool, seen: bool) -> void:
 	if not alive(foe):
 		return
-	var to := _aim(foe)
+	var to := _aim(foe, a.g.position)
 	if seen:
 		_hit_fx(m, to)
 	if dry:
@@ -240,7 +244,7 @@ static func _impact(a, foe, m: Dictionary, dry: bool, seen: bool) -> void:
 	var z: float = m.get("zone", 0.0)
 	if z > 0:
 		for f in foes():
-			if f != foe and alive(f) and U.fdist(f.g.position, foe.g.position) < z:
+			if f != foe and alive(f) and gap(f, foe.g.position) < z:
 				_hurt(f, d * ZONE_K, a, m)
 	_hurt(foe, d, a, m)
 
@@ -273,8 +277,15 @@ static func _hurt_ally(a):
 			best = h
 	return best
 
-static func _aim(f) -> Vector3:
-	return f.g.position + Vector3(0, f.aim if "aim" in f else 1.0, 0)
+## Point visé sur `f` ; vu de `from`, un gros corps (`body`) est touché sur son bord, pas en son centre.
+static func _aim(f, from = null) -> Vector3:
+	var p: Vector3 = f.g.position + Vector3(0, f.aim if "aim" in f else 1.0, 0)
+	var r: float = f.body if "body" in f else 0.0
+	if r > 0 and from != null:
+		var v: Vector3 = (from - p) * Vector3(1, 0, 1)
+		if v.length() > r:
+			p += v.normalized() * r * 0.8
+	return p
 
 static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := (b - a) * Vector3(1, 0, 1)
@@ -329,7 +340,7 @@ static func _proj(m: Dictionary) -> Node3D:
 
 ## Projectile qui suit sa cible (il ne la manque pas), en cloche (`arc` × distance) ; `done` à l'arrivée.
 static func _shoot(m: Dictionary, from: Vector3, foe, off: Vector3, seen: bool, done: Callable) -> void:
-	var to0 := _aim(foe) + off
+	var to0 := _aim(foe, from) + off
 	var dur := maxf(0.08, from.distance_to(to0) / m.spd)
 	if not seen:
 		G.later(dur, done)
@@ -342,7 +353,7 @@ static func _shoot(m: Dictionary, from: Vector3, foe, off: Vector3, seen: bool, 
 	var wob: float = 0.5 if m.proj == "ame" else 0.0
 	G.anim(dur, func(k: float):
 		if alive(foe):
-			st.to = _aim(foe) + off
+			st.to = _aim(foe, from) + off
 		var p: Vector3 = from.lerp(st.to, k) + Vector3(0, sin(k * PI) * h, 0)
 		if wob > 0:
 			p += Vector3(sin(k * 9.0), cos(k * 7.0) * 0.5, cos(k * 9.0)) * wob * sin(k * PI)
@@ -435,7 +446,7 @@ static func _beam(a, foe, col: int, dur: float) -> void:
 			n.visible = false
 			orb.visible = false
 			return
-		var p0 := _aim(foe)
+		var p0 := _aim(foe, a.g.position)
 		var p1: Vector3 = a.g.position + Vector3(0, 1.2, 0)
 		if p0.distance_to(p1) < 0.05:
 			return

@@ -40,6 +40,8 @@ var hp: float
 var max_hp: float
 var dmg: float
 var speed: float
+## entrave (ronces, racines, pieu cloué : Attaque) : secondes restantes au ralenti, durée réduite de moitié
+var snare_t := 0.0
 var body := 1.2
 var cd := 0.0
 var t := 0.0
@@ -569,6 +571,12 @@ func hit(d: float, by = null) -> void:
 	if hp <= 0:
 		_win()
 
+## Entrave d'un coup de héros (Attaque._hurt) : un boss s'en défait deux fois plus vite ; le dragon en vol n'y est pas pris.
+func snare(sec: float) -> void:
+	if id == "dragon" and not landed:
+		return
+	snare_t = maxf(snare_t, sec * 0.5)
+
 ## Coup d'un héros (Attaque._hurt) : on sait qui frappe, donc si sa classe contre le boss.
 func hit_by(d: float, a, _m: Dictionary) -> void:
 	hit(d, a)
@@ -606,6 +614,7 @@ func update(dt: float) -> void:
 	t += dt
 	life += dt
 	burn = maxf(0.0, burn - dt)
+	snare_t = maxf(0.0, snare_t - dt)
 	if life > RAGE:
 		_lose("lassitude")
 		return
@@ -632,7 +641,7 @@ func update(dt: float) -> void:
 			U.face(g, tp)
 			moving = true
 		else:
-			var r = Nav.nav_step(g, tp, speed, dt, true)
+			var r = Nav.nav_step(g, tp, speed * (0.5 if snare_t > 0 else 1.0), dt, true)
 			if r is Building:
 				hit_t = r
 			elif r is bool and not r:
