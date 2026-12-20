@@ -30,7 +30,13 @@ const NAMES := [["marche", "guerrier", "epee"], ["file", "apprenti", ""], ["agac
 	["garde", "lamesort", "runique"], ["garde", "druide", "ronces"], ["garde", "traqueur", "pieux"], ["garde", "necro", "lanterne"],
 	["coup", "lamesort", "runique"], ["sort", "druide", "ronces"], ["coup", "traqueur", "pieux"], ["sort", "necro", "lanterne"],
 	["garde", "lamesort", "w_mithril"], ["garde", "arbaletrier", "w_repet"], ["garde", "druide", "w_corail"], ["garde", "traqueur", "w_spectre"],
-	["garde", "paladin", "w_jugement"], ["garde", "necro", "w_astral"]]
+	["garde", "paladin", "w_jugement"], ["garde", "necro", "w_astral"],
+	# coups des schémas d'attaque (Attaque.COUPS), pages 6 à 8
+	["estoc", "guerrier", "lance"], ["revers", "guerrier", "epee"], ["fendre", "guerrier", "hache"], ["pique", "apprenti", ""],
+	["volee", "ranger", "arc"], ["carreau", "arbaletrier", "arbalete"],
+	["recharge", "arbaletrier", "arbalete"], ["boule", "magicien", "baton"], ["chatiment", "clerc", "noueux"], ["benir", "clerc", "noueux"],
+	["jugement", "paladin", "benie"], ["croissant", "lamesort", "runique"], ["ronces", "druide", "ronces"], ["pieu", "traqueur", "pieux"],
+	["ame", "necro", "lanterne"], ["drain", "necro", "lanterne"]]
 
 var a
 var c: Dictionary
@@ -113,6 +119,13 @@ func strike() -> void:
 		"bow": _start("shoot", 0.5)
 		"staff": _start("slam", 0.45)
 		_: _start("slash", 0.38)
+
+## Geste d'un coup des schémas d'attaque (Attaque.COUPS) : slash, back, heavy, thrust, shoot, volley,
+## bolt, crank, cast, nova, smite, bless, judge, wave, roots, hurl, soul, drain.
+func play(n: String, d: float) -> void:
+	if n == "slash" and _style() == "staff":
+		n = "slam"
+	_start(n, d)
 
 func flinch() -> void:
 	if g_name == "" or g_name == "flinch":
@@ -272,7 +285,10 @@ func _pose(t: float, moving: bool) -> Dictionary:
 func _forced(t: float) -> Dictionary:
 	var p := _base()
 	var gs := {"coup": "slash", "tir": "shoot", "sort": "cast", "frappe": "slam", "poing": "punch",
-		"sieste": "nap", "ricochet": "throw", "montre": "point", "papillon": "reach"}
+		"sieste": "nap", "ricochet": "throw", "montre": "point", "papillon": "reach",
+		"estoc": "thrust", "pique": "thrust", "revers": "back", "fendre": "heavy", "volee": "volley", "carreau": "bolt",
+		"recharge": "crank", "boule": "nova", "chatiment": "smite", "benir": "bless", "jugement": "judge",
+		"croissant": "wave", "ronces": "roots", "pieu": "hurl", "ame": "soul", "drain": "drain"}
 	if gs.has(force):
 		g_name = gs[force]
 		g_dur = 1.0
@@ -305,7 +321,8 @@ func _forced(t: float) -> Dictionary:
 			_cheer(p, t, false)
 		"triste":
 			p.lean = 0.28
-		"garde", "coup", "tir", "sort", "frappe":
+		"garde", "coup", "tir", "sort", "frappe", "estoc", "pique", "revers", "fendre", "volee", "carreau", "recharge", "boule", \
+				"chatiment", "benir", "jugement", "croissant", "ronces", "pieu", "ame", "drain":
 			_guard(p, t)
 		"boxe", "poing":
 			_boxing(p, t, false)
@@ -549,6 +566,145 @@ func _gesture(p: Dictionary, k: float, t: float) -> void:
 			p.lx = -1.45
 			p.lz = lerpf(-0.45, 0.05, minf(1.0, k * 1.6)) if k < 0.7 else 0.4
 			p.lean = 0.05
+		"thrust":
+			# estoc : épaule effacée, puis le bras part droit devant
+			var e := _hit_curve(k)
+			p.rx = lerpf(-0.7, -1.5, e)
+			p.rz = 0.05
+			p.wr = 1.55
+			p.lx = -0.5
+			p.yaw = lerpf(0.4, -0.15, e)
+			p.lean = lerpf(-0.1, 0.4, e)
+		"back":
+			# revers : l'arme part de l'épaule opposée et balaie à l'horizontale
+			var e := _hit_curve(k)
+			p.rx = -1.4
+			p.rz = lerpf(-0.9, 0.9, e)
+			p.wr = 1.5
+			p.lx = -0.4
+			p.yaw = lerpf(0.6, -0.5, e)
+			p.lean = 0.15
+		"heavy":
+			# coup fendant : à deux mains au-dessus de la tête, petit saut, on abat tout
+			var e := _hit_curve(k)
+			p.rx = lerpf(-3.0, -0.7, e)
+			p.lx = lerpf(-3.0, -0.7, e)
+			p.rz = -0.25
+			p.lz = -0.25
+			p.wr = lerpf(0.5, 1.5, e)
+			p.lean = lerpf(-0.25, 0.5, e)
+			p.hop = sin(minf(1.0, k / 0.55) * PI) * 0.28
+		"wave":
+			# croissant : grand moulinet, tout le corps tourne
+			var e := _hit_curve(k)
+			p.rx = -1.5
+			p.rz = lerpf(-1.0, 1.1, e)
+			p.wr = 1.55
+			p.lx = lerpf(-0.3, -1.0, e)
+			p.lz = lerpf(0.1, 0.8, e)
+			p.yaw = lerpf(1.2, -1.0, e)
+			p.lean = 0.2
+			p.hop = sin(k * PI) * 0.08
+		"volley":
+			# volée : arc pointé vers le ciel
+			p.rx = -2.3
+			p.rz = -0.12
+			p.wr = 0.0
+			p.lx = -2.15
+			p.lz = lerpf(-0.45, 0.05, minf(1.0, k * 1.6)) if k < 0.7 else 0.4
+			p.lean = -0.28
+		"bolt":
+			# arbalète épaulée, recul au départ du carreau
+			var rc := sin(clampf((k - 0.25) / 0.75, 0.0, 1.0) * PI)
+			p.rx = -1.5 - rc * 0.3
+			p.rz = -0.2
+			p.wr = 0.0
+			p.lx = -1.4 - rc * 0.2
+			p.lz = -0.35
+			p.lean = 0.08 - rc * 0.25
+		"crank":
+			# recharge : arbalète baissée, la main gauche mouline
+			p.rx = -0.75
+			p.rz = -0.1
+			p.wr = 0.55
+			p.lx = -0.95 + sin(t * 18) * 0.28
+			p.lz = -0.3 + cos(t * 18) * 0.16
+			p.lean = 0.32
+		"nova":
+			# gros sort : les deux bras amassent au-dessus de la tête, puis lancent
+			var e := _hit_curve(k)
+			p.rx = lerpf(-2.9, -1.5, e)
+			p.lx = lerpf(-2.9, -1.5, e)
+			p.rz = lerpf(0.5, 0.0, e)
+			p.lz = lerpf(0.5, 0.0, e)
+			p.wr = 1.4
+			p.lean = lerpf(-0.22, 0.32, e)
+			p.hop = sin(minf(1.0, k / 0.5) * PI) * 0.12
+		"smite":
+			# châtiment : bâton dressé vers le ciel, l'autre main désigne le coupable
+			var u := minf(1.0, k / 0.4)
+			p.rx = lerpf(-1.2, -2.9, u)
+			p.rz = 0.1
+			p.wr = 0.0
+			p.lx = lerpf(-0.4, -1.55, _hit_curve(k))
+			p.lean = -0.1
+		"bless":
+			# bénédiction : bras grands ouverts, bâton droit
+			var e := sin(k * PI)
+			p.up = 1.0
+			p.rx = -1.0
+			p.rz = 0.2 + 0.75 * e
+			p.lx = -1.0
+			p.lz = 0.2 + 0.75 * e
+			p.lean = -0.18 * e
+			p.hop = e * 0.08
+		"judge":
+			# jugement : l'arme levée à deux mains s'abat au sol, genou fléchi
+			var e := _hit_curve(k)
+			p.rx = lerpf(-2.9, -0.9, e)
+			p.lx = lerpf(-2.9, -0.9, e)
+			p.rz = -0.22
+			p.lz = -0.22
+			p.wr = lerpf(0.0, 0.9, e)
+			p.lean = lerpf(-0.2, 0.4, e)
+			p.sit = 0.5 * e
+			p.hop = sin(minf(1.0, k / 0.5) * PI) * 0.2
+		"roots":
+			# ronces : le bâton frappe la terre, on s'accroupit
+			var e := _hit_curve(k)
+			p.rx = lerpf(-2.2, -0.8, e)
+			p.lx = lerpf(-2.2, -0.8, e)
+			p.rz = -0.2
+			p.lz = -0.2
+			p.wr = 0.1
+			p.lean = 0.32 * e
+			p.sit = 0.55 * e
+		"hurl":
+			# pieu : armé derrière l'épaule, lancé par-dessus
+			var e := _hit_curve(k)
+			p.rx = lerpf(-3.0, -1.3, e)
+			p.rz = 0.15
+			p.wr = lerpf(2.3, 1.2, e)
+			p.lx = lerpf(-1.4, -0.4, e)
+			p.yaw = lerpf(0.5, -0.3, e)
+			p.lean = lerpf(-0.25, 0.38, e)
+		"soul":
+			# âme : lanterne tendue haut qui se balance, l'autre main pousse l'âme
+			var e := _hit_curve(k)
+			p.up = 1.0
+			p.rx = -2.0 + sin(t * 8) * 0.12
+			p.rz = 0.1
+			p.lx = lerpf(-0.3, -1.6, e)
+			p.lz = 0.25
+			p.lean = 0.1 * e
+		"drain":
+			# drain : bras tendus vers la cible, on tire la vie à soi
+			p.up = 1.0
+			p.rx = lerpf(-1.65, -1.1, k)
+			p.lx = lerpf(-1.65, -1.1, k)
+			p.rz = 0.15 + sin(t * 14) * 0.05
+			p.lz = 0.15 - sin(t * 14) * 0.05
+			p.lean = lerpf(0.28, -0.22, k)
 		"punch":
 			var e := sin(k * PI)
 			if punch_left:

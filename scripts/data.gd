@@ -39,6 +39,7 @@ const B := {
 	"porte": {"name": "Porte", "cost": 15, "stone": 2, "hp": 260, "price": 0, "roof": "#a09a8e", "desc": "Porte de muraille : laisse passer habitants et héros, bloque les ennemis. Peut se poser sur une route."},
 	"poste": {"name": "Poste de garde", "cost": 150, "hp": 200, "price": 0, "roof": "#3d7a46", "desc": "Abrite 2 gardes par niveau, des feux follets en tenue qui patrouillent seuls dans leur secteur : ils séparent les bagarres, ramassent les ivrognes signalés et défendent la ville en groupe. Façade sur une route des héros, entrée des employés reliée par une route des employés."},
 	"prison": {"name": "Prison", "cost": 120, "hp": 260, "price": 0, "roof": "#4a4a5a", "desc": "Les gardes y enferment les héros ramassés : 5 minutes au cachot, 5 or d'amende à la sortie. Reliée uniquement par une route des employés, dans le secteur d'un poste de garde. Un geôlier."},
+	"magetour": {"name": "Tour du mage fou", "cost": 600, "hp": 500, "price": 0, "roof": "#6b3fa8", "desc": "Le mage fou y détraque le ciel et vexe les voisins : tant qu'il est à son poste, la météo se dérègle et les jaloux reviennent attaquer la ville. Sur votre ordre, il provoque une grande attaque que les héros repoussent. Une seule tour par ville. Un employé : le mage."},
 	"ferme": {"name": "Ferme", "cost": 30, "hp": 150, "price": 0, "roof": "#b8562e", "desc": "Produit 50 nourriture par cycle de 30 s, +50 par niveau (agrandissable). Chaque aventurier en ville mange 1 nourriture par cycle."},
 	"champ": {"name": "Champ d'orge", "cost": 60, "hp": 100, "price": 0, "roof": "#e0b84a", "desc": "Récolte 1 botte d'orge toutes les 6 s (stock max 10), +50 % par niveau (recherche Étages). Le fermier la porte lui-même à la brasserie (ou les transporteurs, après la recherche)."},
 	"brasserie": {"name": "Brasserie", "cost": 120, "hp": 170, "price": 0, "roof": "#7a4a2a", "desc": "Brasse 1 orge en 6 bières locales toutes les 6 s. Les tavernes servent cette bière."},
@@ -120,6 +121,9 @@ const MOODS := {
 	"ferme": ["Porte close", "Il manque un employé ou une route à un bâtiment."],
 	"biere": ["Plus de bière", "Il faut des champs d'orge, une brasserie et une route des employés jusqu'à l'entrée derrière la taverne."],
 	"chope": ["Une bonne chope", ""],
+	"fete": ["Fête du mage fou", ""],
+	"boss": ["Boss terrassé", ""],
+	"folie": ["Lubies du mage fou", "Calmez le mage (or ou bière) avant que sa folie n'atteigne 100 %."],
 	"meteo": ["Météo", "Pluie en terrasse, grenouilles, dragon… ou écus tombés du ciel."],
 	"pas_temple": ["Soigné à la bière", "Bâtissez un temple."],
 	"fripier": ["Pantalon retrouvé", ""],
@@ -161,7 +165,7 @@ const LEAVES := {
 	"entree": "partis devant le prix d'entrée",
 	"reconverti": "installés en ville",
 }
-const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "bains", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "boutique", "tour", "muraille", "porte", "poste", "prison", "maison", "entrepot", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
+const B_ORDER := ["taverne", "rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite", "faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe", "escalier", "wyverne", "gueule", "auberge", "bains", "ferme", "champ", "brasserie", "guilde", "arene", "camp", "temple", "mine", "fonderie", "ecurie", "forgeron", "bucheron", "scierie", "carriere", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "echoppe", "rucher", "ciergerie", "fripier", "comptoir", "boutique", "tour", "muraille", "porte", "poste", "prison", "magetour", "maison", "entrepot", "buvette", "balayeur", "fleurs", "lampion", "fontaine", "statue", "kiosque"]
 ## demi-taille en unités (une case = 2 unités) ; par défaut 2 (bâtiment de 2×2 cases)
 ## Places de chevaux par écurie.
 const STABLE_SLOTS := 20
@@ -181,7 +185,7 @@ const STAFF_ONLY := ["entrepot"]
 const STAFF_SOLE := ["entrepot", "prison"]
 ## un atelier va chercher sa matière à l'entrepôt quand sa réserve (et ce qui arrive) tombe sous ce seuil
 const DEPOT_FETCH := 3
-const HALF := {"ferme": 3, "champ": 3, "bucheron": 3, "mine": 3, "mandragore": 3, "rucher": 3, "carriere": 3, "boutique": 3, "tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "bains": 3, "entrepot": 3, "prison": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
+const HALF := {"ferme": 3, "champ": 3, "bucheron": 3, "mine": 3, "mandragore": 3, "rucher": 3, "carriere": 3, "boutique": 3, "tour": 1, "muraille": 1, "porte": 1, "taverne": 3, "clocher": 3, "plongeoir": 3, "crypte": 3, "corbillard": 3, "tombe": 3, "ogres": 3, "monteplats": 3, "marmite": 3, "faille": 3, "ascenseur": 3, "toboggan": 3, "embarcadere": 3, "cloche": 3, "plongeon": 3, "galerie": 3, "wagonnet": 3, "tyrolienne": 3, "bibliotheque": 3, "portail": 3, "trappe": 3, "escalier": 3, "wyverne": 3, "gueule": 3, "arene": 5, "ecurie": 3, "bains": 3, "entrepot": 3, "prison": 3, "magetour": 3, "camp": 5, "fleurs": 1, "lampion": 1, "statue": 1}
 ## places simultanées
 const ROOM := {"taverne": 20, "auberge": 10, "camp": 6, "bains": 6,
 	"rats": 5, "clocher": 5, "puits": 5, "plongeoir": 5, "crypte": 8, "corbillard": 8, "tombe": 8, "ogres": 8, "monteplats": 8, "marmite": 8, "faille": 10, "ascenseur": 10, "toboggan": 10, "embarcadere": 10, "cloche": 10, "plongeon": 10, "galerie": 12, "wagonnet": 12, "tyrolienne": 12, "bibliotheque": 12, "portail": 12, "trappe": 12, "escalier": 14, "wyverne": 14, "gueule": 14}
@@ -347,7 +351,7 @@ const WAVE_GOLD_MAX := 300
 ## Comptoir commercial : lots vendus aux marchands [marchandise, quantité, or reçu]
 const SELL_LOTS := [["beer", 10, 3], ["beer", 100, 30], ["food", 10, 5], ["food", 50, 25]]
 const GOODS := {"beer": ["bière", "bières"], "food": ["vivre", "vivres"]}
-const NEEDS_WORKER := ["boutique", "ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "prison", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
+const NEEDS_WORKER := ["boutique", "ecurie", "auberge", "temple", "echoppe", "fripier", "carriere", "mine", "fonderie", "forgeron", "bucheron", "scierie", "archerie", "arbaleterie", "forge_benie", "fourbisseur", "serre", "tonnelier", "funebre", "lg_lame", "lg_arba", "lg_druide", "lg_traqueur", "lg_paladin", "lg_necro", "mandragore", "alambic", "rucher", "ciergerie", "tour", "poste", "prison", "magetour", "ferme", "champ", "brasserie", "guilde", "balayeur", "camp", "bains",
 	"puits", "corbillard", "monteplats", "cloche", "wagonnet", "wyverne", "portail"]
 const WALLISH := ["muraille", "porte"]
 const PAINT := ["route", "route_emp", "pont", "canal", "tourniquet", "ru_pont", "ru_tunnel", "muraille", "demolir"]
@@ -397,6 +401,21 @@ const TOWN_CLASS := 2
 const TOWN_WAVES := 3
 ## vagues d'attaque (désactivées : la menace reste à zéro ; F2 en lance encore une pour les tests)
 const WAVES := false
+## Tour du mage fou : grande attaque provoquée depuis sa fiche (ennemis de base, + SIEGE_STEP par attaque déjà menée,
+## SIEGE_MAX au plus, annoncée SIEGE_WARN s avant) ; pendant l'attaque les héros accourent de SIEGE_R (9 sinon) ;
+## le mage souffle SIEGE_CD s avant la suivante ; prime en récits. MAGE_FIRST : délai du premier temps détraqué.
+## réparations (scripts/ruine.gd) : part de la valeur du bâtiment (coût × niveau) pour le remettre à neuf, pour le rebâtir
+const REPAIR_K := 0.4
+const REBUILD_K := 0.6
+const SIEGE_N := 14
+const SIEGE_STEP := 3
+const SIEGE_MAX := 40
+const SIEGE_WARN := 20.0
+const SIEGE_R := 45.0
+const SIEGE_CD := 180.0
+const SIEGE_TALES := 3
+const SIEGE_RARE := 1
+const MAGE_FIRST := 45.0
 ## maisons des feux follets : habitants par maison, et portée (10 cases) entre la maison et le poste
 ## vitesse de production des ressources (récolte, transformation, brasserie ; pas les objets des ateliers ni la ferme)
 const RES_SPEED := 4.0
@@ -547,6 +566,7 @@ const RESEARCH := {
 	"porte": {"branch": "ville", "n": "Porte", "cost": 5, "rare": 1, "ids": ["porte"], "req": ["muraille"], "pos": [6, 2], "desc": "Une porte dans la muraille : héros et habitants passent, les ennemis non."},
 	"prison": {"branch": "ville", "n": "Prison", "cost": 6, "ids": ["prison"], "req": ["poste"], "pos": [5, 3], "desc": "Les gardes y enferment les ivrognes ramassés : 5 minutes au cachot, 5 or d'amende à la sortie. Reliée par une route des employés, dans le secteur d'un poste de garde."},
 	"couvre": {"branch": "ville", "n": "Couvre-feu", "cost": 8, "rare": 1, "ids": [], "icons": ["poste", "taverne"], "req": ["tour", "prison"], "pos": [6, 3], "desc": "Pendant leur ronde, les gardes repèrent eux-mêmes les ivrognes et les mènent en prison, et la taverne ne ressert plus les héros éméchés. Le personnel respire ; la caisse un peu moins."},
+	"magetour": {"branch": "ville", "n": "Tour du mage fou", "cost": 30, "rare": 8, "ids": ["magetour"], "req": ["couvre", "magicien"], "pos": [9, 4], "palier": "Fin de partie", "desc": "Un palier : la ville change de dimension. Le mage fou détraque la météo, réveille les vagues d'attaque et, sur votre ordre, provoque de grandes attaques que les héros repoussent. Une seule tour par ville."},
 	"pause": {"branch": "ville", "n": "Buvette du personnel", "cost": 4, "ids": ["buvette"], "req": ["ferme"], "pos": [2, 3], "desc": "Les héros boivent, bousculent et partent sans payer : le personnel craque. Une buvette rien qu'à lui, pour souffler et repartir requinqué."},
 	"entrepot": {"branch": "ville", "n": "Entrepôt", "cost": 8, "ids": ["entrepot"], "req": ["ferme"], "pos": [2, 4], "desc": "Un hangar relié par les routes des employés : le surplus des producteurs y attend preneur, et un atelier peut se bâtir loin de son fournisseur si l'entrepôt les couvre tous les deux."},
 	"proprete": {"branch": "ville", "n": "Cabane du balayeur", "cost": 4, "ids": ["balayeur"], "req": ["ferme"], "pos": [2, 5], "desc": "Pas de balayeur : un balai enchanté qui balaie tout seul. Et beaucoup de crottin."},

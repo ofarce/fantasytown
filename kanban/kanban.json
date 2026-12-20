@@ -1,20 +1,21 @@
 {
   "cartes": [
     {
-      "colonne": "idees",
+      "colonne": "fait",
       "cree": "2026-12-18",
       "etiquettes": [
         "ville",
         "règles"
       ],
       "id": "1a28b470130atiz",
-      "ordre": 0,
+      "modifie": "2026-12-19",
+      "ordre": 3,
       "priorite": "",
       "texte": "Une maison des follets ne doit pas toucher une route des héros : les follets aiment leur tranquillité.",
       "titre": "Maisons des follets loin des routes des héros"
     },
     {
-      "colonne": "idees",
+      "colonne": "en_cours",
       "cree": "2026-12-18",
       "etiquettes": [
         "bâtiment",
@@ -23,59 +24,128 @@
         "météo"
       ],
       "id": "1a28b470131vcar",
-      "ordre": 1,
+      "modifie": "2026-12-19",
+      "ordre": 2,
       "priorite": "",
       "texte": "Nouveau bâtiment débloqué par une recherche. Une fois posée, elle active les effets météo et les vagues d'attaque.\nPouvoir aussi déclencher de grosses attaques avec beaucoup d'ennemis, que les héros de la ville défendent, ou l'apparition d'un boss.",
       "titre": "Tour du mage fou"
     },
     {
-      "colonne": "idees",
+      "colonne": "fait",
       "cree": "2026-12-18",
       "etiquettes": [
         "follets"
       ],
       "id": "1a28b470132ipvi",
+      "modifie": "2026-12-19",
       "ordre": 2,
       "priorite": "",
       "texte": "Les feux follets doivent avoir leur propre style de noms.",
       "titre": "Noms propres aux feux follets"
     },
     {
-      "colonne": "idees",
+      "colonne": "fait",
       "cree": "2026-12-18",
       "etiquettes": [
         "IHM"
       ],
       "id": "1a28b470133hemp",
-      "ordre": 3,
+      "modifie": "2026-12-19",
+      "ordre": 4,
       "priorite": "",
       "texte": "Il y a trop de bâtiments dans le ruban : ajuster l'IHM.",
       "titre": "Ruban de construction surchargé"
     },
     {
-      "colonne": "idees",
+      "colonne": "fait",
       "cree": "2026-12-18",
       "etiquettes": [
         "IHM",
         "recherche"
       ],
       "id": "1a28b470134mcbg",
-      "ordre": 4,
+      "modifie": "2026-12-19",
+      "ordre": 5,
       "priorite": "",
       "texte": "",
       "titre": "Retravailler les écrans de recherche"
     },
     {
-      "colonne": "idees",
+      "colonne": "en_cours",
       "cree": "2026-12-18",
       "etiquettes": [
         "rus"
       ],
       "id": "1a28b470135irde",
-      "ordre": 5,
+      "modifie": "2026-12-19",
+      "ordre": 0,
       "priorite": "",
       "texte": "Une même case pourrait être traversée par un tunnel de ru, un pont de ru et un ru normal.",
       "titre": "Ponts et tunnels pour les rus"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-18",
+      "etiquettes": [],
+      "id": "mxtkkg3gt6em",
+      "ordre": 0,
+      "priorite": "",
+      "texte": "",
+      "titre": "Nom du jeu a changer"
+    },
+    {
+      "colonne": "fait",
+      "cree": "2026-12-19",
+      "etiquettes": [],
+      "id": "mxunr2r0wi6o",
+      "modifie": "2026-12-19",
+      "ordre": 0,
+      "priorite": "",
+      "texte": "",
+      "titre": "Vitesse plus élevée de bas des feux follets (x2)"
+    },
+    {
+      "colonne": "idees",
+      "cree": "2026-12-19",
+      "etiquettes": [],
+      "id": "mxunrkod1c05",
+      "ordre": 1,
+      "priorite": "",
+      "texte": "",
+      "titre": "Recherche - enorme taverne en 5x5"
+    },
+    {
+      "colonne": "en_cours",
+      "cree": "2026-12-19",
+      "etiquettes": [],
+      "id": "mxunrxuqgcp2",
+      "modifie": "2026-12-19",
+      "ordre": 1,
+      "priorite": "",
+      "texte": "",
+      "titre": "Canaliser l'or, y'a trop d'or"
+    },
+    {
+      "colonne": "fait",
+      "cree": "2026-12-19",
+      "etiquettes": [],
+      "id": "mxuns9hkciz3",
+      "modifie": "2026-12-19",
+      "ordre": 1,
+      "priorite": "",
+      "texte": "",
+      "titre": "enlever le fait de flaner"
+    },
+    {
+      "colonne": "a_faire",
+      "cree": "2026-12-19",
+      "etiquettes": [],
+      "id": "mxurol9w8h8l",
+      "modifie": "2026-12-20",
+      "ordre": 0,
+      "priorite": "",
+      "texte": "tirs, magie, combat a l'épée, effets du paladin, etc.",
+      "titre": "Animatioins de combat des héros contre les boss"
     }
   ],
   "colonnes": [

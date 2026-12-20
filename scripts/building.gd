@@ -248,6 +248,9 @@ func up_cost() -> int:
 		return int(d.cost) * lv if lv < D.HOUSE_MAX_LV else 0
 	if id == "champ" or id == "poste":
 		return int(d.cost) * lv if lv < D.PUBLIC_MAX_LV else 0
+	# Tour du mage fou : un sort par étage (Mage.SPELLS), à moitié prix de la tour
+	if id == "magetour":
+		return int(d.cost) * lv / 2 if lv < D.PUBLIC_MAX_LV else 0
 	if not D.PUBLIC.has(id) or lv >= D.PUBLIC_MAX_LV:
 		return 0
 	return int(d.cost) * lv
@@ -277,7 +280,7 @@ func max_lv() -> int:
 		return D.BROOM_MAX_LV
 	if id == "maison":
 		return D.HOUSE_MAX_LV
-	if id == "champ" or id == "poste":
+	if id == "champ" or id == "poste" or id == "magetour":
 		return D.PUBLIC_MAX_LV
 	return D.FARM_MAX_LV if id == "ferme" else (D.PUBLIC_MAX_LV if D.PUBLIC.has(id) else 1)
 
@@ -364,7 +367,7 @@ func absence() -> String:
 
 ## Cadence de production : celle de l'employé (moral en berne : plus lent).
 func pace() -> float:
-	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self) * G.prod_fast()
+	return (worker.work_k() if needs and worker != null else 1.0) * Meteo.prod_k(self) * G.prod_fast() * Mage.prod_k()
 
 func cap(k: String) -> int:
 	var n: int = D.STOCK[id].get(k, 0) if D.STOCK.has(id) else 0
@@ -416,7 +419,8 @@ func stock_lines() -> Array:
 	return out_l
 
 func draw_stock() -> void:
-	if stk == null:
+	# bâtiment rasé pendant qu'un client y était encore attendu : plus d'étiquette à dessiner
+	if stk == null or hp <= 0 or not is_instance_valid(g):
 		return
 	var rows := []
 	if not connected:
@@ -1304,11 +1308,12 @@ func hit(dmg: float) -> void:
 	if hp <= 0:
 		Fx.sfx("crash", pos)
 		Fx.puff(pos, "CRAC !", 0xb8a890, 8 if D.WALLISH.has(id) else 16)
+		Ruine.note(self)
 		remove()
 		if id == "taverne" and G.taverne() == null:
 			G.game_over()
 		elif not D.WALLISH.has(id):
-			G.message("%s détruite ! Les assurances ne couvrent pas les gobelins." % d.name)
+			G.message("%s : en ruine ! Les assurances ne couvrent pas les gobelins, mais on peut rebâtir." % d.name)
 
 func remove() -> void:
 	if not G.buildings.has(self):

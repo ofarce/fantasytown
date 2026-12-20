@@ -768,6 +768,10 @@ func finish_research(id: String, announce := false) -> void:
 	elif R.branch == "donjon":
 		var fi := D.floor_of(R.ids[0])
 		message("Accès débloqué : niveau %d, %s. À bâtir : %s." % [fi + 1, D.FLOORS[fi].n, ", ".join(names)], 6)
+	elif R.has("palier"):
+		message("Palier franchi : %s. À bâtir : %s." % [R.n, ", ".join(names)], 8)
+		if hud and announce:
+			hud.reward("Palier franchi : %s !" % R.n, [["Météo", "le ciel se détraque dès que le mage est en poste"], ["Attaques", "les jaloux reviennent ; la jauge de menace réapparaît"], ["Sur ordre", "grande attaque de %d ennemis, repoussée par les héros" % D.SIEGE_N], ["À bâtir", "une seule tour, %d or" % D.B[R.ids[0]].cost]], 9.0, R.ids, R.ids)
 	else:
 		message("Recherche terminée : %s.%s" % [R.n, (" Débloqué : %s." % ", ".join(names)) if names.size() else ""], 6)
 	if D.HAUL_IDS.has(id) or id == "balai_taverne":
@@ -1151,6 +1155,7 @@ func access_result(b, ms: Array, r: Dictionary) -> Dictionary:
 	r.xp = D.acc(b.id, "xp", 0.0)
 	if r.win:
 		_drop_mat(b)
+		Boss.on_dungeon_win()
 		r.loot = ceili(r.loot * D.acc(b.id, "loot", 1.0))
 		if D.acc(b.id, "bell", 0) > 0:
 			Lbl.float_text(b.pos + Vector3(0, 4.0, 0.6), "Dong !")
@@ -1651,6 +1656,69 @@ func give_post(v) -> void:
 func need_haulers() -> bool:
 	return haul_n() > 0 and _post_wanting(U.TOWN_C) != null
 
+## ----------------------------------------------------------- Tour du mage fou
+## Grande attaque en cours (provoquée depuis la tour) et repos du mage avant la suivante.
+var siege := false
+## ruines des bâtiments détruits (scripts/ruine.gd) et offre « Tout réparer » après une bataille
+var ruins: Array = []
+## boss de fin de partie (scripts/boss.gd) : boss en ville, nombre de boss vaincus, boss annoncé et son décompte, repos du mage, victoires sur le dragon
+var boss = null
+var boss_lv := 0
+var boss_i := -1
+var boss_warn := -1.0
+var boss_cd := 0.0
+var dragon_wins := 0
+var repair_ask := false
+## pouvoirs de la tour (scripts/mage.gd) : folie du mage (0 à 100), sorts en cours et en recharge (id → secondes), commandes de météo récentes
+var folie := 0.0
+var spell_t := {}
+var spell_cd := {}
+var wx_orders := 0.0
+var siege_cd := 0.0
+var sieges := 0
+
+## La Tour du mage fou achevée, son mage embauché (null sinon) : elle seule détraque la météo et réveille les vagues.
+func mage():
+	for b in buildings:
+		if b.id == "magetour" and b.build_k >= 1.0 and b.worker != null:
+			return b
+	return null
+
+func waves_on() -> bool:
+	return mage() != null or (D.WAVES and town_lv >= D.TOWN_WAVES)
+
+## Pourquoi le mage ne peut pas provoquer de grande attaque maintenant (vide : il peut).
+func siege_why() -> String:
+	if mage() == null:
+		return "Le mage n'est pas à son poste."
+	if countdown >= 0 or enemies.size() or boss_warn >= 0:
+		return "Une attaque est déjà en cours."
+	if siege_cd > 0:
+		return "Le mage reprend son souffle : encore %d s." % ceili(siege_cd)
+	return ""
+
+func siege_size() -> int:
+	return mini(D.SIEGE_N + D.SIEGE_STEP * sieges, D.SIEGE_MAX)
+
+## Grande attaque : beaucoup d'ennemis, de trois côtés ; les héros de toute la ville accourent (D.SIEGE_R).
+func start_siege() -> bool:
+	var why := siege_why()
+	if why != "":
+		message(why, 3)
+		return false
+	siege = true
+	Mage.add_folie(Mage.FOLIE.siege)
+	wave += 1
+	threat = 0
+	countdown = D.SIEGE_WARN
+	faction = U.pick(D.FACTIONS)
+	var m = mage()
+	Fx.puff(m.pos + Vector3(0, 7, 0), "Oups.", 0xc89af0, 14, true)
+	Fx.sfx("gong")
+	spawn_herald("Oyez ! Le mage a encore insulté quelqu'un : %s arrivent en nombre, %d au bas mot !" % [faction, siege_size()])
+	message("Le mage fou a vexé tout le voisinage : grande attaque dans %d secondes !" % int(D.SIEGE_WARN), 6)
+	return true
+
 ## ----------------------------------------------------------- vagues
 func announce_wave() -> void:
 	wave += 1
@@ -1661,10 +1729,11 @@ func announce_wave() -> void:
 	message("Un héraut arrive avec de mauvaises nouvelles…")
 
 func spawn_wave() -> void:
-	var n := mini(1 + wave, 6)
+	var n := siege_size() if siege else mini(1 + wave, 6)
 	var a := U.rnd(0, 6.28)
 	for i in n:
-		var ang := a + U.rnd(-0.35, 0.35)
+		# grande attaque : trois colonnes, de trois côtés de la ville
+		var ang := a + U.rnd(-0.35, 0.35) + (i % 3) * TAU / 3.0 * float(siege)
 		var p := Vector3(2 + cos(ang) * (U.TOWN_R + 16), 0, sin(ang) * (U.TOWN_R + 16))
 		if U.fdist(p, U.CAVE_POS) < 12:
 			p += Vector3(-8, 0, 8)
@@ -1680,6 +1749,17 @@ func spawn_wave() -> void:
 func wave_won() -> void:
 	waves_won += 1
 	calm = 180
+	Ruine.ask()
+	if siege:
+		siege = false
+		sieges += 1
+		siege_cd = D.SIEGE_CD
+		tales += D.SIEGE_TALES
+		tales_total += D.SIEGE_TALES
+		rare += D.SIEGE_RARE
+		rare_total += D.SIEGE_RARE
+		message("Grande attaque repoussée : +%d récits, +%d récit peu commun. On en parlera longtemps." % [D.SIEGE_TALES, D.SIEGE_RARE], 6)
+		if hud: hud.bump_tales()
 	hud.banner("")
 	message("La bière coule à nouveau !", 3)
 	var g := 80 + 50 * wave
@@ -2998,6 +3078,9 @@ func can_place(p: Vector3, id: String) -> bool:
 		return false
 	if near_tavern(p, id):
 		return false
+	# une seule Tour du mage fou par ville
+	if id == "magetour" and find_b("magetour") != null:
+		return false
 	if D.DEPOSIT.has(id) and not U.near_deposit(p, h, D.DEPOSIT[id]):
 		return false
 	if D.FERTILE.has(id) and not U.fertile_ok(p, h):
@@ -3593,10 +3676,18 @@ func update(dt: float, t: float) -> void:
 		else:
 			threat = minf(100, threat + gold * 0.0001 * dt)
 		# pas de jaloux avant le Petit bourg, ni du tout tant que les vagues sont désactivées : la menace reste à zéro
-		if town_lv < D.TOWN_WAVES or not D.WAVES:
+		# (ou tant que la Tour du mage fou n'est pas en service : elle seule les réveille)
+		if not waves_on():
 			threat = 0.0
-		if threat >= 100 and countdown < 0 and enemies.is_empty():
+		if threat >= 100 and countdown < 0 and enemies.is_empty() and boss_warn < 0:
 			announce_wave()
+	siege_cd = maxf(0.0, siege_cd - dt)
+	Mage.step(dt)
+	Ruine.step(dt)
+	Boss.step(dt)
+	# une grande attaque sans ennemis (partie rechargée) est finie
+	if siege and countdown < 0 and enemies.is_empty():
+		siege = false
 	if countdown >= 0:
 		countdown -= dt
 		hud.banner("%s attaquent dans %d s" % [U.cap(faction), ceili(countdown)])

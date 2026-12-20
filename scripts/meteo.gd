@@ -943,11 +943,36 @@ static func _draw() -> String:
 ## durée des intempéries : 30 % des 3 à 5 min d'origine (54 à 90 s)
 const DUR_K := 0.3
 
+## Commande du mage : le temps `w` arrive dans ORDER_WAIT s s'il fait beau (vrai), sinon juste après le temps en cours.
+const ORDER_WAIT := 12.0
+static var queued := ""
+static var told := false
+static func order(w: String) -> bool:
+	if id == "clair" and fade_dir == 0:
+		next = w
+		told = true
+		wait = minf(wait, ORDER_WAIT)
+		G.message("Météo : " + INFO[w][0], 5)
+		return true
+	queued = w
+	return false
+
+## La rotation ne tourne que si la Tour du mage fou est en service (ou ENABLED).
+static var woke := false
+static func cycle_on() -> bool:
+	return ENABLED or G.mage() != null
+
 static func _step_cycle(dt: float) -> void:
 	if hold or not G.started or G.over or G.main.shot_path != "":
 		return
-	if not ENABLED and not quick and id == "clair":
+	if not cycle_on() and not quick and id == "clair":
+		woke = false
 		return
+	# le mage vient de prendre son poste : le premier temps détraqué ne tarde pas
+	if not woke:
+		woke = true
+		if not ENABLED and not quick and id == "clair" and next == "":
+			wait = minf(wait, D.MAGE_FIRST + 60.0)
 	played += dt
 	if fade_dir != 0:
 		var k := clampf(wk + fade_dir * dt / (3.0 if quick else FADE), 0.0, 1.0)
@@ -959,8 +984,15 @@ static func _step_cycle(dt: float) -> void:
 			_begin(next)
 		return
 	wait -= dt
-	if next == "" and wait < (6.0 if quick else 60.0):
-		next = "clair" if id != "clair" else _draw()
+	# lunette du mage : le temps suivant est tiré dès le début (Mage.forecast), annoncé à tous une minute avant
+	var soon: bool = wait < (6.0 if quick else 60.0)
+	if next == "" and (soon or (not quick and G.mage() != null)):
+		next = "clair" if id != "clair" else (queued if queued != "" else _draw())
+		if id == "clair":
+			queued = ""
+		told = false
+	if not told and next != "" and soon:
+		told = true
 		if id != "clair":
 			last = id
 		if next != "clair":
@@ -982,7 +1014,7 @@ static func _begin(w: String) -> void:
 	scale_done = false
 	spooked.clear()
 	if w == "clair":
-		wait = (8.0 if quick else U.rnd(120, 240))
+		wait = (8.0 if quick else (ORDER_WAIT if queued != "" else U.rnd(120, 240)))
 		return
 	wait = (14.0 if quick else U.rnd(180, 300) * DUR_K)
 	if quick:
@@ -1046,7 +1078,7 @@ static func chance_bonus(ms: Array) -> float:
 
 ## XP et butin (lune de sang).
 static func loot_k() -> float:
-	return 2.0 if is_wx("sang") else 1.0
+	return (2.0 if is_wx("sang") else 1.0) * Mage.loot_k()
 
 static func renown_k() -> float:
 	return 3.0 if is_wx("sang") else 1.0
@@ -1062,7 +1094,7 @@ static func line_k() -> float:
 	return 1.0
 
 static func calm() -> bool:
-	return is_wx("fees")
+	return is_wx("fees") or Mage.on("torpeur")
 
 ## Recherches payées en or (aurore).
 static func study_k(slot: String) -> float:

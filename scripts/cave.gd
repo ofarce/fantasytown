@@ -170,7 +170,8 @@ func power(f: int) -> int:
 		if m.alive:
 			s += m.level
 	# monstres en grève : à moitié de leur force (et le butin avec)
-	return ceili(s * 0.5) if G.strike else s
+	# réveil du donjon (sort du mage fou) : un quart plus forts
+	return ceili(s * 0.5) if G.strike else ceili(s * Mage.power_k())
 
 ## Puissance d'un héros à ce niveau (une classe peut y être chez elle).
 func power_of(a, f: int) -> float:

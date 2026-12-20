@@ -161,6 +161,10 @@ static func make(id: String) -> Node3D:
 		BLook.dress(n, id)
 		Style.bid = ""
 		return n
+	if id == "magetour":
+		MageLook.build(n)
+		Style.bid = ""
+		return n
 	if DistLook.IDEA.has(id):
 		# modèles propres (scripts/distlook.gd) : ateliers de légende et hybrides, maison, entrepôt, buvette
 		DistLook.build(n, id)

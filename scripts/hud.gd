@@ -34,7 +34,7 @@ const CATS := [
 	{"name": "Donjon", "col": "#39404e", "icon": "crypte", "floors": true, "ids": ["rats", "clocher", "puits", "plongeoir", "crypte", "corbillard", "tombe", "ogres", "monteplats", "marmite",
 		"faille", "ascenseur", "toboggan", "embarcadere", "cloche", "plongeon", "galerie", "wagonnet", "tyrolienne", "bibliotheque", "portail", "trappe",
 		"escalier", "wyverne", "gueule"]},
-	{"name": "Garde", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "prison", "carriere"]},
+	{"name": "Garde", "col": "#a5301f", "icon": "tour", "ids": ["tour", "muraille", "porte", "poste", "prison", "carriere", "magetour"]},
 	{"name": "Décor", "col": "#2c6a7c", "icon": "fleurs", "ids": ["fleurs", "lampion", "fontaine", "statue", "kiosque"]},
 ]
 ## noms courts des cartes (le nom complet est dans la fiche au survol)
@@ -120,6 +120,7 @@ var ov_list: VBoxContainer
 var ov_title: Label
 var s_wave: Label
 var threat_fill: ColorRect
+var threat_box: HBoxContainer
 ## recherche en cours (barre du haut, visible seulement pendant une recherche)
 var study_chips := {}
 var speed_btns: Array = []
@@ -334,6 +335,7 @@ func _ready() -> void:
 	_build_overview()
 	_build_tree()
 	_build_fronde()
+	_build_repair()
 	_build_screens()
 
 ## Jeton de la barre du haut : icône, valeur, petite légende.
@@ -457,6 +459,7 @@ func _build_top() -> void:
 	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# jauge de menace masquée tant que les vagues d'attaque sont désactivées
 	th.visible = D.WAVES
+	threat_box = th
 	t.add_child(th)
 	th.add_child(icon_rect(ICONS.threat, Vector2(28, 28), 1.5))
 	var tv := VBoxContainer.new()
@@ -1003,7 +1006,11 @@ func _build_info() -> void:
 			if not (G.focus is Building) or not ob.has_meta("opt"):
 				return
 			var o: String = ob.get_meta("opt")
-			if D.STAFF_ONLY.has(G.focus.id):
+			if o == "repair":
+				Ruine.repair(G.focus)
+			elif G.focus.id == "magetour":
+				_mage_click(o)
+			elif D.STAFF_ONLY.has(G.focus.id):
 				G.focus.toggle_accept(o)
 			else:
 				G.focus.cycle_order(o)
@@ -1032,11 +1039,87 @@ func _build_info() -> void:
 			render_hud())
 	v.add_child(info_up)
 
+## Fiche de la Tour du mage fou : menu des ordres (`mage_menu` : "" racine, "meteo", "sorts").
+var mage_menu := ""
+
+func _mage_opts(b) -> Array:
+	var opts: Array = []
+	if G.mage() == null:
+		info_opts_t.text = "Le mage n'est pas encore à son poste."
+		return opts
+	var gold := func(n: int) -> String: return "%d or" % n
+	match mage_menu:
+		"meteo":
+			info_opts_t.text = "Quel temps commander ? (%s)" % gold.call(Mage.weather_cost())
+			opts.append(["menu:", "← Retour", ""])
+			var lw: String = Mage.longer_why()
+			opts.append(["longer", "Prolonger · %s" % gold.call(Mage.weather_cost() / 2), "Le temps en cours dure %d s de plus.%s" % [int(Mage.LONGER), "" if lw == "" else "\n" + lw]])
+			for w in Mage.weathers():
+				opts.append(["wx:" + w, Meteo.WX[w].n, "%s\n· %s" % [Meteo.INFO[w][0], "\n· ".join(Meteo.INFO[w][1])]])
+		"sorts":
+			info_opts_t.text = "Sorts du mage (un par étage de la tour) :"
+			opts.append(["menu:", "← Retour", ""])
+			for id in Mage.SPELLS:
+				var S: Dictionary = Mage.SPELLS[id]
+				var why: String = Mage.spell_why(id)
+				var tag: String = gold.call(Mage.spell_cost(id))
+				if b.lv < S.lv:
+					tag = "étage %d" % S.lv
+				elif Mage.on(id):
+					tag = "en cours, %d s" % ceili(G.spell_t[id])
+				elif why != "":
+					tag = "dans %d s" % ceili(G.spell_cd.get(id, 0.0))
+				opts.append(["cast:" + id, "%s · %s" % [S.n, tag], "%s%s" % [S.desc, "" if why == "" else "\n" + why]])
+		_:
+			var why: String = G.siege_why()
+			info_opts_t.text = "Ordres au mage (chaque ordre attise sa folie) :"
+			opts.append(["siege", "Grande attaque", "%d ennemis arrivent de trois côtés ; les héros de toute la ville accourent. Repoussée : +%d récits, +%d récit peu commun.%s" % [G.siege_size(), D.SIEGE_TALES, D.SIEGE_RARE, "" if why == "" else "\n" + why]])
+			var bk: int = Boss.next_i()
+			var BL: Dictionary = Boss.LIST[bk]
+			var bw: String = Boss.why()
+			opts.append(["boss", "Boss %d · %d or" % [bk + 1, Boss.cost(bk)], "Invoquer %s, %s.\n%s\nVaincu : récits, récits épiques, matériaux. S'il met la taverne à sac, il repart avec une part de la caisse.%s" % [BL.n, BL.sub, BL.tip, "" if bw == "" else "\n" + bw]])
+			opts.append(["menu:meteo", "Commander un temps ▸", "Choisir le prochain temps, ou prolonger celui qui est en cours. Le prix monte avec la caisse et à chaque commande."])
+			opts.append(["menu:sorts", "Sorts ▸", "Fête, Hâte, Torpeur, Réveil du donjon : un sort par étage de la tour."])
+			opts.append(["calm_gold", "Calmer · %s" % gold.call(Mage.calm_gold_cost()), "Folie −%d. À 100 %%, le mage rate une expérience." % int(Mage.CALM_GOLD_BY)])
+			if Ruine.damaged().size():
+				opts.append(["fixall", "Tout réparer · %d or" % Ruine.repair_all_cost(), "%d bâtiments abîmés remis à neuf d'un coup (les moins chers d'abord si l'or manque)." % Ruine.damaged().size()])
+			if G.ruins.size():
+				opts.append(["rebuildall", "Tout rebâtir · %d or" % Ruine.rebuild_all_cost(), "%d ruines relevées à leur place, niveaux compris, à %d %% du prix." % [G.ruins.size(), roundi(D.REBUILD_K * 100)]])
+			opts.append(["calm_beer", "Calmer · %d chopes" % Mage.CALM_BEER, "Folie −%d, contre %d chopes tirées des caves." % [int(Mage.CALM_BEER_BY), Mage.CALM_BEER]])
+	return opts
+
+func _mage_click(o: String) -> void:
+	if o.begins_with("menu:"):
+		mage_menu = o.substr(5)
+	elif o.begins_with("wx:"):
+		if Mage.order_weather(o.substr(3)):
+			mage_menu = ""
+	elif o.begins_with("cast:"):
+		Mage.cast(o.substr(5))
+	elif o == "longer":
+		Mage.longer()
+	elif o == "siege":
+		G.start_siege()
+	elif o == "boss":
+		Boss.summon()
+	elif o == "fixall":
+		Ruine.repair_all()
+	elif o == "rebuildall":
+		Ruine.rebuild_all()
+	elif o == "calm_gold":
+		Mage.calm_gold()
+	elif o == "calm_beer":
+		Mage.calm_beer()
+
 ## Consignes de livraison d'un fournisseur, ou matières acceptées par un entrepôt spécialisé.
 const ORDER_W := ["jamais", "un peu", "autant", "plus", "beaucoup"]
 func _render_opts(b) -> void:
 	var opts: Array = []
-	if D.STAFF_ONLY.has(b.id) and b.id == "entrepot" and G.research.has("entrepot_spe"):
+	if b.id != "magetour":
+		mage_menu = ""
+	if b.id == "magetour" and b.build_k >= 1.0:
+		opts = _mage_opts(b)
+	elif D.STAFF_ONLY.has(b.id) and b.id == "entrepot" and G.research.has("entrepot_spe"):
 		info_opts_t.text = "Matières acceptées (%s) :" % ("toutes" if b.accept.is_empty() else ("une seule : place doublée" if b.accept.size() == 1 else "%d" % b.accept.size()))
 		var have := {}
 		for x in G.buildings:
@@ -1050,7 +1133,12 @@ func _render_opts(b) -> void:
 		info_opts_t.text = "Consignes de livraison (part visée) :"
 		for c in Chaland.clients(b.id):
 			opts.append([c, "%s : %s · %d %%" % [SHORT.get(c, D.B[c].name), ORDER_W[b.order_w(c)], roundi(b.order_share(c) * 100)], "Clic : changer la part de la production envoyée à %s (jamais, un peu, autant, plus, beaucoup)" % D.B[c].name])
-	if opts.is_empty():
+	# bâtiment abîmé : réparation à l'or (scripts/ruine.gd)
+	if b.build_k >= 1.0 and b.hp > 0 and b.hp < b.max_hp:
+		if opts.is_empty() and b.id != "magetour":
+			info_opts_t.text = "Bâtiment abîmé (%d %%) :" % ceili(100.0 * b.hp / b.max_hp)
+		opts.append(["repair", "Réparer · %d or" % Ruine.repair_cost(b), "Remet le bâtiment à neuf. Un bâtiment détruit laisse une ruine, à rebâtir depuis la Tour du mage fou ou l'offre d'après bataille."])
+	if opts.is_empty() and not (b.id == "magetour" and b.build_k >= 1.0):
 		return
 	info_opts_t.visible = true
 	info_opts.visible = true
@@ -1827,6 +1915,70 @@ func _build_fronde() -> void:
 		v.add_child(b)
 		fronde_btns[k] = b
 
+## ----------------------------------------------------------- réparations d'après bataille
+var repair_p: PanelContainer
+var repair_text: Label
+var repair_btns := {}
+
+func _build_repair() -> void:
+	repair_p = panel()
+	repair_p.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	repair_p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	repair_p.position.y = 120
+	repair_p.visible = false
+	add_child(repair_p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	repair_p.add_child(v)
+	var t := lbl("Après la bataille", 22, RED, Registre.tit)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	repair_text = lbl("", 14, INK, Registre.reg)
+	repair_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(repair_text)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(h)
+	for k in ["fix", "rebuild", "close"]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(190 if k != "close" else 90, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", Registre.fs(14))
+		if k == "close":
+			style_button(b)
+			b.text = "Plus tard"
+		else:
+			style_button(b, GOLD, GOLD.lightened(0.2), 9, 2)
+		b.pressed.connect(func():
+			if k == "fix":
+				Ruine.repair_all()
+			elif k == "rebuild":
+				Ruine.rebuild_all()
+			else:
+				G.repair_ask = false
+			render_repair())
+		h.add_child(b)
+		repair_btns[k] = b
+
+## Offre « Tout réparer / Tout rebâtir » (G.repair_ask, posée par Ruine.ask après une vague, une grande attaque ou un boss).
+func render_repair() -> void:
+	if repair_p == null:
+		return
+	var nd: int = Ruine.damaged().size()
+	var nr: int = G.ruins.size()
+	repair_p.visible = G.repair_ask and nd + nr > 0 and G.boss == null and G.enemies.is_empty()
+	if not repair_p.visible:
+		return
+	repair_text.text = "%d bâtiment%s abîmé%s, %d en ruine." % [nd, "s" if nd > 1 else "", "s" if nd > 1 else "", nr]
+	var fb: Button = repair_btns.fix
+	fb.visible = nd > 0
+	fb.text = "Tout réparer · %d or" % Ruine.repair_all_cost()
+	var rb: Button = repair_btns.rebuild
+	rb.visible = nr > 0
+	rb.text = "Tout rebâtir · %d or" % Ruine.rebuild_all_cost()
+	_center_top(repair_p)
+
 func render_fronde() -> void:
 	if fronde_p == null:
 		return
@@ -1883,6 +2035,11 @@ const MEDAL := 60.0
 const HERO_C := 200.0
 const HERO_C2 := 156.0
 const HERO_CH := 124.0
+## palier de l'arbre (D.RESEARCH[..].palier) : grande carte au cadre doré, à PALIER_GAP sous la dernière ligne
+const PALIER_W := 210.0
+const PALIER_H := 150.0
+const PALIER_GAP := 70.0
+const PALIER_C := Color("#c9962a")
 const NEXT_C := Color("#e07a1a")
 const DONE_BG := Color("#e9dfc4")
 const DONE_EDGE := Color("#b7a27a")
@@ -2166,22 +2323,42 @@ func _tree_grid(pg: Control, br: String) -> void:
 		var R: Dictionary = D.RESEARCH[id]
 		if R.branch != br:
 			continue
-		var N := _tree_node(pg, id, Rect2(3 + R.pos[1] * px, 6 + R.pos[0] * py, NODE_S, NODE_CH), false)
+		# palier : carte deux fois plus grande, seule sur sa ligne, sous un trait et son titre
+		var big: bool = R.has("palier")
+		var nw := PALIER_W if big else NODE_S
+		var rect := Rect2(3 + R.pos[1] * px - (nw - NODE_S) / 2, 6 + R.pos[0] * py, nw, PALIER_H if big else NODE_CH)
+		if big:
+			rect.position.y -= py - PALIER_GAP
+			pg.custom_minimum_size.y = maxf(pg.custom_minimum_size.y, rect.end.y + 16)
+			var rule := ColorRect.new()
+			rule.color = PALIER_C
+			rule.position = Vector2(20, rect.position.y - 34)
+			rule.size = Vector2(TREE_TW - 60, 2)
+			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pg.add_child(rule)
+			var head := lbl("✦  %s  ✦" % R.palier, 17, PALIER_C.darkened(0.35), Registre.tit)
+			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			head.add_theme_stylebox_override("normal", sb(PARCH, Color(0, 0, 0, 0), 0, 0, 0))
+			head.size = Vector2(190, 24)
+			head.position = Vector2(rect.get_center().x - 95, rect.position.y - 46)
+			head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pg.add_child(head)
+		var N := _tree_node(pg, id, rect, false)
 		var card: VBoxContainer = N.card
 		var ic: String = R.get("icons", R.ids.slice(0, 1) if R.ids.size() else ["forgeron"])[0]
-		var port := bicon_rect(ic, Vector2(NODE_S - 10, 44))
+		var port := bicon_rect(ic, Vector2(nw - 10, 84 if big else 44))
 		card.add_child(port)
 		var nl := _center_lbl(R.n, 13)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.custom_minimum_size.x = NODE_S - 10
+		nl.custom_minimum_size.x = nw - 10
 		nl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.add_theme_constant_override("line_spacing", -6)
 		nl.max_lines_visible = 2
 		# le plus long mot doit tenir dans la carte
-		var fs := 15
+		var fs := 19 if big else 15
 		for wd in R.n.split(" "):
-			fs = mini(fs, Registre.fit(Registre.txt, wd, NODE_S - 10, 15, 11))
+			fs = mini(fs, Registre.fit(Registre.txt, wd, nw - 10, fs, 11))
 		nl.add_theme_font_size_override("font_size", fs)
 		card.add_child(nl)
 		card.add_child(N.foot)
@@ -2269,6 +2446,13 @@ func _draw_node(id: String) -> void:
 	var N: Dictionary = tree_nodes[id]
 	var b: Button = N.btn
 	var sz := b.size
+	if D.RESEARCH[id].has("palier"):
+		# palier : double cadre doré, même en silhouette
+		var gc := PALIER_C if N.state != "ghost" else Color(PALIER_C, 0.6)
+		b.draw_rect(Rect2(Vector2(-5, -5), sz + Vector2(10, 10)), gc, false, 3.0)
+		b.draw_rect(Rect2(Vector2(-10, -10), sz + Vector2(20, 20)), Color(gc, gc.a * 0.5), false, 1.5)
+		for c in [Vector2(-10, -10), Vector2(sz.x + 10, -10), Vector2(-10, sz.y + 10), sz + Vector2(10, 10)]:
+			b.draw_colored_polygon([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)], gc)
 	if N.state == "ghost":
 		var col := NEXT_C if _next_after(id) != "" else GHOST_C
 		for seg in [[Vector2.ZERO, Vector2(sz.x, 0)], [Vector2(sz.x, 0), sz], [sz, Vector2(0, sz.y)], [Vector2(0, sz.y), Vector2.ZERO]]:
@@ -2284,7 +2468,7 @@ func _draw_node(id: String) -> void:
 				b.draw_arc(c, 2.6, 0, TAU, 12, INK, 1.2)
 	if tree_sel == id:
 		var r := Rect2(Vector2(-4, -4), sz + Vector2(8, 8))
-		if N.state == "done" and not N.hero:
+		if N.state == "done" and not N.hero and not R.has("palier"):
 			r = Rect2(Vector2((sz.x - MEDAL) / 2 - 5, -5), Vector2(MEDAL + 10, MEDAL + 10))
 		b.draw_rect(r, RED, false, 3.0)
 
@@ -2486,7 +2670,8 @@ func render_tree() -> void:
 		var lock: String = G.research_lock(id)
 		var can: bool = G.can_research(id)
 		var reach: bool = _in_reach(id)
-		var ghost: bool = not reach and _ahead(id)
+		# un palier se voit en silhouette dès le début de la partie
+		var ghost: bool = not reach and (_ahead(id) or R.has("palier"))
 		N.shown = reach or ghost
 		N.btn.visible = N.shown
 		if can:
@@ -2498,7 +2683,7 @@ func render_tree() -> void:
 		N.sig = sig
 		N.state = st
 		var b: Button = N.btn
-		var medal: bool = st == "done" and not N.hero
+		var medal: bool = st == "done" and not N.hero and not R.has("palier")
 		N.card.visible = not medal
 		if N.medal != null:
 			N.medal.visible = medal
@@ -3323,6 +3508,14 @@ func _render_building(b: Building) -> void:
 			if n:
 				parts.append("%d × %s" % [n, D.B[cid].name.to_lower()])
 		more.append(["Livre", ", ".join(parts) if parts.size() else "personne : pas de %s dans la zone" % D.B[Chaland.client(b.id)].name.to_lower(), INK if parts.size() else red])
+	if b.id == "magetour" and G.mage() == b:
+		more.append(["Folie", Mage.folie_text(), red if G.folie >= 75 else INK])
+		more.append(["Ciel", Mage.forecast()])
+		more.append(["Menace", Mage.wave_eta()])
+		more.append(["Boss", "%d / %d vaincus%s" % [mini(G.boss_lv, Boss.LIST.size()), Boss.LIST.size(), " · dragon ×%d" % G.dragon_wins if G.dragon_wins > 1 else ""]])
+		var live: Array = G.spell_t.keys().map(func(k): return "%s (%d s)" % [Mage.SPELLS[k].n, ceili(G.spell_t[k])])
+		if live.size():
+			more.append(["Sorts en cours", ", ".join(live)])
 	if b.id == "comptoir":
 		more.append(["À vendre", "%d bières · %d vivres" % [G.beer, G.food]])
 		if not b.connected:
@@ -3726,6 +3919,7 @@ func render_hud() -> void:
 	s_food_cap.tooltip_text = ""
 	s_food.add_theme_color_override("font_color", RED if G.food < G.advs.size() else INK)
 	s_vil.text = str(G.vills.size())
+	threat_box.visible = G.waves_on() or G.countdown >= 0 or G.enemies.size() > 0
 	threat_fill.size.x = 132 * clampf(G.threat / 100.0, 0, 1)
 	threat_fill.color = RED if G.countdown >= 0 or G.enemies.size() else Color("#d9691e")
 	if G.countdown >= 0:

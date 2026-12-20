@@ -28,7 +28,7 @@ static var reloaded := false
 const G_SKIP := ["ROADS", "NET", "SROADS", "SNET", "BRIDGES", "RAMPS", "CANALS", "RU_LINKS", "RU_SPAN", "ru_from", "PROF", "prof_on", "tick", "anim_dt", "move_dt",
 	"statues", "far_view", "lod_left", "cam_moved", "guard_gap", "build_mode", "ghost_rot", "ghost_ok", "ghost_pos", "painting",
 	"auto_entry", "_linking", "hold_jobs", "road_last", "adv_set", "beer", "overview", "started", "_fr_frame", "_lap_t", "_gt_f", "food_warn",
-	"force_mount", "force_race", "force_renown", "over", "wall_warn", "anims", "timers", "scenes", "brawls", "parties", "enemies",
+	"force_mount", "force_race", "force_renown", "over", "wall_warn", "anims", "timers", "scenes", "brawls", "parties", "enemies", "boss", "boss_warn", "boss_i",
 	"advs", "vills", "buildings", "selected", "speed"]
 const CITY_SKIP := ["dirt", "filth", "decors", "_tick", "_sample_t"]
 ## Variables du Building qui se reprennent (le reste vient de la pose).

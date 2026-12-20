@@ -7,10 +7,14 @@ var max_hp: float
 var dmg: float
 var speed: float
 var cd := 0.0
+## entrave (ronces, pieu) : secondes restantes au ralenti
+var snare_t := 0.0
 var t := 0.0
 var c: Dictionary
 var g: Node3D
 var bar: Lbl
+## rayon du corps (boss : les défenseurs frappent depuis son bord)
+var body := 0.0
 
 func _init(p: Vector3, wave: int) -> void:
 	max_hp = 35 + wave * 10
@@ -45,6 +49,7 @@ func _init(p: Vector3, wave: int) -> void:
 
 func update(dt: float) -> void:
 	t += dt
+	snare_t = maxf(0.0, snare_t - dt)
 	var tg = G.nearest_defender(g.position, 5)
 	var reach := 1.25
 	if tg == null:
@@ -59,7 +64,7 @@ func update(dt: float) -> void:
 	var moving := false
 	var hit_t = null
 	if U.fdist(tp, g.position) > reach:
-		var r = Nav.nav_step(g, tp, speed, dt, true)
+		var r = Nav.nav_step(g, tp, speed * (0.3 if snare_t > 0 else 1.0), dt, true)
 		if r is Building:
 			hit_t = r
 		elif r is bool and not r:
@@ -80,7 +85,10 @@ func update(dt: float) -> void:
 			G.anim(0.25, func(k: float): b.rotation.x = 0.4 * (1 - k), Callable(), b)
 	Chars.walk_anim(c, t, moving)
 
-func hit(d: float) -> void:
+func snare(sec: float) -> void:
+	snare_t = maxf(snare_t, sec)
+
+func hit(d: float, _by = null) -> void:
 	if hp <= 0:
 		return
 	hp -= d

@@ -10,6 +10,7 @@ const TINT := {"guerrier": 0xf0602a, "ranger": 0x5cc05a, "magicien": 0xa66cf0, "
 	"arbaletrier": 0x9ab03a, "paladin": 0xf2c640, "lamesort": 0x5a8af0, "druide": 0x7ac03a, "traqueur": 0xc05a4a, "necro": 0x7ae0a0}
 ## métier (bâtiment) → [filière, coiffe]
 const JOBS := {
+	"magetour": ["magicien", "pointu"],
 	"mine": ["guerrier", "bougie"], "fonderie": ["guerrier", "lunettes"], "forgeron": ["guerrier", "foulard"],
 	"bucheron": ["ranger", "bonnet"], "scierie": ["ranger", "beret"], "archerie": ["ranger", "plume"],
 	"mandragore": ["magicien", "oreilles"], "alambic": ["magicien", "lunettes"], "echoppe": ["magicien", "pointu"],

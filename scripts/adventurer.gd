@@ -31,6 +31,9 @@ var speed := 3.0
 var hp := 0.0
 var max_hp := 0.0
 var cd := 0.0
+## schémas d'attaque (Attaque) : rang dans l'enchaînement de la classe, temps de geste restant
+var atk_i := 0
+var atk_t := 0.0
 var t := 0.0
 var tunic: int
 var bt := 0.0
@@ -830,8 +833,18 @@ func leave(text: String, why: String = "") -> void:
 	say(text)
 	depart(U.SPAWN)
 
+## Pétrifié par l'Œil-qui-Juge : ne bouge plus pendant `s` secondes.
+var stun := 0.0
+func petrify(s: float) -> void:
+	stun = s
+	say("…", s, "sad")
+	Lbl.float_text(g.position + Vector3(0, 2.4, 0), "Pétrifié !", "r")
+
 func update(dt: float) -> void:
 	t += dt
+	if stun > 0:
+		stun -= dt
+		return
 	thirst += 1.6 * dt
 	fatigue += 0.9 * dt
 	if bt > 0:
@@ -870,7 +883,7 @@ func update(dt: float) -> void:
 		if drunk() and state == "walk" and g.visible and entered and not exiting:
 			_stagger(dt)
 	if (state == "walk" or state == "inside" or state == "queue" or hold) and not injured and action != "leave" and action != "exit" and action != "enter" and G.enemies.size():
-		var e = G.nearest_enemy(g.position, 9)
+		var e = G.nearest_enemy(g.position, D.SIEGE_R if G.siege or G.boss != null else 9.0)
 		if e != null:
 			step_out()
 			off_ok = true
@@ -896,7 +909,7 @@ func update(dt: float) -> void:
 				cd -= dt
 				if cd <= 0:
 					cd = U.rnd(0.7, 1.1)
-					_swing(tb.whack(seat))
+					Attaque.drill(self, tb.whack(seat))
 					if randf() < 0.15:
 						Lbl.float_text(g.position + Vector3(0, 2.2, 0), U.pick(["Hah !", "Tchac !", "Prends ça !", "Hiyaa !"]), "w")
 			if scene == null:
@@ -943,16 +956,9 @@ func update(dt: float) -> void:
 			if foe == null or foe.hp <= 0:
 				foe = null
 				decide(false)
-			elif U.fdist(foe.g.position, g.position) > 1.3:
-				moving = true
-				Nav.move_to(g, foe.g.position, speed * 1.2, dt, true)
 			else:
-				U.face(g, foe.g.position)
-				cd -= dt
-				if cd <= 0:
-					cd = 1
-					foe.hit(dmg())
-					_swing(foe.g.position + Vector3(0, 1.0, 0))
+				# portée, cadence et coups de la classe : Attaque
+				moving = Attaque.step(self, foe, dt)
 	# hors champ : pas d'animation (les gestes reprennent en revenant à l'écran)
 	if g.visible and not on_screen:
 		return

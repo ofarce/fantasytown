@@ -252,7 +252,7 @@ func update(dt: float) -> void:
 			tg = e
 	var dest: Vector3 = tg.g.position if tg != null else home
 	var d := U.fdist(dest, g.position)
-	if tg != null and d < 1.4:
+	if tg != null and d < 1.4 + tg.body:
 		U.face(g, tg.g.position)
 		cd -= dt
 		if cd <= 0:

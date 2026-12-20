@@ -24,8 +24,8 @@ static func gen(seed_v: int) -> void:
 				["sorciere", Vector3(43, 0, -4), 2.6], ["fleurs", Vector3(43.5, 0, -16), 3.0]]:
 			_add_deposit(g[0], g[1], g[2], fixed)
 		# terres fertiles : sous la ferme et le champ des tests, et une libre plus au sud
-		_add_fertile(Vector3(-31, 0, -9), [[Vector2.ZERO, 9.0], [Vector2(3.5, 6.5), 6.0], [Vector2(-3, 6.5), 6.5]], fixed)
-		_add_fertile(Vector3(-6, 0, 27), [[Vector2.ZERO, 8.5], [Vector2(8, 2), 6.5]], fixed)
+		_add_fertile(Vector3(-31, 0, -9), [[Vector2.ZERO, 11.0], [Vector2(4.2, 7.8), 7.2], [Vector2(-3.6, 7.8), 7.8]], fixed)
+		_add_fertile(Vector3(-6, 0, 27), [[Vector2.ZERO, 10.2], [Vector2(9.6, 2.4), 7.8]], fixed)
 		for i in 7:
 			_try_hill(fixed, true)
 		for i in 2:
@@ -173,7 +173,7 @@ static func _add_fertile(c: Vector3, lobes: Array, spots: Array) -> void:
 static func _try_fertile(spots: Array, near: bool) -> void:
 	for t in 240:
 		var c := _pos(true)
-		var r0 := rng.randf_range(7.5, 10.0)
+		var r0 := rng.randf_range(9.5, 12.5)
 		var a := rng.randf_range(0, TAU)
 		var lobes := [[Vector2.ZERO, r0]]
 		for i in rng.randi_range(1, 2):

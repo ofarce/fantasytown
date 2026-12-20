@@ -1058,7 +1058,7 @@ func _defend(dt: float) -> bool:
 	if tg == null:
 		return false
 	var tp: Vector3 = tg.g.position
-	var d := U.fdist(tp, g.position)
+	var d: float = U.fdist(tp, g.position) - tg.body
 	if d > 1.5:
 		# en groupe : celui qui a trop d'avance attend que les autres le rattrapent
 		if d > 4.0 and d < G.guard_gap - 4.0:
@@ -1066,12 +1066,12 @@ func _defend(dt: float) -> bool:
 			return false
 		var gs := G.guard_list(true)
 		var a := TAU * maxi(0, gs.find(self)) / maxf(1, gs.size())
-		Nav.move_to(g, tp + Vector3(cos(a), 0, sin(a)) * 1.1, spd() * 1.15, dt, true)
+		Nav.move_to(g, tp + Vector3(cos(a), 0, sin(a)) * (1.1 + tg.body), spd() * 1.15, dt, true)
 		return true
 	U.face(g, tp)
 	if hit_cd <= 0:
 		hit_cd = 0.9
-		tg.hit(D.GUARD_DMG)
+		tg.hit(D.GUARD_DMG, self)
 		Fx.sfx("swing", g.position)
 		var ra: Node3D = c.ra
 		ra.rotation.x = -1.4

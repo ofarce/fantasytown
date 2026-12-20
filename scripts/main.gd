@@ -480,6 +480,7 @@ func _process(delta: float) -> void:
 		return
 	if autotest and not Save.reloaded:
 		_autotest(real)
+		_boss_fight()
 		if test_step > 0 and test_t > 50 and G.advs.size() >= 4 and OS.get_cmdline_user_args().has("--savetest"):
 			# un pont et un tunnel de ru qui se croisent, à retrouver après le chargement
 			var sp = _ru_spot()
@@ -821,6 +822,160 @@ func _test_prison() -> void:
 	G.compute_net()
 	var staff_only: bool = b.connected and G.SROADS.has(G.rkey(b.door()))
 	print("[autotest] prison : posée près du poste %s, reliée par une route des employés %s, refusée hors secteur %s, geôlier %s" % ["ok", "ok" if staff_only else "ERREUR (relié %s)" % b.connected, "ok" if far_ok else "ERREUR", "ok" if b.worker != null else "ERREUR"])
+
+## Tour du mage fou : unique, réveille météo et vagues dès que son mage est en poste, grande attaque sur ordre.
+## --autotest --bossfight=N : le boss N entre en ville vers la fin et le combat se joue pour de bon ; relevé toutes les 15 s.
+var _bf := 0
+var _bf_t := 0.0
+var _bf_next := 0.0
+var _bf_k := 0
+func _boss_fight() -> void:
+	if _bf == 2:
+		return
+	if _bf == 0:
+		var k := -1
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--bossfight="):
+				k = int(arg.substr(12)) - 1
+		if k < 0:
+			_bf = 2
+		elif test_t > 42 and G.boss == null and G.enemies.is_empty() and G.countdown < 0:
+			G.boss_lv = k
+			_bf_k = k
+			Boss.spawn(k)
+			_bf = 1
+			_bf_t = G.city.clock
+			_bf_next = G.city.clock
+			print("[boss] %s entre en ville à t=%d s : %d PV, %d héros, %d gardes, or %d" % [Boss.LIST[k].n, test_t, G.boss.max_hp, G.advs.size(), G.guard_list().size(), G.gold])
+		return
+	var hurt: int = G.advs.filter(func(a): return a.injured).size()
+	var fighting: int = G.advs.filter(func(a): return a.state == "fight").size()
+	if G.boss == null:
+		_bf = 2
+		print("[boss] fin après %d s : %s ; %d héros blessés, %d bâtiments abîmés, %d ruines, offre de réparation %s (réparer %d or, rebâtir %d or), or %d" % [G.city.clock - _bf_t, "VICTOIRE des héros" if G.boss_lv > _bf_k else "défaite : le boss repart", hurt, Ruine.damaged().size(), G.ruins.size(), "oui" if G.repair_ask else "non", Ruine.repair_all_cost(), Ruine.rebuild_all_cost(), G.gold])
+		G.hud.close_reward()
+	elif G.city.clock >= _bf_next:
+		_bf_next = G.city.clock + 15.0
+		var b: Boss = G.boss
+		print("[boss]   t+%d s : %d %% de PV, à %d de la taverne, %d héros au combat, %d blessés, %d sbires, %d ruines" % [G.city.clock - _bf_t, ceili(100.0 * b.hp / b.max_hp), U.fdist(b.g.position, G.taverne().pos) if G.taverne() != null else -1, fighting, hurt, b.minions.size(), G.ruins.size()])
+
+func _test_mage() -> void:
+	var before: bool = G.mage() == null and not G.waves_on() and not Meteo.cycle_on()
+	G.do_research("magetour", true)
+	var spot = null
+	for dz in [4, -4]:
+		for x in range(-100, 100, 2):
+			var p := G.snap(Vector3(x, 0, U.RZ + dz), "magetour")
+			if spot == null and G.can_place(p, "magetour"):
+				spot = p
+	if spot == null or not G.bld_known("magetour"):
+		print("[autotest] tour du mage : ERREUR, %s" % ("aucun emplacement le long de la route" if spot == null else "recherche sans effet"))
+		return
+	var b := Building.new("magetour", spot.x, spot.z)
+	G.buildings.append(b)
+	b.build_k = 1.0
+	G.compute_net()
+	var on: bool = G.mage() == b and G.waves_on() and Meteo.cycle_on()
+	var unique: bool = not G.can_place(spot + Vector3(40, 0, 0), "magetour") and not G.can_place(spot - Vector3(40, 0, 0), "magetour")
+	# la vague du test, si elle est en cours, est mise de côté le temps de la vérification
+	var kept: Array = G.enemies
+	var kept_cd: float = G.countdown
+	G.enemies = []
+	G.countdown = -1
+	var w0: int = G.wave
+	var why0: String = G.siege_why()
+	var go: bool = G.start_siege() and G.siege and G.countdown > 0 and G.wave == w0 + 1 and G.siege_size() == D.SIEGE_N and not G.start_siege()
+	# l'attaque n'est pas menée au bout (elle raserait la ville du test) : on vérifie seulement la victoire
+	G.countdown = -1
+	var t0: int = G.tales
+	G.wave_won()
+	var won: bool = not G.siege and G.sieges == 1 and G.tales == t0 + D.SIEGE_TALES and G.siege_why() != "" and G.siege_size() == D.SIEGE_N + D.SIEGE_STEP
+	# pouvoirs : commande de météo, sorts ouverts par les étages, folie et expérience ratée
+	var gold0: int = G.gold
+	G.gold += 5000
+	var mt := [Meteo.next, Meteo.wait, Meteo.queued, Meteo.told]
+	var c0: int = Mage.weather_cost()
+	var wx_ok: bool = Mage.order_weather("pluie") and (Meteo.next == "pluie" or Meteo.queued == "pluie") and Mage.weather_cost() > c0 and G.folie > 0
+	var locked: bool = not Mage.cast("hate") and Mage.spell_why("hate").contains("niveau") and b.max_lv() == 5 and b.up_cost() > 0
+	b.lv = 5
+	var p0: float = b.pace()
+	var hate: bool = Mage.cast("hate") and (p0 <= 0.0 or absf(b.pace() / p0 - 2.0) < 0.01) and not Mage.cast("hate")
+	var others: bool = Mage.cast("reveil") and Meteo.loot_k() >= 2.0 and Mage.power_k() > 1.0 and Mage.cast("torpeur") and Meteo.calm() and Mage.cast("fete")
+	var g1: int = G.gold
+	var fol: bool = Mage.misfire("caisse") == "caisse" and G.gold < g1 and G.folie == Mage.FOLIE_AFTER and Mage.calm_gold() and G.folie < Mage.FOLIE_AFTER
+	var scope: bool = Mage.forecast() != "" and Mage.wave_eta() != ""
+	print("[autotest] tour du mage, pouvoirs : météo commandée %s, sort fermé au niveau 1 %s, hâte ×2 %s, réveil, torpeur et fête %s, expérience ratée et calmant %s, lunette %s (« %s », « %s »)" % ["ok" if wx_ok else "ERREUR", "ok" if locked else "ERREUR", "ok" if hate else "ERREUR", "ok" if others else "ERREUR", "ok" if fol else "ERREUR", "ok" if scope else "ERREUR", Mage.forecast(), Mage.wave_eta()])
+	Meteo.next = mt[0]
+	Meteo.wait = mt[1]
+	Meteo.queued = mt[2]
+	Meteo.told = mt[3]
+	G.spell_t.clear()
+	G.spell_cd.clear()
+	G.folie = 0.0
+	G.wx_orders = 0.0
+	G.gold = gold0
+	# dégâts et réparations : un bâtiment abîmé se répare, un bâtiment détruit laisse une ruine qu'on rebâtit avec son niveau
+	G.gold += 50000
+	var tv = G.taverne()
+	tv.hit(tv.max_hp * 0.5)
+	var fix: bool = Ruine.repair_cost(tv) > 0 and Ruine.damaged().has(tv) and Ruine.repair(tv) and tv.hp == tv.max_hp
+	var hspot = null
+	for hx in range(-100, 100, 2):
+		var hp2 := G.snap(Vector3(hx, 0, U.RZ - 12), "fleurs")
+		if hspot == null and G.can_place(hp2, "fleurs"):
+			hspot = hp2
+	var ruin := false
+	if hspot != null:
+		var fl := Building.new("fleurs", hspot.x, hspot.z)
+		G.buildings.append(fl)
+		fl.build_k = 1.0
+		fl.lv = 2
+		fl.hit(1e6)
+		var noted: bool = G.ruins.size() == 1 and not G.buildings.has(fl) and Ruine.rebuild_all_cost() > 0
+		Ruine.ask()
+		var asked: bool = G.repair_ask
+		ruin = noted and asked and Ruine.rebuild_all() == 1 and G.ruins.is_empty() and G.buildings[-1].id == "fleurs" and G.buildings[-1].lv == 2
+		if G.buildings[-1].id == "fleurs":
+			G.buildings[-1].remove()
+	G.ruins.clear()
+	G.repair_ask = false
+	# boss : invocation, mécanique du premier (rats), victoire et récompenses, défaite
+	var keep := [G.tales, G.rare, G.epic, G.tales_total, G.rare_total, G.epic_total, G.mats.duplicate(), G.food]
+	var models := true
+	for k in Boss.LIST.size():
+		var fg := Boss.figure(k)
+		models = models and fg.get_child_count() > 0
+		fg.free()
+	var bwhy: String = Boss.why()
+	var called: bool = bwhy == "" and Boss.summon() and G.boss_warn > 0 and Boss.why() != ""
+	G.boss_warn = -1.0
+	var bo := Boss.spawn(0)
+	bo.hit(bo.max_hp * 0.2)
+	var rats: bool = bo.minions.size() == 3 and G.enemies.size() == 4
+	bo.hit(1e9)
+	var bwon: bool = G.boss == null and G.boss_lv == 1 and G.enemies.is_empty() and G.epic > keep[2] and Boss.next_i() == 1 and G.boss_cd > 0
+	G.hud.close_reward()
+	var g2: int = G.gold
+	var bo2 := Boss.spawn(1)
+	bo2._lose("lassitude")
+	var lost: bool = G.boss == null and G.gold < g2 and G.boss_lv == 1 and G.enemies.is_empty()
+	print("[autotest] tour du mage, boss et réparations : réparation %s, ruine rebâtie avec son niveau %s, dix modèles %s, invocation %s%s, rats du roi des rats %s, victoire %s, défaite %s" % ["ok" if fix else "ERREUR", "ok" if ruin else "ERREUR", "ok" if models else "ERREUR", "ok" if called else "ERREUR", "" if bwhy == "" else " (" + bwhy + ")", "ok" if rats else "ERREUR", "ok" if bwon else "ERREUR", "ok" if lost else "ERREUR"])
+	G.tales = keep[0]; G.rare = keep[1]; G.epic = keep[2]; G.tales_total = keep[3]; G.rare_total = keep[4]; G.epic_total = keep[5]; G.mats = keep[6]; G.food = keep[7]
+	G.boss_lv = 0
+	G.boss_cd = 0.0
+	G.dragon_wins = 0
+	G.repair_ask = false
+	G.folie = 0.0
+	G.gold = gold0
+	G.calm = 0
+	G.hud.banner("")
+	G.enemies = kept
+	G.countdown = kept_cd
+	G.wave = w0
+	b.remove()
+	G.siege_cd = 0
+	var after: bool = G.mage() == null and not G.waves_on()
+	print("[autotest] tour du mage : éteinte avant %s, mage en poste = météo et vagues %s, une seule tour %s, grande attaque annoncée %s, repoussée %s, tour rasée = tout s'arrête %s" % ["ok" if before else "ERREUR", "ok" if on else "ERREUR (mage %s, relié %s)" % [b.worker != null, b.connected], "ok" if unique else "ERREUR", "ok" if go else "ERREUR (%s ; décompte %.0f, ennemis %d)" % [why0, G.countdown, G.enemies.size()], "ok" if won else "ERREUR", "ok" if after else "ERREUR"])
 
 func _test_bridge() -> void:
 	G.gold += 500
@@ -1752,6 +1907,25 @@ func _autotest(real: float) -> void:
 				# entrée remarquée du premier héros d'une classe
 				G.unlocked[arg.substr(9)] = false
 				G.item_crafted(arg.substr(9))
+			if arg.begins_with("--magetour"):
+				# Tour du mage fou posée le long de la route, niveau 3, sélectionnée : --magetour[=menu] (meteo, sorts)
+				G.research["magetour"] = true
+				var mspot = null
+				for mdz in [4, -4]:
+					for mx in range(-100, 100, 2):
+						var mp := G.snap(Vector3(mx, 0, U.RZ + mdz), "magetour")
+						if mspot == null and G.can_place(mp, "magetour") and G.ROADS.has(G.rkey(Vector3(mp.x, 0, U.RZ))):
+							mspot = mp
+				if mspot != null:
+					var mb := Building.new("magetour", mspot.x, mspot.z)
+					G.buildings.append(mb)
+					mb.build_k = 1.0
+					mb.lv = 3
+					G.compute_net()
+					G.folie = 62.0
+					G.set_focus(mb)
+					G.hud.mage_menu = arg.substr(11) if arg.length() > 11 else ""
+					print("[magetour] posée en %d,%d" % [mspot.x, mspot.z])
 			if arg.begins_with("--focus="):
 				G.set_focus(G.find_b(arg.substr(8)))
 			if arg == "--catalogue":
@@ -1770,6 +1944,8 @@ func _autotest(real: float) -> void:
 				RuLook.planche(arg.substr(5))
 			if arg.begins_with("--boutique="):
 				BoutLook.planche(arg.substr(11))
+			if arg.begins_with("--boss="):
+				Boss.planche(arg.substr(7))
 			if arg.begins_with("--mage="):
 				MageLook.planche(arg.substr(7))
 			if arg.begins_with("--activite="):
@@ -1881,6 +2057,11 @@ func _autotest(real: float) -> void:
 				var mv: bool = ["marche", "ivre", "blesse"].has(h.anim.force)
 				Chars.walk_anim(h.c, test_t, mv)
 				h.anim.step(real, test_t, mv)
+		if not has_meta("attaques"):
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--attaques"):
+					# planche animée des schémas d'attaque : --attaques ou --attaques=<classe>
+					set_meta("attaques", Attaque.planche(cam_target, arg.substr(11)))
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--chantier=") and test_t > 14.5 and not has_meta("chantier"):
 				# chantier en cours au moment de la capture : --chantier=id,x,z
@@ -1936,6 +2117,9 @@ func _autotest(real: float) -> void:
 		if has_meta("broom") and test_t > 14.2 and int(test_t * 10) % 2 == 0 and int(test_t * 10) != int((test_t - real) * 10):
 			# --balai : quelques images intermédiaires pour juger du mouvement
 			get_viewport().get_texture().get_image().save_png(shot_path.replace(".png", "_%d.png" % int(test_t * 10)))
+		if has_meta("attaques") and test_t > 18.0 and int(test_t / 0.12) != int((test_t - real) / 0.12):
+			# --attaques : une image tous les 0,12 s pour juger des gestes et des projectiles
+			get_viewport().get_texture().get_image().save_png(shot_path.replace(".png", "_%03d.png" % int((test_t - 18.0) / 0.12)))
 		# --shotat=secondes : capture plus tardive (bannières, cartes qui volent, arrivées)
 		var at := 15.0
 		for arg in OS.get_cmdline_user_args():
@@ -1972,6 +2156,7 @@ func _autotest(real: float) -> void:
 		G.research["couvre"] = true
 		G.research["prime"] = true
 		_test_prison()
+		_test_mage()
 		G.gold += G.cost_of("buvette")
 		G.start_build("buvette")
 		_ghost_at(-8, 14)
@@ -2033,7 +2218,7 @@ func _autotest(real: float) -> void:
 			G.demolish(fb)
 			G.cave._step_access()
 			print("[autotest] accès démoli (%s) avec %d héros : sortis %s, niveau fermé %s, monstres gardés %s" % [fb.id, inn.size(), "ok" if inn.all(func(a): return not G.advs.has(a) or (a.g.visible and a.state != "dungeon" and a.state != "dungeonWait")) else "ERREUR", "ok" if not G.cave.floors[fi].open else "ERREUR", "ok" if G.cave.floors[fi].m.size() == nm else "ERREUR"])
-	if test_step == 2 and test_t > 60:
+	if test_step == 2 and test_t > 60 and _bf != 1:
 		print("[autotest] donjon, plus longues files : %s ; niveaux des héros : %s" % [acc_line, G.advs.map(func(a): return a.level)])
 		test_step = 3
 		for e in G.enemies:

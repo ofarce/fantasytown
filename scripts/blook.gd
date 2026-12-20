@@ -4,7 +4,7 @@ class_name BLook
 
 ## Couleur de toit, aussi utilisée par l'icône de la barre de construction.
 const ROOF := {
-	"taverne": "#b83a26", "auberge": "#33609c", "guilde": "#6e2440", "poste": "#3d6b3a",
+	"taverne": "#b83a26", "magetour": "#6b3fa8", "auberge": "#33609c", "guilde": "#6e2440", "poste": "#3d6b3a",
 	"forgeron": "#43434c", "fonderie": "#6a3a30", "archerie": "#2a7a6c", "bucheron": "#66802e",
 	"scierie": "#c08a4a", "ecurie": "#95603a", "fripier": "#c25a86", "comptoir": "#2c8a5c",
 	"echoppe": "#57309a", "boutique": "#b8452f", "alambic": "#3c7d9e", "ciergerie": "#dca23a", "brasserie": "#c06a28",
