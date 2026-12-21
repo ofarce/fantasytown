@@ -48,7 +48,7 @@ Noms et archétypes à nous (inspirés du médiéval-fantastique classique, sans
 | # | Boss | Mécanique | Contre | Butin |
 |---|---|---|---|---|
 | 1 | Sa Majesté Ratatouille, roi des rats | chaque coup libère des nuées qui filent vers la nourriture | rangers | engrenages |
-| 2 | Gros-Bide l'Ogre | va à la ferme et aux tavernes, grossit en mangeant | guerriers | nourriture, bière |
+| 2 | Gros-Bide l'Ogre | va droit à la taverne, grossit en mangeant tavernes et fermes en chemin | guerriers | nourriture, bière |
 | 3 | Mère Vase, troll des marais | se régénère tant qu'on ne le brûle pas (magiciens, canicule) | magiciens | sève de troll (nouveau) |
 | 4 | Gorgrak et sa Grande Horde | ses victimes rejoignent sa horde | gardes, compagnies | or |
 | 5 | La Comtesse Nocturne, dame vampire | relève les tombés ; plus forte la nuit et sous la pluie de sang | prêtres, paladins | ectoplasme, sang de comtesse (nouveau) |
@@ -56,7 +56,7 @@ Noms et archétypes à nous (inspirés du médiéval-fantastique classique, sans
 | 7 | L'Hydre du Lac | sort d'un lac ; cinq têtes, une coupée repousse en deux sauf brûlée | lame-sorts | corail des abysses |
 | 8 | L'Œil-qui-Juge, tyran flottant | rayons qui pétrifient 30 s ; cône sans magie | traqueurs | encre astrale |
 | 9 | Le Liche-Archiviste | gèle les routes ; revient tant que son phylactère, caché au donjon, tient | nécromanciens, druides | os de liche (nouveau) |
-| 10 | Le Dragon | arrive avec le temps « dragon », souffle en ligne, se pose sur la tour pour le duel final | tous, Héros de Renom | légende, récits épiques |
+| 10 | Le Dragon | arrive avec le temps « dragon », souffle en ligne, se pose devant la taverne pour le duel final | tous, Héros de Renom | légende, récits épiques |
 
 Variante ou boss secret après le dragon : le Prince des Abysses (portails, bâtiments corrompus).
 

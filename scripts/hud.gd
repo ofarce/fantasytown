@@ -383,7 +383,7 @@ func _study_chip(h: HBoxContainer, slot: String, svg: String, tip: String) -> vo
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not tree.visible:
 			toggle_tree()
-			set_branch("heros" if slot == "heros" else D.RESEARCH[G.studying(slot)].branch if G.studying(slot) != "" else "ville"))
+			set_branch(slot))
 	p.visible = false
 	h.add_child(p)
 	study_chips[slot] = {"p": p, "l": l, "fill": g, "tip": p.tooltip_text, "id": ""}
@@ -486,7 +486,7 @@ func _build_top() -> void:
 		sp.add_child(b)
 		speed_btns.append(b)
 	set_speed(1)
-	# recherches en cours (une de héros, une de ville ou de donjon) : feuillets sous le bandeau
+	# recherches en cours (une par branche) : feuillets sous le bandeau
 	var st := HBoxContainer.new()
 	st.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	st.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -497,7 +497,8 @@ func _build_top() -> void:
 	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(st)
 	_study_chip(st, "heros", ICONS.tale, "Recherche de héros en cours")
-	_study_chip(st, "or", ICONS.rare, "Recherche de la ville ou du donjon en cours")
+	_study_chip(st, "ville", ICONS.rare, "Recherche de la ville en cours")
+	_study_chip(st, "donjon", ICONS.rare, "Recherche du donjon en cours")
 
 ## ----------------------------------------------------------- éphéméride
 ## Un jour = un cycle de D.FOOD_CYCLE s : les héros mangent, les fermes récoltent. La page se détache à chaque cycle ;
@@ -963,6 +964,7 @@ func _build_info() -> void:
 		sbtn.text = "%d %s → %d or" % [lot[1], D.GOODS[lot[0]][1], lot[2]]
 		sbtn.tooltip_text = "Vendre %d %s aux marchands pour %d or" % [lot[1], D.GOODS[lot[0]][1], lot[2]]
 		style_button(sbtn, GOLD, GOLD.lightened(0.2), 9, 2)
+		sbtn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		sbtn.pressed.connect(func():
 			if G.focus is Building and G.sell(G.focus, lot[0], lot[1], lot[2]):
 				render_hud())
@@ -979,6 +981,7 @@ func _build_info() -> void:
 		eb.custom_minimum_size = Vector2(130, 34)
 		eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		eb.focus_mode = Control.FOCUS_NONE
+		eb.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		eb.tooltip_text = "Clic : réserver cet étal à une arme (libre, puis chaque arme connue, puis libre)"
 		style_button(eb)
 		eb.pressed.connect(func():
@@ -1002,6 +1005,8 @@ func _build_info() -> void:
 		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ob.focus_mode = Control.FOCUS_NONE
 		style_button(ob)
+		# agit dès l'appui, comme « Agrandir » : la fiche, recalculée cinq fois par seconde, perdrait le clic avant le relâchement
+		ob.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		ob.pressed.connect(func():
 			if not (G.focus is Building) or not ob.has_meta("opt"):
 				return
@@ -1077,6 +1082,8 @@ func _mage_opts(b) -> Array:
 			var bk: int = Boss.next_i()
 			var BL: Dictionary = Boss.LIST[bk]
 			var bw: String = Boss.why()
+			if bw != "":
+				info_opts_t.text += "\nBoss %d indisponible : %s" % [bk + 1, bw]
 			opts.append(["boss", "Boss %d · %d or" % [bk + 1, Boss.cost(bk)], "Invoquer %s, %s.\n%s\nVaincu : récits, récits épiques, matériaux. S'il met la taverne à sac, il repart avec une part de la caisse.%s" % [BL.n, BL.sub, BL.tip, "" if bw == "" else "\n" + bw]])
 			opts.append(["menu:meteo", "Commander un temps ▸", "Choisir le prochain temps, ou prolonger celui qui est en cours. Le prix monte avec la caisse et à chaque commande."])
 			opts.append(["menu:sorts", "Sorts ▸", "Fête, Hâte, Torpeur, Réveil du donjon : un sort par étage de la tour."])
@@ -2137,13 +2144,14 @@ func _build_tree() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	body.add_child(left)
-	# les deux files d'étude, toujours visibles
+	# les trois files d'étude (une par branche), toujours visibles
 	var sl := HBoxContainer.new()
 	sl.add_theme_constant_override("separation", 12)
 	sl.custom_minimum_size.y = SLOT_H
 	left.add_child(sl)
 	_tree_slot(sl, "heros", "File Héros")
-	_tree_slot(sl, "or", "File Ville et Donjon")
+	_tree_slot(sl, "ville", "File Ville")
+	_tree_slot(sl, "donjon", "File Donjon")
 	for br in D.BRANCHES:
 		var pg := Control.new()
 		pg.custom_minimum_size = Vector2(TREE_TW - 14, TREE_H - SLOT_H - 8)
@@ -2195,11 +2203,7 @@ func _tree_slot(box: HBoxContainer, slot: String, title: String) -> void:
 			var id := G.studying(slot)
 			if id != "":
 				tree_sel = id
-				set_branch(D.RESEARCH[id].branch)
-			elif slot == "heros":
-				set_branch("heros")
-			elif tree_branch == "heros":
-				set_branch("ville"))
+			set_branch(slot))
 	box.add_child(p)
 	tree_slots[slot] = {"p": p, "l": l, "fill": g, "sub": sub, "title": title}
 
@@ -2517,8 +2521,8 @@ func set_branch(br: String) -> void:
 
 ## Recherche montrée d'office dans la fiche : celle à l'étude dans la branche, sinon la première payable.
 func _default_sel(br: String) -> String:
-	var cur := G.studying("heros" if br == "heros" else "or")
-	if cur != "" and D.RESEARCH[cur].branch == br:
+	var cur := G.studying(br)
+	if cur != "":
 		return cur
 	var first := ""
 	for id in D.RESEARCH:
@@ -2605,7 +2609,7 @@ func render_study() -> void:
 		else:
 			var n := 0
 			for r in D.RESEARCH:
-				if (D.RESEARCH[r].branch == "heros") == (slot == "heros") and G.can_research(r):
+				if G.study_slot(r) == slot and G.can_research(r):
 					n += 1
 			S.l.text = "%s : libre" % S.title
 			S.sub.text = "aucune recherche payable" if n == 0 else ("%d recherche%s payable%s" % [n, "s" if n > 1 else "", "s" if n > 1 else ""])

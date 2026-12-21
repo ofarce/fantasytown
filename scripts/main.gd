@@ -216,6 +216,44 @@ func show_place(p: Vector3) -> void:
 	_clamp_cam()
 	_order_marker(U.flat(p))
 
+## Zoom sur un héros (premier d'une classe) : la caméra glisse vers lui, le suit, puis reprend son recul.
+## Molette, clic du milieu ou déplacement au clavier rendent aussitôt la main au joueur.
+const HERO_ZOOM := 24.0
+const HERO_IN := 0.9
+const HERO_STAY := 5.0
+var zoom_who = null
+var zoom_t := 0.0
+var zoom_from := 0.0
+var zoom_cam := Vector3.ZERO
+func zoom_on(who) -> void:
+	# un zoom chasse l'autre : le recul à retrouver reste celui du joueur
+	if zoom_who == null:
+		zoom_from = zoom
+	zoom_who = who
+	zoom_t = 0.0
+	zoom_cam = cam_target
+
+func _step_zoom(dt: float) -> void:
+	if zoom_who == null:
+		return
+	if not is_instance_valid(zoom_who.g):
+		zoom = zoom_from
+		zoom_who = null
+		return
+	zoom_t += dt
+	var near := minf(zoom_from, HERO_ZOOM)
+	var p: Vector3 = zoom_who.g.position
+	if zoom_t < HERO_STAY:
+		var k := smoothstep(0.0, HERO_IN, zoom_t)
+		cam_target = zoom_cam.lerp(Vector3(p.x, 0, p.z), k)
+		_clamp_cam()
+		zoom = lerpf(zoom_from, near, k)
+	else:
+		var k := smoothstep(HERO_STAY, HERO_STAY + HERO_IN, zoom_t)
+		zoom = lerpf(near, zoom_from, k)
+		if k >= 1.0:
+			zoom_who = null
+
 ## ----------------------------------------------------------- souris -> monde
 func ground_at(sp: Vector2):
 	var o := cam.project_ray_origin(sp)
@@ -370,11 +408,13 @@ func _on_button(e: InputEventMouseButton) -> void:
 			if G.ghost != null and not Site.FIXED.has(G.build_mode):
 				G.rotate_ghost(1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 				return
+			zoom_who = null
 			zoom = clampf(zoom + (3 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3), 12, 140)
 			return
 		if G.over:
 			return
 		if e.button_index == MOUSE_BUTTON_MIDDLE:
+			zoom_who = null
 			pan = true
 			return
 		if e.button_index == MOUSE_BUTTON_RIGHT:
@@ -466,6 +506,7 @@ func _pan_cam(dt: float) -> void:
 		elif m.y > sz.y - E: my += 1
 	if mx == 0 and my == 0:
 		return
+	zoom_who = null
 	var s := 22 * dt * zoom / 30
 	var r := Vector3(1, 0, -1).normalized().rotated(Vector3.UP, yaw)
 	var f := Vector3(-1, 0, -1).normalized().rotated(Vector3.UP, yaw)
@@ -516,6 +557,7 @@ func _process(delta: float) -> void:
 	if hud_t <= 0:
 		hud_t = 0.2
 		G.hud.render_hud()
+	_step_zoom(real)
 	_place_cam()
 	Lbl.far = zoom >= BADGE_ZOOM
 	G.far_view = zoom >= STATUE_ZOOM
@@ -775,19 +817,30 @@ func _test_research() -> void:
 	G.tales = 100
 	G.rare = 100
 	G.do_research("proprete")
-	var gdur: float = G.studies.or.len
+	var gdur: float = G.studies.ville.len
 	ck.call("recherche de ville : %d s" % gdur, gdur == maxf(G.research_cost("proprete") * D.RESEARCH_SEC, D.RESEARCH_MIN) and not G.has_research("proprete"))
 	# pause : une autre recherche prend la file, la première garde son avancement et reprend sans repayer
 	G.step_study(gdur / 2)
-	var half := G.study_k("or")
-	G.do_research("agrandir")
+	var half := G.study_k("ville")
+	var other: String = D.RESEARCH.keys().filter(func(r): return r != "proprete" and G.study_slot(r) == "ville" and G.can_research(r))[0]
+	G.do_research(other)
 	var t_after := G.tales
-	ck.call("pause pour en lancer une autre", G.studying("or") == "agrandir" and G.is_paused("proprete") and G.can_research("proprete"))
+	ck.call("pause pour en lancer une autre", G.studying("ville") == other and G.is_paused("proprete") and G.can_research("proprete"))
 	G.do_research("proprete")
-	ck.call("reprise à %d %%, sans repayer" % roundi(half * 100), G.studying("or") == "proprete" and absf(G.study_k("or") - half) < 0.01 and G.tales == t_after and G.is_paused("agrandir"))
-	G.paused.erase("agrandir")
+	ck.call("reprise à %d %%, sans repayer" % roundi(half * 100), G.studying("ville") == "proprete" and absf(G.study_k("ville") - half) < 0.01 and G.tales == t_after and G.is_paused(other))
+	G.paused.erase(other)
 	G.step_study(gdur + 0.1)
 	ck.call("recherche de ville terminée", G.has_research("proprete") and G.studies.is_empty())
+	# une recherche par branche en même temps
+	for r in ["ranger", "proprete", "agrandir"]:
+		G.research.erase(r)
+	G.tales = 1000
+	G.rare = 1000
+	for r in ["ranger", "proprete", "agrandir"]:
+		G.do_research(r)
+	var three: bool = G.studies.size() == 3 and G.paused.is_empty()
+	G.step_study(1000)
+	ck.call("héros, ville et donjon en parallèle", three and G.studies.is_empty() and ["ranger", "proprete", "agrandir"].all(func(r): return G.has_research(r)))
 	G.rare = 0
 	G.tales = 0
 
@@ -959,6 +1012,55 @@ func _test_mage() -> void:
 	var bo2 := Boss.spawn(1)
 	bo2._lose("lassitude")
 	var lost: bool = G.boss == null and G.gold < g2 and G.boss_lv == 1 and G.enemies.is_empty()
+	# bouton du 2e boss (vrai clic de souris : voir --uitest)
+	G.boss_cd = 0.0
+	var fl2: bool = G.cave.floors[1].open
+	G.cave.floors[1].open = true
+	var why2: String = Boss.why()
+	G.set_focus(b)
+	G.hud.render_hud()
+	var bbtn = null
+	for o in G.hud.info_opts.get_children():
+		if o.visible and o.get_meta("opt", "") == "boss":
+			bbtn = o
+	var second := false
+	if bbtn != null:
+		bbtn.pressed.emit()
+		second = G.boss_warn > 0 and G.boss_i == 1
+	print("[autotest] bouton du 2e boss : %s%s" % ["ok" if second else "ERREUR", "" if why2 == "" else " (" + why2 + ")"])
+	G.set_focus(null)
+	G.boss_warn = -1.0
+	G.boss_i = -1
+	G.cave.floors[1].open = fl2
+	# un boss entouré de défenseurs continue vers la taverne
+	var bo3 := Boss.spawn(1)
+	var d3: float = U.fdist(bo3.g.position, bo3._goal().pos)
+	var near: Array = G.advs.filter(func(a): return a.g.visible and not a.injured).slice(0, 1)
+	var p3 = near[0].g.position if near.size() else null
+	if p3 != null:
+		near[0].g.position = bo3.g.position - (bo3._goal().pos - bo3.g.position).normalized() * 3.0
+	for n in 60:
+		bo3.update(0.05)
+	print("[autotest] le boss marche vers la taverne : %s (de %.1f à %.1f, défenseur dans son dos : %s)" % ["ok" if bo3._goal().id == "taverne" and U.fdist(bo3.g.position, bo3._goal().pos) < d3 - 3.0 else "ERREUR", d3, U.fdist(bo3.g.position, bo3._goal().pos), "oui" if p3 != null else "non"])
+	if p3 != null:
+		near[0].g.position = p3
+	bo3._clear()
+	# premier héros d'une classe : la caméra zoome sur lui à son entrée en ville, puis reprend son recul
+	var zh: Array = G.advs.filter(func(a): return a.g.visible and D.CLASSES.has(a.cls) and a.cls != "apprenti")
+	if zh.size():
+		var zk := [cam_target, zoom, zoom_who]
+		zoom_who = null
+		zoom = 60.0
+		G.herald_due[zh[0].cls] = true
+		G.hero_entered(zh[0])
+		_step_zoom(1.0)
+		var zp: Vector3 = zh[0].g.position
+		var close: bool = zoom_who == zh[0] and zoom <= HERO_ZOOM and U.fdist(cam_target, zp) < 14.0
+		_step_zoom(20.0)
+		print("[autotest] zoom sur le premier %s, puis retour : %s" % [zh[0].cls, "ok" if close and zoom == 60.0 and zoom_who == null and G.herald_due.is_empty() else "ERREUR"])
+		G.set_focus(null)
+		cam_target = zk[0]
+		zoom = zk[1]
 	print("[autotest] tour du mage, boss et réparations : réparation %s, ruine rebâtie avec son niveau %s, dix modèles %s, invocation %s%s, rats du roi des rats %s, victoire %s, défaite %s" % ["ok" if fix else "ERREUR", "ok" if ruin else "ERREUR", "ok" if models else "ERREUR", "ok" if called else "ERREUR", "" if bwhy == "" else " (" + bwhy + ")", "ok" if rats else "ERREUR", "ok" if bwon else "ERREUR", "ok" if lost else "ERREUR"])
 	G.tales = keep[0]; G.rare = keep[1]; G.epic = keep[2]; G.tales_total = keep[3]; G.rare_total = keep[4]; G.epic_total = keep[5]; G.mats = keep[6]; G.food = keep[7]
 	G.boss_lv = 0
@@ -976,6 +1078,31 @@ func _test_mage() -> void:
 	G.siege_cd = 0
 	var after: bool = G.mage() == null and not G.waves_on()
 	print("[autotest] tour du mage : éteinte avant %s, mage en poste = météo et vagues %s, une seule tour %s, grande attaque annoncée %s, repoussée %s, tour rasée = tout s'arrête %s" % ["ok" if before else "ERREUR", "ok" if on else "ERREUR (mage %s, relié %s)" % [b.worker != null, b.connected], "ok" if unique else "ERREUR", "ok" if go else "ERREUR (%s ; décompte %.0f, ennemis %d)" % [why0, G.countdown, G.enemies.size()], "ok" if won else "ERREUR", "ok" if after else "ERREUR"])
+
+## Un bâtiment posé loin de tout, tourné à la main, pivote quand une route vient le border ; zoom sur un héros remarqué.
+func _test_pivot() -> void:
+	var spot = null
+	for x in range(-90, 90, 4):
+		for z in [-30, -40, 30, 40]:
+			var p := G.snap(Vector3(x, 0, z), "comptoir")
+			if spot == null and G.can_place(p, "comptoir") and G.can_road(G.cell_of(p + Vector3(D.half_of("comptoir") + 1, 0, 0))) and G.face_angle(p, D.half_of("comptoir"), "comptoir") == null:
+				spot = p
+	if spot == null:
+		print("[autotest] pivot vers la route : ERREUR, aucun emplacement d'essai")
+		return
+	var b := Building.new("comptoir", spot.x, spot.z)
+	G.buildings.append(b)
+	b.build_k = 1.0
+	b.set_facing(PI)
+	G.compute_net()
+	var kept: bool = absf(wrapf(b.face_a - PI, -PI, PI)) < 0.01
+	var c := G.cell_of(spot + Vector3(b.half + 1, 0, 0))
+	G.add_road(c)
+	G.compute_net()
+	print("[autotest] pivot vers la route : %s" % ["ok" if kept and absf(b.face_a - PI / 2) < 0.01 else "ERREUR (%.2f)" % b.face_a])
+	b.remove()
+	G.remove_road(c)
+	G.compute_net()
 
 func _test_bridge() -> void:
 	G.gold += 500
@@ -1827,6 +1954,7 @@ func _autotest(real: float) -> void:
 		print("[autotest] zones de chalandise : fournisseurs à portée %s, pose refusée hors zone : %s" % ["ok" if lone.is_empty() else "ERREUR %s" % [lone], "ok" if far_ok else "ERREUR"])
 		_test_depot()
 		_test_bridge()
+		_test_pivot()
 		_test_barrier()
 		_test_field()
 		_test_canal()
@@ -1870,7 +1998,7 @@ func _autotest(real: float) -> void:
 					G.do_research("ranger")
 					G.do_research("fripier")
 					G.studies.heros.t = G.studies.heros.len * 0.35
-					G.studies.or.t = G.studies.or.len * 0.6
+					G.studies.ville.t = G.studies.ville.len * 0.6
 					G.hud.render_build()
 				# --treetout : tout est acquis ; --treebas : page défilée jusqu'en bas (classes de niveau 2)
 				if OS.get_cmdline_user_args().has("--treetout"):
@@ -2363,6 +2491,33 @@ func _uitest(real: float) -> void:
 		func(): _click(_btn_center(G.hud.book_rows[0].b)),
 		func():
 			print("[uitest] doléance, le clic montre le bâtiment : %s" % ("ok" if G.focus == G.buildings[1] and U.fdist(cam_target, G.buildings[1].pos) < 0.1 and not G.hud.ov.visible else "ERREUR")),
+		func():
+			# fiche de la tour : la fiche se recalcule entre l'appui et le relâchement, le clic sur « Boss 2 » doit compter
+			G.gold = 5000
+			var tw := Building.new("magetour", -14, 14)
+			tw.build_k = 1.0
+			tw.worker = G.vills[0] if G.vills.size() else Villager.new("Essai", 0x8040c0, tw.pos)
+			G.buildings.append(tw)
+			G.boss_lv = 1
+			G.boss_cd = 0.0
+			G.set_focus(tw)
+			G.hud.render_hud(),
+		func():
+			var bb: Button = null
+			for o in G.hud.info_opts.get_children():
+				if o.visible and o.get_meta("opt", "") == "boss":
+					bb = o
+			G.cave.floors[1].open = true
+			var w: String = Boss.why()
+			if bb != null:
+				var at := _btn_center(bb)
+				_mouse(at, 0, false)
+				_mouse(at, MOUSE_BUTTON_LEFT, true)
+				Input.flush_buffered_events()
+				G.hud.render_hud()
+				_mouse(at, MOUSE_BUTTON_LEFT, false)
+				Input.flush_buffered_events()
+			print("[uitest] clic sur le bouton du 2e boss : %s %s" % ["ok" if G.boss_warn > 0 and G.boss_i == 1 else "ERREUR", w]),
 		func():
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--uishot="):

@@ -242,6 +242,10 @@ static func apply() -> void:
 	G.auto_entry = auto and expect.is_empty()
 	G.compute_net()
 	_load(G, d.g, G_SKIP)
+	# anciennes sauvegardes : une seule file « or » pour la ville et le donjon
+	if G.studies.has("or"):
+		G.studies[G.study_slot(G.studies["or"].id)] = G.studies["or"]
+		G.studies.erase("or")
 	_load(G.city, d.city, CITY_SKIP)
 	G.beer_start = 0
 	G.gold = d.g.gold

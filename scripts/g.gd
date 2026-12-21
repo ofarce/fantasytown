@@ -69,7 +69,7 @@ var built := {}
 var shop_warned := {}
 ## arbre de recherche : recherches faites, récits de taverne en réserve et récoltés depuis le début
 var research := {}
-## recherches en cours, une par monnaie : "heros" (récits) et "or" -> {id, t : temps écoulé, len : durée totale}
+## recherches en cours, une par branche ("heros", "ville", "donjon") -> {id, t : temps écoulé, len : durée totale}
 var studies := {}
 ## recherches mises en pause, déjà payées : id → {t, len} (reprises là où elles en étaient)
 var paused := {}
@@ -103,6 +103,8 @@ var muted := false
 var cave: Cave
 var city: City
 var herald = null
+## classes dont le premier héros est attendu (entrée remarquée à venir, `hero_entered`)
+var herald_due := {}
 var scenes: Array = []
 ## flâneries lancées (lac, pré) et saynètes au grand air, pour le bilan de --autotest
 var outings := {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}
@@ -138,7 +140,7 @@ func reset() -> void:
 	crep = {"ranger": 0.0, "guerrier": 0.0, "magicien": 0.0, "clerc": 0.0}; first_hero = false; faction = ""
 	scene_t = 3.0; brawl_t = 25.0; job_t = 0.0; town_lv = 0
 	if hud: hud.beer_seen = -1
-	herald = null; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
+	herald = null; herald_due = {}; scenes = []; outings = {"lac": 0, "pre": 0, "sayn": 0, "solo": 0}; brawls = []; anims = []; timers = []
 	ROADS = {}; NET = {}; SROADS = {}; SNET = {}; BRIDGES = {}; RAMPS = {}
 	Canal.clear_all()
 	city = City.new()
@@ -469,19 +471,19 @@ func add_epic(p: Vector3, who: String = "") -> void:
 
 ## Premier héros d'une nouvelle classe : annoncé dès son départ, fêté à son entrée en ville (herald_entry).
 func class_herald(a) -> void:
-	a.set_meta("herald", true)
+	herald_due[a.cls] = true
 	message("Un premier %s est en route ! Il entrera en ville d'un instant à l'autre." % D.CLASSES[a.cls].n.to_lower(), 5)
 
-## Entrée remarquée : la caméra le cadre, il se présente, la ville l'acclame.
+## Entrée remarquée : la caméra zoome sur lui, il se présente, la ville l'acclame.
 func herald_entry(a) -> void:
-	a.remove_meta("herald")
+	herald_due.erase(a.cls)
 	a.bub.alt_only = false
 	a.say(U.pick({"guerrier": ["Il paraît qu'on forge des épées, ici ?", "Une épée, une bière, un donjon. Dans cet ordre."],
 		"ranger": ["On m'a parlé d'arcs. Et de bière.", "Je viens pour l'archerie. Je reste pour la terrasse."],
 		"magicien": ["Une baguette ? Ici ? Enfin la civilisation !", "Je sens de la mandragore. Bon signe."],
 		"clerc": ["Un temple ! Les blessés seront bien gardés.", "Paix sur cette ville, et sur sa bière."]}.get(a.cls, ["Me voilà !"])), 5, "win")
 	if main != null:
-		main.show_place(a.g.position)
+		main.zoom_on(a)
 	set_focus(a)
 	for i in 10:
 		Fx.spark(a.g.position + Vector3(U.rnd(-1, 1), 1.5, U.rnd(-1, 1)))
@@ -715,9 +717,9 @@ func do_research(id: String, instant := false) -> bool:
 	finish_research(id)
 	return true
 
-## File de recherche : une pour la branche Héros, une pour la Ville et le Donjon ("or", nom historique).
+## File de recherche : une par branche (héros, ville, donjon), qui avancent en parallèle.
 func study_slot(id: String) -> String:
-	return "heros" if D.RESEARCH[id].branch == "heros" else "or"
+	return D.RESEARCH[id].branch
 
 ## Recherche en cours dans cette file ("" si aucune).
 func studying(slot: String) -> String:
@@ -898,7 +900,7 @@ func add_tale(p: Vector3) -> void:
 		message("Un récit de taverne ! Les histoires partagées en terrasse font avancer la branche Héros (touche T).", 7)
 
 func hero_entered(a) -> void:
-	if a.has_meta("herald"):
+	if herald_due.has(a.cls):
 		herald_entry(a)
 	if first_hero or a.cls != "apprenti":
 		return
@@ -946,6 +948,8 @@ func promoted(a, old: String) -> void:
 	if promos[a.cls] == 1:
 		message("%s, ancien %s, devient le premier %s de la ville !" % [a.name, D.CLASSES[old].n.to_lower(), nm], 6)
 		_cheer(a.g.position, 22.0, 3)
+		if main != null:
+			main.zoom_on(a)
 	elif seen(a.g.position):
 		message("%s devient %s." % [a.name, nm], 3)
 
@@ -3400,6 +3404,8 @@ func try_place() -> void:
 		Lbl.float_text(nb.pos + Vector3(0, 4, 0), "Offerte !", "g")
 	buildings.append(nb)
 	Fx.sfx("build", nb.pos)
+	# l'orientation choisie ne vaut que pour ce bâtiment : le suivant se tourne de nouveau seul vers la route
+	ghost_rot = null
 	compute_net()
 	if auto_entry:
 		_relink_houses()

@@ -4,13 +4,14 @@ extends RefCounted
 ## état dans G : `boss` l'objet, `boss_lv` nombre de boss vaincus, `boss_i`, `boss_warn`, `boss_cd`, `dragon_wins`).
 ## Un boss est un ennemi comme les autres (dans `G.enemies` : héros, gardes, tours et monstres le frappent), en plus
 ## gros (`body`), avec une mécanique propre (`_special`, `hit`) et des classes qui le contrent (`counter` : dégâts ×2).
-## Il marche vers la taverne en cassant ce qui le gêne ; vaincu : `_win` (récits, matériaux, bannière) ; s'il met la
+## Il marche droit vers la taverne la plus proche, frappe au passage les défenseurs à portée sans se détourner et
+## casse ce qui le gêne ; vaincu : `_win` (récits, matériaux, bannière) ; s'il met la
 ## dernière taverne à mal ou tient `RAGE` s : `_lose` (il repart avec une part de la caisse). Dans les deux cas,
 ## `Ruine.ask` propose de tout réparer. Planche : `--shot=img.png --nohud --seed=0 --boss=tous --cam=-115,-115,40`.
 
 const LIST := [
 	{"id": "rat", "n": "Sa Majesté Ratatouille", "sub": "roi des rats", "fl": 1, "s": 4.00, "hp": 4000, "dmg": 14, "spd": 2.6, "counter": ["ranger"], "tip": "Chaque blessure libère des rats qui pillent le garde-manger. Les rangers le contrent."},
-	{"id": "ogre", "n": "Gros-Bide l'Ogre", "sub": "ventre sur pattes", "fl": 4, "s": 3.25, "hp": 9000, "dmg": 20, "spd": 1.9, "counter": ["guerrier"], "tip": "Fonce sur la ferme puis les tavernes et grossit à chaque bouchée. Les guerriers le contrent."},
+	{"id": "ogre", "n": "Gros-Bide l'Ogre", "sub": "ventre sur pattes", "fl": 4, "s": 3.25, "hp": 9000, "dmg": 20, "spd": 1.9, "counter": ["guerrier"], "tip": "Fonce sur la taverne et grossit à chaque bouchée (tavernes, fermes en chemin). Les guerriers le contrent."},
 	{"id": "vase", "n": "Mère Vase", "sub": "troll des marais", "fl": 0, "s": 5.00, "hp": 15000, "dmg": 22, "spd": 1.7, "counter": ["magicien"], "tip": "Se régénère tant qu'on ne la brûle pas : magiciens, ou canicule."},
 	{"id": "horde", "n": "Gorgrak", "sub": "et sa Grande Horde", "fl": -1, "s": 3.25, "hp": 22000, "dmg": 26, "spd": 2.2, "counter": ["garde"], "tip": "Arrive avec sa horde ; chaque héros assommé y ajoute un gobelin. Les gardes le contrent."},
 	{"id": "comtesse", "n": "La Comtesse Nocturne", "sub": "dame vampire", "fl": 2, "s": 4.25, "hp": 30000, "dmg": 28, "spd": 2.8, "counter": ["clerc", "paladin"], "tip": "Boit la vie de ceux qu'elle frappe, relève des serviteurs ; pire sous la lune de sang. Prêtres et paladins la contrent."},
@@ -18,7 +19,7 @@ const LIST := [
 	{"id": "hydre", "n": "L'Hydre du Lac", "sub": "cinq têtes, pour l'instant", "fl": -1, "s": 2.12, "hp": 52000, "dmg": 36, "spd": 1.8, "counter": ["lamesort", "magicien"], "tip": "Sort d'un lac. Une tête coupée repousse en deux, sauf brûlée par une lame-sort ou un magicien."},
 	{"id": "oeil", "n": "L'Œil-qui-Juge", "sub": "tyran flottant", "fl": -1, "s": 1.75, "hp": 64000, "dmg": 38, "spd": 2.0, "counter": ["traqueur"], "tip": "Ses rayons pétrifient les héros. Les traqueurs le contrent."},
 	{"id": "liche", "n": "Le Liche-Archiviste", "sub": "en retard de trois siècles de classement", "fl": 3, "s": 3.75, "hp": 76000, "dmg": 42, "spd": 1.9, "counter": ["necro", "druide"], "tip": "Revient tant que son phylactère tient : chaque victoire au donjon pendant le combat le fêle. Nécromanciens et druides le contrent."},
-	{"id": "dragon", "n": "Le Dragon", "sub": "propriétaire historique de la grotte", "fl": 9, "s": 6.25, "hp": 100000, "dmg": 48, "spd": 2.8, "counter": [], "tip": "Vole, souffle le feu sur les rues, puis se pose sur la tour du mage pour le duel final. Les Héros de Renom frappent double."},
+	{"id": "dragon", "n": "Le Dragon", "sub": "propriétaire historique de la grotte", "fl": 9, "s": 6.25, "hp": 100000, "dmg": 48, "spd": 2.8, "counter": [], "tip": "Vole, souffle le feu sur les rues, puis se pose devant la taverne pour le duel final. Les Héros de Renom frappent double."},
 ]
 const WARN := 20.0
 const RAGE := 300.0
@@ -595,13 +596,8 @@ func _minion(lv: int) -> void:
 	minions.append(e)
 	G.enemies.append(e)
 
+## But de la marche : toujours la taverne la plus proche (à défaut, le bâtiment le plus proche).
 func _goal():
-	if id == "ogre":
-		var f = G.buildings.filter(func(b): return b.id == "ferme" and b.build_k >= 1.0)
-		if f.size() and bites < 6:
-			return f[0]
-	if id == "dragon" and landed and G.mage() != null:
-		return G.mage()
 	var best = null
 	for b in G.buildings:
 		if b.id == "taverne" and (best == null or U.fdist(b.pos, g.position) < U.fdist(best.pos, g.position)):
@@ -621,16 +617,12 @@ func update(dt: float) -> void:
 	_special(dt)
 	if hp <= 0 or G.boss != self:
 		return
-	var tg = G.nearest_defender(g.position, 4.0 + body)
-	var reach := body + 1.2
-	if tg == null or id == "dragon":
-		tg = _goal()
-		if tg != null:
-			reach = tg.half + body + 0.6
+	var tg = _goal()
 	if tg == null:
 		_lose("ville rasée")
 		return
-	var tp: Vector3 = tg.pos if tg is Building else tg.g.position
+	var reach: float = tg.half + body + 0.6
+	var tp: Vector3 = tg.pos
 	var moving := false
 	var hit_t = null
 	if U.fdist(tp, g.position) > reach:
@@ -646,16 +638,17 @@ func update(dt: float) -> void:
 				hit_t = r
 			elif r is bool and not r:
 				moving = true
-			elif tg is Building:
+			else:
 				hit_t = tg
 	else:
 		hit_t = tg
 	if hit_t != null:
-		U.face(g, hit_t.pos if hit_t is Building else hit_t.g.position)
-		cd -= dt
-		if cd <= 0:
-			cd = 1.6
-			_smash(hit_t)
+		U.face(g, hit_t.pos)
+	# les défenseurs à portée prennent le coup au passage : ils ne le détournent pas de la taverne
+	cd -= dt
+	if cd <= 0 and (hit_t != null or G.nearest_defender(g.position, body + REACH) != null):
+		cd = 1.6
+		_smash(hit_t)
 	_anim(moving)
 
 func _anim(moving: bool) -> void:
@@ -752,10 +745,10 @@ func _special(dt: float) -> void:
 						Fx.shot(g.position + Vector3(0, 3.2, 0), a.g.position + Vector3(0, 1, 0), 0x7af0b0)
 						a.petrify(12.0)
 		"dragon":
-			if not landed and hp < max_hp * 0.35 and G.mage() != null:
+			if not landed and hp < max_hp * 0.35:
 				landed = true
 				speed *= 0.6
-				G.message("Le dragon se pose sur la tour du mage : c'est le duel final !", 6)
+				G.message("Le dragon se pose et marche sur la taverne : c'est le duel final !", 6)
 			if sp <= 0:
 				sp = 6.0
 				_breath()
