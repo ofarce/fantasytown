@@ -101,7 +101,7 @@ static func misfire(kind := "") -> String:
 	G.folie = FOLIE_AFTER
 	if kind == "":
 		kind = U.pick(MISFIRES)
-	if kind == "vague" and (G.countdown >= 0 or G.enemies.size()):
+	if kind == "vague" and (G.countdown >= 0 or G.enemies.size() or G.boss != null or G.boss_warn >= 0):
 		kind = "chopes"
 	var heroes: Array = G.advs.filter(func(a): return a.g.visible and a.entered)
 	heroes.shuffle()

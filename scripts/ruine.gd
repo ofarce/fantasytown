@@ -85,7 +85,8 @@ static func rebuild(r: Dictionary, quiet := false) -> bool:
 	nb.lv = r.lv
 	G.buildings.append(nb)
 	if nb.lv > 1:
-		Parure.apply(nb, false)
+		# la parure de niveau se pose une fois le chantier fini (`step`)
+		_dress.append(nb)
 	if not quiet:
 		Fx.sfx("build", nb.pos)
 		G.compute_net()
@@ -121,7 +122,14 @@ static func ask() -> void:
 
 ## ----------------------------------------------------------------- décombres
 static var _t := 0.0
+static var _dress := []
 static func step(dt: float) -> void:
+	for b in _dress.duplicate():
+		if not G.buildings.has(b):
+			_dress.erase(b)
+		elif b.build_k >= 1.0:
+			_dress.erase(b)
+			Parure.apply(b, false)
 	_t += dt
 	if _t < 1.0:
 		return

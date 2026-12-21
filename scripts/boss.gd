@@ -588,6 +588,7 @@ func _heads(k: int) -> void:
 	v.queue_free()
 	v = Node3D.new()
 	_hydre(v, heads)
+	v.scale = Vector3.ONE * s0
 	p.add_child(v)
 
 func _minion(lv: int) -> void:
@@ -689,6 +690,11 @@ func _smash(hit_t) -> void:
 func _wreck(b, d: float) -> void:
 	if b.hp <= 0:
 		return
+	# la tour du mage tient bon (sinon météo et vagues s'éteindraient en plein combat final)
+	if b.id == "magetour":
+		d = minf(d, b.hp - b.max_hp * 0.1)
+		if d <= 0:
+			return
 	if b.id == "taverne" and b.hp - d <= b.max_hp * 0.25 and G.buildings.filter(func(o): return o.id == "taverne").size() <= 1:
 		b.hit(maxf(0.0, b.hp - b.max_hp * 0.25))
 		_lose("taverne")
