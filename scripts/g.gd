@@ -474,7 +474,7 @@ func class_herald(a) -> void:
 	herald_due[a.cls] = true
 	message("Un premier %s est en route ! Il entrera en ville d'un instant à l'autre." % D.CLASSES[a.cls].n.to_lower(), 5)
 
-## Entrée remarquée : la caméra zoome sur lui, il se présente, la ville l'acclame.
+## Entrée remarquée (la caméra ne bouge pas) : il se présente, la ville l'acclame.
 func herald_entry(a) -> void:
 	herald_due.erase(a.cls)
 	a.bub.alt_only = false
@@ -482,8 +482,6 @@ func herald_entry(a) -> void:
 		"ranger": ["On m'a parlé d'arcs. Et de bière.", "Je viens pour l'archerie. Je reste pour la terrasse."],
 		"magicien": ["Une baguette ? Ici ? Enfin la civilisation !", "Je sens de la mandragore. Bon signe."],
 		"clerc": ["Un temple ! Les blessés seront bien gardés.", "Paix sur cette ville, et sur sa bière."]}.get(a.cls, ["Me voilà !"])), 5, "win")
-	if main != null:
-		main.zoom_on(a)
 	set_focus(a)
 	for i in 10:
 		Fx.spark(a.g.position + Vector3(U.rnd(-1, 1), 1.5, U.rnd(-1, 1)))
@@ -948,8 +946,6 @@ func promoted(a, old: String) -> void:
 	if promos[a.cls] == 1:
 		message("%s, ancien %s, devient le premier %s de la ville !" % [a.name, D.CLASSES[old].n.to_lower(), nm], 6)
 		_cheer(a.g.position, 22.0, 3)
-		if main != null:
-			main.zoom_on(a)
 	elif seen(a.g.position):
 		message("%s devient %s." % [a.name, nm], 3)
 
@@ -3308,7 +3304,7 @@ func demolish(b) -> void:
 	Lbl.float_text(b.pos + Vector3(0, 2.5, 0), "+%d or%s" % [b.paid, (" +%d pierre%s" % [st, "s" if st > 1 else ""]) if st else ""], "g")
 	hud.render_build()
 
-## Orientation choisie pour le bâtiment en main (null : façade tournée vers la route, comme avant).
+## Orientation choisie pour le bâtiment en main (null : celle d'origine, façade au sud).
 var ghost_rot = null
 ## repères du fantôme : entrée des employés (bleu, derrière) et façade des clients (or, devant)
 var ghost_ent: Node3D = null
@@ -3322,12 +3318,14 @@ func rotate_ghost(dir: int) -> void:
 	ghost_rot = wrapf(roundf(base / (PI / 2)) * (PI / 2) + dir * PI / 2, -PI, PI)
 	ghost_move(ghost_pos)
 
-## Angle du fantôme : choisi au clavier, sinon vers la route voisine.
+## Angle du fantôme : choisi au clavier ou à la molette, jamais tourné d'office (sauf modes de test, `auto_entry`).
 func _ghost_angle(p: Vector3) -> float:
 	if Site.FIXED.has(build_mode):
 		return 0.0
 	if ghost_rot != null:
 		return ghost_rot
+	if not auto_entry:
+		return 0.0
 	var fa = face_angle(p, D.half_of(build_mode), build_mode)
 	return fa if fa != null else 0.0
 
@@ -3404,8 +3402,6 @@ func try_place() -> void:
 		Lbl.float_text(nb.pos + Vector3(0, 4, 0), "Offerte !", "g")
 	buildings.append(nb)
 	Fx.sfx("build", nb.pos)
-	# l'orientation choisie ne vaut que pour ce bâtiment : le suivant se tourne de nouveau seul vers la route
-	ghost_rot = null
 	compute_net()
 	if auto_entry:
 		_relink_houses()

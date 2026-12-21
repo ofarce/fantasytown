@@ -216,44 +216,6 @@ func show_place(p: Vector3) -> void:
 	_clamp_cam()
 	_order_marker(U.flat(p))
 
-## Zoom sur un héros (premier d'une classe) : la caméra glisse vers lui, le suit, puis reprend son recul.
-## Molette, clic du milieu ou déplacement au clavier rendent aussitôt la main au joueur.
-const HERO_ZOOM := 24.0
-const HERO_IN := 0.9
-const HERO_STAY := 5.0
-var zoom_who = null
-var zoom_t := 0.0
-var zoom_from := 0.0
-var zoom_cam := Vector3.ZERO
-func zoom_on(who) -> void:
-	# un zoom chasse l'autre : le recul à retrouver reste celui du joueur
-	if zoom_who == null:
-		zoom_from = zoom
-	zoom_who = who
-	zoom_t = 0.0
-	zoom_cam = cam_target
-
-func _step_zoom(dt: float) -> void:
-	if zoom_who == null:
-		return
-	if not is_instance_valid(zoom_who.g):
-		zoom = zoom_from
-		zoom_who = null
-		return
-	zoom_t += dt
-	var near := minf(zoom_from, HERO_ZOOM)
-	var p: Vector3 = zoom_who.g.position
-	if zoom_t < HERO_STAY:
-		var k := smoothstep(0.0, HERO_IN, zoom_t)
-		cam_target = zoom_cam.lerp(Vector3(p.x, 0, p.z), k)
-		_clamp_cam()
-		zoom = lerpf(zoom_from, near, k)
-	else:
-		var k := smoothstep(HERO_STAY, HERO_STAY + HERO_IN, zoom_t)
-		zoom = lerpf(near, zoom_from, k)
-		if k >= 1.0:
-			zoom_who = null
-
 ## ----------------------------------------------------------- souris -> monde
 func ground_at(sp: Vector2):
 	var o := cam.project_ray_origin(sp)
@@ -408,13 +370,11 @@ func _on_button(e: InputEventMouseButton) -> void:
 			if G.ghost != null and not Site.FIXED.has(G.build_mode):
 				G.rotate_ghost(1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 				return
-			zoom_who = null
 			zoom = clampf(zoom + (3 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3), 12, 140)
 			return
 		if G.over:
 			return
 		if e.button_index == MOUSE_BUTTON_MIDDLE:
-			zoom_who = null
 			pan = true
 			return
 		if e.button_index == MOUSE_BUTTON_RIGHT:
@@ -506,7 +466,6 @@ func _pan_cam(dt: float) -> void:
 		elif m.y > sz.y - E: my += 1
 	if mx == 0 and my == 0:
 		return
-	zoom_who = null
 	var s := 22 * dt * zoom / 30
 	var r := Vector3(1, 0, -1).normalized().rotated(Vector3.UP, yaw)
 	var f := Vector3(-1, 0, -1).normalized().rotated(Vector3.UP, yaw)
@@ -557,7 +516,6 @@ func _process(delta: float) -> void:
 	if hud_t <= 0:
 		hud_t = 0.2
 		G.hud.render_hud()
-	_step_zoom(real)
 	_place_cam()
 	Lbl.far = zoom >= BADGE_ZOOM
 	G.far_view = zoom >= STATUE_ZOOM
@@ -1045,22 +1003,14 @@ func _test_mage() -> void:
 	if p3 != null:
 		near[0].g.position = p3
 	bo3._clear()
-	# premier héros d'une classe : la caméra zoome sur lui à son entrée en ville, puis reprend son recul
+	# premier héros d'une classe : fêté à son entrée, sans que la caméra bouge
 	var zh: Array = G.advs.filter(func(a): return a.g.visible and D.CLASSES.has(a.cls) and a.cls != "apprenti")
 	if zh.size():
-		var zk := [cam_target, zoom, zoom_who]
-		zoom_who = null
-		zoom = 60.0
+		var zk := [cam_target, zoom]
 		G.herald_due[zh[0].cls] = true
 		G.hero_entered(zh[0])
-		_step_zoom(1.0)
-		var zp: Vector3 = zh[0].g.position
-		var close: bool = zoom_who == zh[0] and zoom <= HERO_ZOOM and U.fdist(cam_target, zp) < 14.0
-		_step_zoom(20.0)
-		print("[autotest] zoom sur le premier %s, puis retour : %s" % [zh[0].cls, "ok" if close and zoom == 60.0 and zoom_who == null and G.herald_due.is_empty() else "ERREUR"])
+		print("[autotest] entrée du premier %s, caméra immobile : %s" % [zh[0].cls, "ok" if zk == [cam_target, zoom] and G.herald_due.is_empty() else "ERREUR"])
 		G.set_focus(null)
-		cam_target = zk[0]
-		zoom = zk[1]
 	print("[autotest] tour du mage, boss et réparations : réparation %s, ruine rebâtie avec son niveau %s, dix modèles %s, invocation %s%s, rats du roi des rats %s, victoire %s, défaite %s" % ["ok" if fix else "ERREUR", "ok" if ruin else "ERREUR", "ok" if models else "ERREUR", "ok" if called else "ERREUR", "" if bwhy == "" else " (" + bwhy + ")", "ok" if rats else "ERREUR", "ok" if bwon else "ERREUR", "ok" if lost else "ERREUR"])
 	G.tales = keep[0]; G.rare = keep[1]; G.epic = keep[2]; G.tales_total = keep[3]; G.rare_total = keep[4]; G.epic_total = keep[5]; G.mats = keep[6]; G.food = keep[7]
 	G.boss_lv = 0
@@ -1079,7 +1029,7 @@ func _test_mage() -> void:
 	var after: bool = G.mage() == null and not G.waves_on()
 	print("[autotest] tour du mage : éteinte avant %s, mage en poste = météo et vagues %s, une seule tour %s, grande attaque annoncée %s, repoussée %s, tour rasée = tout s'arrête %s" % ["ok" if before else "ERREUR", "ok" if on else "ERREUR (mage %s, relié %s)" % [b.worker != null, b.connected], "ok" if unique else "ERREUR", "ok" if go else "ERREUR (%s ; décompte %.0f, ennemis %d)" % [why0, G.countdown, G.enemies.size()], "ok" if won else "ERREUR", "ok" if after else "ERREUR"])
 
-## Un bâtiment posé loin de tout, tourné à la main, pivote quand une route vient le border ; zoom sur un héros remarqué.
+## En jeu, aucune rotation automatique : un bâtiment garde son orientation quand une route vient le border.
 func _test_pivot() -> void:
 	var spot = null
 	for x in range(-90, 90, 4):
@@ -1088,19 +1038,23 @@ func _test_pivot() -> void:
 			if spot == null and G.can_place(p, "comptoir") and G.can_road(G.cell_of(p + Vector3(D.half_of("comptoir") + 1, 0, 0))) and G.face_angle(p, D.half_of("comptoir"), "comptoir") == null:
 				spot = p
 	if spot == null:
-		print("[autotest] pivot vers la route : ERREUR, aucun emplacement d'essai")
+		print("[autotest] rotation automatique : ERREUR, aucun emplacement d'essai")
 		return
 	var b := Building.new("comptoir", spot.x, spot.z)
 	G.buildings.append(b)
 	b.build_k = 1.0
-	b.set_facing(PI)
-	G.compute_net()
-	var kept: bool = absf(wrapf(b.face_a - PI, -PI, PI)) < 0.01
+	var auto: bool = G.auto_entry
+	G.auto_entry = false  # comme en jeu
 	var c := G.cell_of(spot + Vector3(b.half + 1, 0, 0))
 	G.add_road(c)
 	G.compute_net()
-	print("[autotest] pivot vers la route : %s" % ["ok" if kept and absf(b.face_a - PI / 2) < 0.01 else "ERREUR (%.2f)" % b.face_a])
 	b.remove()
+	G.start_build("comptoir")
+	G.ghost_move(spot)
+	var still: bool = b.face_a == 0.0 and b.g.rotation.y == 0.0 and G.ghost != null and G.ghost.rotation.y == 0.0 and G.face_angle(spot, b.half, "comptoir") == PI / 2
+	G.cancel_build()
+	G.auto_entry = auto
+	print("[autotest] aucune rotation automatique (pose et route tracée après coup) : %s" % ["ok" if still else "ERREUR"])
 	G.remove_road(c)
 	G.compute_net()
 

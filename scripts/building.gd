@@ -169,24 +169,15 @@ func unlinked_text() -> String:
 		return "Non relié à une route des employés"
 	return "Non relié (route ou route des employés)" if D.STAFF_LINK.has(id) else "Non relié à la route"
 
-## Tourne la façade (+z du modèle) vers la route voisine ; `turn` : pivot animé (route posée après coup).
-## Sans route contre lui, un bâtiment (même tourné à la main, ou repris d'une sauvegarde) pivotera à la prochaine.
+## Modes de test seulement (`G.auto_entry`) : tourne la façade (+z du modèle) vers la route voisine. En jeu, aucune
+## rotation automatique : l'orientation se choisit à la pose (R ou molette).
 func face_road(turn: bool) -> void:
-	if Site.FIXED.has(id):
+	if faced or not G.auto_entry or Site.FIXED.has(id):
 		return
 	var a = G.face_angle(g.position, half, id)
 	if a == null:
-		if not D.DECOR.has(id):
-			faced = false
-		return
-	if faced:
 		return
 	faced = true
-	# déjà desservi par son entrée des employés : pivoter la couperait de sa route
-	if D.STAFF_LINK.has(id) and G.road_door(g.position, half) == null and entry_linked():
-		return
-	if absf(wrapf(a - g.rotation.y, -PI, PI)) < 0.01:
-		return
 	face_a = a
 	place_entry()
 	if not turn:
